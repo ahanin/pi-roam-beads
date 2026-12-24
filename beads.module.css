@@ -201,15 +201,16 @@ button.chevron {
 	padding: 1px;
 	border: 1.5px solid var(--beads-status);
 	border-radius: 50%;
-	background: conic-gradient(var(--beads-status) var(--beads-done, 0%), transparent 0) content-box;
+	/* The sector inside the ring, sized and clipped by the same box so it never tiles, over the tint. */
+	background:
+		conic-gradient(var(--beads-status) var(--beads-done, 0%), transparent 0) content-box no-repeat,
+		var(--beads-tint, transparent) border-box;
 }
 
 /* Tinted, so work under way with nothing closed yet still stands out from open issues. */
 .dot[data-status="in_progress"] {
 	--beads-status: var(--semantic-color-text-on-secondary-fill-information);
-	background-color: color-mix(in srgb, var(--beads-status) 25%, transparent);
-	background-clip: border-box;
-	background-image: conic-gradient(var(--beads-status) var(--beads-done, 0%), transparent 0);
+	--beads-tint: color-mix(in srgb, var(--beads-status) 25%, transparent);
 }
 
 .dot[data-status="blocked"] {
