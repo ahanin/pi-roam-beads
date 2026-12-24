@@ -1,0 +1,81 @@
+# Beads
+
+A [Pi Roam](https://www.npmjs.com/package/@earendil-works/pi-roam) plugin that shows a project's
+[beads](https://github.com/gastownhall/beads) (`bd`) issues beside the conversation: what is in progress now, and every
+issue as a tree. Read only.
+
+![The Beads pane: two issues in progress over the tree of epics and their children](docs/screenshot.png)
+
+## Install
+
+```sh
+pi-roam plugin install npm:pi-roam-beads
+```
+
+Or use **Add plugin** on Pi Roam's Plugins page. Then open the **+** menu beside Chat in a session and pick **Beads**.
+
+It needs:
+
+- Pi Roam 1.10 or newer 1.x.
+- `bd` on the session's machine, on the `PATH` Pi Roam runs with. Developed against bd 1.4.2.
+- Use access to that machine, for each person who opens the pane.
+
+## What it shows
+
+The issues of the folder the conversation works in; a git worktree shows its main checkout's.
+
+- **In progress:** each issue being worked on, under the epics it is part of, the most recently started first.
+- **Issues:** every issue as a tree of parents and children, with how many issues under a parent are closed. Parents of what is in
+  progress start open. **Open** hides closed issues, except parents of open ones; **All** shows everything. Search
+  looks in ids and titles.
+- **An issue**, on a click: its texts, its parents and children, and the open issues blocking it.
+
+Each issue's dot shows its status by color and its progress as a filled sector: the share of closed issues under it,
+counting those without children of their own. `bd` keeps no percentage, so an issue without children is empty until it
+is closed, then full.
+
+It reads again every 15 seconds while in sight, at the end of each agent turn, and on Refresh.
+
+## Limits
+
+- It changes and syncs nothing: every `bd` call runs with `--readonly --sandbox`.
+- At most 5,000 issues are listed; past that, the closed ones changed longest ago are left out.
+
+## Develop
+
+Needs Node 26.15.1 or newer.
+
+```sh
+npm install --ignore-scripts
+npm run format
+npm run check
+npm test
+```
+
+The tests against `bd` skip themselves where it isn't installed. The pane's test in a real browser runs when asked:
+
+```sh
+PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN=/path/to/chromium npm test
+```
+
+`package.json` holds `marked-cjk-friendly` at 0.1.3 for development: 0.1.4 makes Pi Roam's Markdown show `*emphasis*` as
+typed. Drop the override once a later release fixes it.
+
+To run your checkout, `pi-roam plugin install <its folder>`, and **Apply** on the Plugins page after an edit.
+
+| File | What it does |
+| --- | --- |
+| `contract.ts` | the issues and the server's methods |
+| `server.ts`, `bd.ts`, `parse.ts` | who may read, running `bd`, reading its JSON |
+| `tree.ts` | the tree, search and in-progress rules, with no I/O |
+| `web.tsx`, `beads-pane.tsx`, `use-issues.ts` | the pane, and when it reads |
+
+## Release
+
+1. Set the version in both `package.json` and `plugin.json`, and add its heading to `CHANGELOG.md`.
+2. `npm publish` (it runs the checks and tests first).
+3. Tag the commit `v<version>` and push the tag.
+
+## License
+
+[MIT](LICENSE)

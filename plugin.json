@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "roamer.beads",
+	"version": "0.1.0",
+	"title": "Beads",
+	"description": "A session's beads (bd) issues beside the conversation: what is in progress now, and every issue as a tree of epics and their children, with details on a click. Read only.",
+	"icon": "task_alt",
+	"requires": ["pi.environments", "pi.files", "pi.harness", "pi.sessions", "pi.transcript"]
+}

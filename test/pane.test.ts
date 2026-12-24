@@ -1,0 +1,93 @@
+// The pane in a real browser on a real server, over a real `bd` database: what is in progress, the tree, and an issue
+// alone. Runs with PI_ROAM_BROWSER_TESTS=1 and CHROMIUM_BIN, where bd is installed.
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { copyFileSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
+import { Project } from "@earendil-works/pi-roam/v1/coding";
+import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
+import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { BROWSER_SKIP, DESKTOP, ids, type OpenedPage, openPage, owner } from "@earendil-works/pi-roam/v1/testing";
+
+const ROOT = fileURLToPath(new URL("../", import.meta.url));
+const skip = BROWSER_SKIP || (spawnSync("bd", ["version"]).status === 0 ? false : "bd is not installed");
+
+/** The files the plugin ships, apart from `node_modules`: Pi Roam's own plugins lie in it, and none may lie in another. */
+let plugin: string;
+let folder: string;
+let page: OpenedPage | undefined;
+before(() => {
+	folder = mkdtempSync(join(tmpdir(), "pi-beads-pane-"));
+	plugin = mkdtempSync(join(tmpdir(), "pi-beads-plugin-"));
+	for (const file of readdirSync(ROOT))
+		if (/\.(tsx?|css)$|^(package|plugin)\.json$/.test(file)) copyFileSync(join(ROOT, file), join(plugin, file));
+});
+after(async () => {
+	await page?.close(context);
+	rmSync(folder, { recursive: true, force: true });
+	rmSync(plugin, { recursive: true, force: true });
+});
+
+it("shows what is in progress, the tree, and an issue alone", { skip }, async () => {
+	const bd = (...args: string[]) => execFileSync("bd", args, { cwd: folder, encoding: "utf8", stdio: "pipe" }).trim();
+	execFileSync("git", ["init", "-q"], { cwd: folder });
+	bd("init", "--prefix", "t", "--non-interactive");
+	const epic = bd("create", "An epic", "--type", "epic", "--silent");
+	const child = bd("create", "A child", "--parent", epic, "--description", "Its *words*", "--silent");
+	bd("close", bd("create", "A closed child", "--parent", epic, "--silent"));
+	const other = bd("create", "Another epic", "--type", "epic", "--silent");
+	const hidden = bd("create", "Under it", "--parent", other, "--silent");
+	bd("update", child, "--status", "in_progress");
+
+	page = await openPage({ plugins: [plugin], as: owner, viewport: DESKTOP }, context);
+	const { browser, server } = page;
+	const by = { kind: "person", person: page.as.person } as const;
+	const path = await server.host.root(async (ctx) => {
+		const things = await ctx.get(Things, {});
+		const pi = await things.pi({}, ctx);
+		const home = await makeWorkspace(
+			things,
+			Project,
+			{ workspace: pi, name: "Home", input: { folder: ids.folder(folder) }, by },
+			ctx,
+		);
+		const session = await makeWorkspace(
+			things,
+			SessionWorkspace,
+			{ workspace: home.workspace, name: "Errands", input: {}, by },
+			ctx,
+		);
+		return `/w/${pi}/${home.workspace}/${session.workspace}/-/~side/roamer.beads.issues?app=pi.coding.app`;
+	}, context);
+	await page.open(path);
+
+	const row = (id: string) => `[data-beads-row="${id}"]`;
+	const has = (selector: string) =>
+		browser.evaluate<boolean>(`document.querySelector(${JSON.stringify(selector)}) !== null`);
+	await browser.settled(`[data-beads-working="${child}"]`);
+	// The epic of what is in progress is open, the other one closed until its chevron is pressed.
+	assert.ok(await has(row(child)));
+	assert.equal(await has(row(hidden)), false);
+	assert.ok(
+		await has(`${row(epic)} [aria-label="Open, 50% done"][style*="50%"]`),
+		"one of its two children is closed",
+	);
+	await browser.click(`${row(other)} [aria-expanded]`);
+	await browser.settled(row(hidden));
+
+	await browser.click(`[data-beads-working="${child}"]`);
+	await browser.settled(`[data-beads-detail="${child}"] em`);
+	assert.ok((await browser.evaluate<string>("location.pathname")).endsWith(`/~side/roamer.beads.issues/${child}`));
+	await browser.back();
+	await browser.settled(row(hidden));
+
+	// A change from elsewhere shows by itself.
+	bd("update", hidden, "--status", "in_progress");
+	await browser.wait(`document.querySelector('[data-beads-working="${hidden}"]') !== null`);
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(server.errors, []);
+});

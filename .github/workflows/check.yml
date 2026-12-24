@@ -1,0 +1,17 @@
+name: Check
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+# The bd and browser tests skip themselves here: the image has neither.
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    container: node:26
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm test

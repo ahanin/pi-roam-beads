@@ -1,0 +1,262 @@
+/* The Beads pane: the lists and an issue alone, each scrolling in the pane's height. Elanor's tokens only. */
+.pane {
+	container: beads-pane / inline-size;
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	min-block-size: 0;
+	min-inline-size: 0;
+}
+
+.lists,
+.detail {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+	min-block-size: 0;
+	overflow-y: auto;
+}
+
+.lists[hidden] {
+	display: none;
+}
+
+.lists > *,
+.detail > * {
+	flex: none;
+}
+
+.section {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.note {
+	color: var(--semantic-color-text-secondary);
+}
+
+.start {
+	align-self: flex-start;
+}
+
+.head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: var(--semantic-dimension-size-medium);
+}
+
+.heading {
+	margin: 0;
+	font: var(--semantic-typography-ui-primary);
+	font-weight: 600;
+}
+
+.detailTitle {
+	margin: 0;
+	font: var(--semantic-typography-ui-primary);
+	font-size: 1.15em;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.count,
+.meta,
+.path {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.card,
+.issue,
+.chevron {
+	border: none;
+	background: transparent;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	text-align: start;
+}
+
+.card,
+.issue,
+button.chevron {
+	cursor: pointer;
+}
+
+.card {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+	box-sizing: border-box;
+	inline-size: 100%;
+	margin-block-end: var(--semantic-dimension-space-gap-small);
+	padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-fill-secondary-information);
+}
+
+.card:hover {
+	background: var(--semantic-color-background-fill-secondary-hover);
+}
+
+.cardTitle {
+	display: flex;
+	align-items: baseline;
+	gap: var(--semantic-dimension-space-gap-small);
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.path,
+.title {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.meta {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: var(--semantic-dimension-space-gap-small);
+}
+
+.id {
+	font-family: var(--semantic-typography-code-secondary-font-family);
+}
+
+.blocked {
+	color: var(--semantic-color-text-negative);
+}
+
+.row {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	padding-inline: min(30%, calc(var(--beads-depth, 0) * 1rem)) var(--semantic-dimension-space-padding-x-small);
+	border-radius: var(--semantic-dimension-radius-small);
+}
+
+.row:hover {
+	background: var(--semantic-color-background-fill-secondary-hover);
+}
+
+.row[data-status="closed"] {
+	opacity: 0.6;
+}
+
+.chevron {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	inline-size: 1.25rem;
+	min-block-size: var(--semantic-dimension-size-small);
+	padding: 0;
+	color: var(--semantic-color-text-secondary);
+}
+
+.chevron svg {
+	inline-size: 1rem;
+	block-size: 1rem;
+}
+
+.issue {
+	display: flex;
+	flex: 1 1 0;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-inline-size: 0;
+	min-block-size: var(--semantic-dimension-size-small);
+	padding: 0;
+}
+
+.title {
+	flex: 1 1 0;
+	min-inline-size: 0;
+}
+
+.issue .meta {
+	flex: none;
+	flex-wrap: nowrap;
+}
+
+/* The status is the ring's colour, how far the issue is the sector (`--beads-done`), clockwise from the top. */
+.dot {
+	--beads-status: var(--semantic-color-text-secondary);
+	display: inline-block;
+	box-sizing: border-box;
+	flex: none;
+	inline-size: 0.875rem;
+	block-size: 0.875rem;
+	padding: 1px;
+	border: 1.5px solid var(--beads-status);
+	border-radius: 50%;
+	background: conic-gradient(var(--beads-status) var(--beads-done, 0%), transparent 0) content-box;
+}
+
+/* Tinted, so work under way with nothing closed yet still stands out from open issues. */
+.dot[data-status="in_progress"] {
+	--beads-status: var(--semantic-color-text-on-secondary-fill-information);
+	background-color: color-mix(in srgb, var(--beads-status) 25%, transparent);
+	background-clip: border-box;
+	background-image: conic-gradient(var(--beads-status) var(--beads-done, 0%), transparent 0);
+}
+
+.dot[data-status="blocked"] {
+	--beads-status: var(--semantic-color-text-negative);
+}
+
+.dot[data-status="deferred"] {
+	border-style: dotted;
+}
+
+.dot[data-status="closed"] {
+	--beads-status: var(--semantic-color-text-positive);
+}
+
+.cardTitle .dot {
+	align-self: flex-start;
+	margin-block-start: calc((1lh - 0.875rem) / 2);
+}
+
+.text {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+/* Beside the chat the title needs the room: an issue's facts go under it. */
+@container beads-pane (width < 34rem) {
+	.issue {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		row-gap: 0;
+		padding-block: var(--semantic-dimension-space-padding-xx-small);
+	}
+
+	.issue .meta {
+		grid-column: 2;
+	}
+}
+
+@media (width < 48rem) {
+	.issue,
+	.chevron {
+		min-block-size: var(--semantic-dimension-size-x-large);
+	}
+
+	.chevron {
+		inline-size: 2rem;
+	}
+}
