@@ -17,6 +17,8 @@ const issue = (id: string, more: Partial<Issue> = {}): Issue => ({
 	category: CATEGORIES[more.status ?? ""] ?? "active",
 	parent: null,
 	blockers: [],
+	links: [],
+	labels: [],
 	human: false,
 	ready: false,
 	gate: null,
@@ -136,6 +138,7 @@ it("reads both shapes of bd's answer, and how bd says each issue stands", () => 
 		type: "bug",
 		parent: "a",
 		blockers: ["b"],
+		links: [{ to: "c", type: "blocks" }],
 	});
 	for (const json of [JSON.stringify([row, gate]), JSON.stringify({ issues: [row, gate], schema_version: 1 })]) {
 		const { issues, cut } = parseList(json, standing);

@@ -34,7 +34,7 @@ after(async () => {
 	rmSync(plugin, { recursive: true, force: true });
 });
 
-it("shows what is in progress, the tree, and an issue alone", { skip, timeout: 300_000 }, async () => {
+it("shows what is in progress, the tree, and an issue alone", { skip, timeout: 600_000 }, async () => {
 	const bd = (...args: string[]) => execFileSync("bd", args, { cwd: folder, encoding: "utf8", stdio: "pipe" }).trim();
 	execFileSync("git", ["init", "-q"], { cwd: folder });
 	bd("init", "--prefix", "t", "--non-interactive");
@@ -157,6 +157,48 @@ it("shows what is in progress, the tree, and an issue alone", { skip, timeout: 3
 	await browser.click('[data-beads-need] ~ * [data-beads-act="approve"]');
 	await browser.wait(`document.querySelector("[data-beads-need]") === null`);
 	assert.equal(bd("blocked", "--json").includes(held), false);
+
+	// Adding: a title and Enter, twice in a row, the second taken back.
+	const listed = () => bd("list", "--json");
+	await browser.click("[data-beads-new]");
+	await browser.type("[data-beads-add-form] input", "Buy stamps");
+	await browser.enter();
+	await browser.wait(`/Added: Buy stamps/.test(document.querySelector("[data-beads-last]")?.textContent ?? "")`);
+	await browser.type("[data-beads-add-form] input", "Buy glue");
+	await browser.enter();
+	await browser.wait(`/Added: Buy glue/.test(document.querySelector("[data-beads-last]")?.textContent ?? "")`);
+	await browser.click("[data-beads-undo]");
+	await browser.wait(`/Taken back/.test(document.querySelector("[data-beads-last]")?.textContent ?? "")`);
+	assert.equal(await has("[data-beads-open-last]"), false, "it is gone, so it can't be opened");
+	assert.deepEqual([listed().includes("Buy stamps"), listed().includes("Buy glue")], [true, false]);
+
+	// Editing a text while an agent writes the same: both are kept until the person decides.
+	await browser.click(`[data-beads-stream="${epic}"] [data-epic]`);
+	const page2 = `[data-beads-detail="${epic}"]`;
+	await browser.click(`${page2} [data-beads-add-field="description"]`);
+	await browser.type(`${page2} [data-beads-editing="description"]`, "Mine");
+	bd("--actor=agent-1", "update", epic, "--description", "The agent's");
+	await browser.settled(`${page2} [data-beads-overtaken]`);
+	assert.match(await browser.text(`${page2} [data-beads-overtaken]`), /The agent's/);
+	if (shots !== undefined) await browser.screenshot(join(shots, "overtaken.png"));
+	await browser.click(`${page2} [data-beads-mine]`);
+	await browser.click(`${page2} [data-beads-save]`);
+	await browser.wait(`/Description changed/.test(document.querySelector("[data-beads-last]")?.textContent ?? "")`);
+	assert.match(bd("show", epic), /Mine/);
+	await browser.click("[data-beads-undo]");
+	await browser.wait(`/Taken back/.test(document.querySelector("[data-beads-last]")?.textContent ?? "")`);
+	assert.match(bd("show", epic), /The agent's/);
+
+	// A relation by search.
+	await browser.click(`${page2} [data-beads-relate]`);
+	await browser.type(`${page2} [data-beads-relating] input`, "stamps");
+	await browser.click(`${page2} [data-beads-found] button`);
+	await browser.settled(`${page2} [data-beads-unrelate]`);
+	if (shots !== undefined) await browser.screenshot(join(shots, "edit.png"));
+	assert.match(bd("blocked", "--json"), new RegExp(epic));
+	await browser.click("[data-beads-undo]");
+	await browser.wait(`document.querySelector('${page2} [data-beads-unrelate]') === null`);
+	await browser.click(`${page2} [data-beads-back]`);
 
 	// A change from elsewhere shows by itself.
 	bd("update", hidden, "--status", "in_progress");

@@ -98,3 +98,24 @@ export function Path({ issues }: { readonly issues: readonly Issue[] }) {
 	if (issues.length === 0) return null;
 	return <span className={styles.path}>{issues.map((issue) => issue.title).join(" › ")}</span>;
 }
+
+/** An issue on one line, which shows it. */
+export function IssueButton({
+	issue,
+	index,
+	onPick,
+}: {
+	readonly issue: Issue;
+	readonly index: Index;
+	readonly onPick: Pick;
+}) {
+	return (
+		<button className={styles.issue} onClick={() => onPick(issue.id)} title={issue.title} type="button">
+			<StatusDot index={index} issue={issue} />
+			<span className={styles.title}>{issue.title}</span>
+			<span className={styles.meta}>
+				<Facts issue={issue} />
+			</span>
+		</button>
+	);
+}

@@ -410,7 +410,8 @@ button.chevron {
 	grid-column: 1;
 }
 
-.toggle {
+.toggle,
+.offer {
 	max-inline-size: 100%;
 	align-self: flex-start;
 	min-block-size: var(--semantic-dimension-size-small);
@@ -423,14 +424,20 @@ button.chevron {
 	cursor: pointer;
 }
 
-.toggle:hover {
+.offer {
+	text-decoration: underline;
+}
+
+.toggle:hover,
+.offer:hover {
 	color: var(--semantic-color-text-primary);
 	text-decoration: underline;
 }
 
 @media (width < 48rem) {
 	.entry,
-	.toggle {
+	.toggle,
+	.offer {
 		min-block-size: var(--semantic-dimension-size-x-large);
 	}
 }
@@ -495,4 +502,35 @@ button.chevron {
 .comment {
 	padding-block: var(--semantic-dimension-space-padding-small);
 	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+}
+
+.property {
+	display: grid;
+	grid-template-columns: 7rem minmax(0, 1fr) auto;
+	align-items: center;
+	column-gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: var(--semantic-dimension-size-medium);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.label {
+	display: inline-flex;
+	align-items: center;
+	padding-inline: var(--semantic-dimension-space-padding-small);
+	border-radius: 999px;
+	background: var(--semantic-color-background-fill-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.label button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-inline-size: 1.5rem;
+	min-block-size: 1.5rem;
+	padding: 0;
+	border: none;
+	background: transparent;
+	color: inherit;
+	cursor: pointer;
 }

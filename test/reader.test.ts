@@ -41,6 +41,8 @@ const source = (folder = "/a", database: string | undefined = "/a/db"): Source =
 					assignee: "",
 					parent: null,
 					blockers: [],
+					links: [],
+					labels: [],
 					human: false,
 					ready: true,
 					gate: null,

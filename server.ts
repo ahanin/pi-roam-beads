@@ -21,6 +21,7 @@ import { placeReachNow } from "@earendil-works/pi-roam/v1/server/files";
 import { actOn, undoOn } from "./acting.ts";
 import { commitOf, databaseOf, installed, listIssues, showIssue } from "./bd.ts";
 import { Beads } from "./contract.ts";
+import { create, doomedBy, editOn, relabelOn, relateOn, removeAll, uncreate } from "./editing.ts";
 import { messages } from "./messages.ts";
 import { Reader } from "./reader.ts";
 import { SettingsStore, serveSettings } from "./settings.ts";
@@ -142,6 +143,26 @@ export default defineFacet((host) => {
 					changing(at, (site) => actOn(site, id, seen, act, ctx), ctx, false),
 				undo: async ({ at, undo }, ctx) => {
 					await changing(at, (site) => undoOn(site, undo, ctx), ctx, false);
+					return null;
+				},
+				create: async ({ at, title, type, priority, parent }, ctx) =>
+					changing(at, (site) => create(site, { title, type, priority, parent }, ctx), ctx, false),
+				uncreate: async ({ at, id, revision }, ctx) => {
+					await changing(at, (site) => uncreate(site, id, revision, ctx), ctx, false);
+					return null;
+				},
+				edit: async ({ at, edit }, ctx) => {
+					await changing(at, (site) => editOn(site, edit, ctx), ctx, false);
+					return null;
+				},
+				relabel: async ({ at, relabel }, ctx) => changing(at, (site) => relabelOn(site, relabel, ctx), ctx, false),
+				relate: async ({ at, relate }, ctx) => changing(at, (site) => relateOn(site, relate, ctx), ctx, false),
+				doomed: async ({ at, id }, ctx) => {
+					const { env, folder } = await placed(at, ctx);
+					return doomedBy({ env, folder, actor: "" }, id, ctx);
+				},
+				remove: async ({ at, id, ids }, ctx) => {
+					await changing(at, (site) => removeAll(site, id, ids, ctx), ctx, false);
 					return null;
 				},
 				putBack: async ({ at, change }, ctx) => {

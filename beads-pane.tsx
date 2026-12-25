@@ -21,13 +21,14 @@ import { type CSSProperties, useCallback, useMemo, useRef, useState } from "reac
 import { type Acting, Acts, LastAct, useActing } from "./act-view.tsx";
 import styles from "./beads.module.css";
 import { Beads, type Issue, type IssuesRead } from "./contract.ts";
+import { AddForm, Editable, Properties, Relations, Remove, Texts } from "./edit-view.tsx";
 import { type BeadsHeld, NOTHING } from "./held.ts";
-import { Facts, type Pick, StatusDot, useStatusName } from "./issue-parts.tsx";
+import { Facts, IssueButton, type Pick, StatusDot, useStatusName } from "./issue-parts.tsx";
 import { messages } from "./messages.ts";
 import { NowPage } from "./now-view.tsx";
 import { SHARING, SharingView, useSharing, Waiting } from "./sharing-view.tsx";
 import { Missing, StartHere } from "./start-view.tsx";
-import { blockersOf, type Index, indexOf, type Node, openAtFirst, pathOf, type Scope, treeOf } from "./tree.ts";
+import { type Index, indexOf, type Node, openAtFirst, type Scope, treeOf } from "./tree.ts";
 import { usePoll, useRead, useTurnEnd } from "./use-issues.ts";
 
 export function BeadsPane({ session, conversation, route }: SidePartProps<string | undefined>) {
@@ -132,7 +133,7 @@ function Issues({
 			{value?.kind === "none" ? <StartHere beads={beads} location={location} onDone={refresh} /> : null}
 			{issues === undefined ? null : (
 				<>
-					<LastAct acting={acting} />
+					<LastAct acting={acting} index={index} onPick={pick} shown={picked} />
 					<div className={styles.lists} hidden={picked !== undefined}>
 						<NowPage
 							acting={acting}
@@ -313,28 +314,7 @@ function Tree(props: TreeProps) {
 	);
 }
 
-/** An issue on one line, which shows it. */
-function IssueButton({
-	issue,
-	index,
-	onPick,
-}: {
-	readonly issue: Issue;
-	readonly index: Index;
-	readonly onPick: Pick;
-}) {
-	return (
-		<button className={styles.issue} onClick={() => onPick(issue.id)} title={issue.title} type="button">
-			<StatusDot index={index} issue={issue} />
-			<span className={styles.title}>{issue.title}</span>
-			<span className={styles.meta}>
-				<Facts issue={issue} />
-			</span>
-		</button>
-	);
-}
-
-const TEXTS = ["description", "acceptance", "design", "notes", "closeReason"] as const;
+const NO_TEXTS = ["description", "acceptance", "design", "notes", "closeReason"] as const;
 
 /** One issue alone. */
 function Detail({
@@ -370,7 +350,21 @@ function Detail({
 			<BackTo all={fromAll} onPick={onPick} />
 			{issue === undefined ? null : (
 				<>
-					<h2 className={styles.detailTitle}>{issue.title}</h2>
+					<Editable
+						acting={acting}
+						field="title"
+						issue={issue}
+						kind="line"
+						name={t("titleField")}
+						value={issue.title}
+					>
+						{(edit) => (
+							<div className={styles.head}>
+								<h2 className={styles.detailTitle}>{issue.title}</h2>
+								{edit}
+							</div>
+						)}
+					</Editable>
 					<div className={styles.meta}>
 						<StatusDot index={index} issue={issue} />
 						<span>{status}</span>
@@ -381,27 +375,28 @@ function Detail({
 						<Facts issue={issue} />
 						{issue.assignee === "" ? null : <span>{issue.assignee}</span>}
 					</div>
-					<Acts acting={acting} full index={index} issue={issue} />
-					<Related index={index} issues={pathOf(index, issue)} onPick={onPick} title={t("parents")} />
-					<Blockers index={index} issue={issue} onPick={onPick} />
+					<Acts acting={acting} full index={index} issue={issue}>
+						<Remove acting={acting} issue={issue} onRemoved={() => onPick(fromAll ? ALL : undefined)} />
+					</Acts>
 				</>
 			)}
 			<ErrorLine text={error} />
 			{texts === undefined && error === undefined ? <Text className={styles.note}>{t("loading")}</Text> : null}
-			{texts === undefined
-				? null
-				: TEXTS.filter((each) => texts[each] !== "").map((each) => (
-						<section key={each}>
-							<h3 className={styles.heading}>{t(each)}</h3>
-							<div className={styles.text}>
-								<Markdown text={texts[each]} />
-							</div>
-						</section>
-					))}
-			{texts !== undefined && TEXTS.every((each) => texts[each] === "") ? (
-				<Text className={styles.note}>{t("noText")}</Text>
-			) : null}
-			<Related index={index} issues={index.children.get(id) ?? []} onPick={onPick} title={t("children")} />
+			{issue === undefined || texts === undefined ? null : (
+				<>
+					{acting.me === undefined && NO_TEXTS.every((each) => texts[each] === "") ? (
+						<Text className={styles.note}>{t("noText")}</Text>
+					) : null}
+					<Texts acting={acting} issue={issue} texts={texts} />
+				</>
+			)}
+			{issue === undefined ? null : (
+				<>
+					<Children acting={acting} index={index} issue={issue} onPick={onPick} />
+					<Relations acting={acting} index={index} issue={issue} onPick={onPick} />
+					{texts === undefined ? null : <Properties acting={acting} index={index} issue={issue} texts={texts} />}
+				</>
+			)}
 			{texts === undefined || texts.comments.length === 0 ? null : (
 				<section aria-label={t("comments")} data-beads-comments="">
 					<h3 className={styles.heading}>
@@ -429,49 +424,44 @@ function Detail({
 	);
 }
 
-/** What blocks the shown issue, as bd says; another project's work by its name. */
-function Blockers({ issue, index, onPick }: { readonly issue: Issue; readonly index: Index; readonly onPick: Pick }) {
-	const { t } = useMessages(messages);
-	const { here, elsewhere } = blockersOf(index, issue);
-	const names = elsewhere.map((id) => {
-		const [, project, what] = /^external:([^:]+):(.+)$/.exec(id) ?? [];
-		return project === undefined || what === undefined ? id : t("blockedElsewhere", what, project);
-	});
-	return <Related index={index} issues={here} names={names} onPick={onPick} title={t("blockedBy")} />;
-}
-
-const NO_NAMES: readonly string[] = [];
-
-/** Issues related to the shown one, and `names` of what isn't listed here, under `title`; nothing where there are none. */
-function Related({
-	title,
-	issues,
-	names = NO_NAMES,
+/** The issues under the shown one, and the form for another. */
+function Children({
+	issue,
 	index,
+	acting,
 	onPick,
 }: {
-	readonly title: string;
-	readonly names?: readonly string[];
-	readonly issues: readonly Issue[];
+	readonly issue: Issue;
 	readonly index: Index;
+	readonly acting: Acting;
 	readonly onPick: Pick;
 }) {
-	if (issues.length + names.length === 0) return null;
+	const { t } = useMessages(messages);
+	const [adding, setAdding] = useState(false);
+	const children = index.children.get(issue.id) ?? [];
+	const may = acting.me !== undefined && issue.gate === null && issue.category !== "done";
+	if (children.length === 0 && !may) return null;
 	return (
-		<section aria-label={title}>
-			<h3 className={styles.heading}>{title}</h3>
-			<ul className={styles.list}>
-				{issues.map((issue) => (
-					<li className={styles.row} key={issue.id}>
-						<IssueButton index={index} issue={issue} onPick={onPick} />
-					</li>
-				))}
-				{names.map((name) => (
-					<li className={styles.row} key={name}>
-						{name}
-					</li>
-				))}
-			</ul>
+		<section aria-label={t("children")} className={styles.part}>
+			{children.length === 0 ? null : (
+				<>
+					<h3 className={styles.heading}>{t("children")}</h3>
+					<ul className={styles.list}>
+						{children.map((child) => (
+							<li className={styles.row} key={child.id}>
+								<IssueButton index={index} issue={child} onPick={onPick} />
+							</li>
+						))}
+					</ul>
+				</>
+			)}
+			{!may ? null : adding ? (
+				<AddForm acting={acting} index={index} onClose={() => setAdding(false)} parent={issue} />
+			) : (
+				<button className={styles.offer} data-beads-add-here="" onClick={() => setAdding(true)} type="button">
+					{t("addHere")}
+				</button>
+			)}
 		</section>
 	);
 }

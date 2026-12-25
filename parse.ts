@@ -4,6 +4,7 @@ import type { EpochMs } from "@earendil-works/pi-roam/v1";
 import {
 	type Category,
 	COMMENTS_MAX,
+	type EditField,
 	type Field,
 	type Gate,
 	ISSUES_MAX,
@@ -63,7 +64,12 @@ type Row = {
 		| "comment_count"
 		| "author"
 		| "text"
-		| "defer_until"]?: unknown;
+		| "defer_until"
+		| "due_at"
+		| "estimated_minutes"
+		| "spec_id"
+		| "external_ref"
+		| "would_delete_ids"]?: unknown;
 };
 
 const isRow = (value: unknown): value is Row => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -79,6 +85,9 @@ function rowsOf(json: string): Row[] {
 	if (!Array.isArray(rows)) throw new Error("no list of issues");
 	return rows.filter(isRow);
 }
+
+const labelsOf = (row: Row): string[] =>
+	(Array.isArray(row.labels) ? row.labels : []).map((each) => text(each, 200)).filter((each) => each !== "");
 
 /** What bd says of the issues beside their list: what blocks each, which are ready, and what each status counts as. */
 export type Standing = {
@@ -118,6 +127,12 @@ function issueOf(row: Row, standing: Standing): Issue | undefined {
 		assignee: text(row.assignee, 200),
 		parent: parent === "" ? null : parent,
 		blockers: [...(standing.blockers.get(id) ?? [])],
+		links: dependencies.flatMap((each) => {
+			const to = text(each.depends_on_id, 300);
+			const type = text(each.type, 60);
+			return type === "parent-child" || type === "" || to === "" ? [] : [{ to, type }];
+		}),
+		labels: labelsOf(row),
 		human: Array.isArray(row.labels) && row.labels.includes("human"),
 		ready: standing.ready.has(id),
 		gate: gateOf(row),
@@ -174,10 +189,20 @@ export function parseField(json: string, field: "commit" | "database_path" | "br
 	return (isRow(value) && text(value[field], 4_000)) || undefined;
 }
 
+/** The rarer fields as a person edits them: a day, minutes, and two references. */
+const rarerOf = (row: Row) => ({
+	due: text(row.due_at, 10),
+	estimate:
+		typeof row.estimated_minutes === "number" && row.estimated_minutes > 0 ? String(row.estimated_minutes) : "",
+	spec: text(row.spec_id, 2_000),
+	external: text(row.external_ref, 2_000),
+});
+
 /** `bd show <id> --json`'s answer; none where it names no issue. */
 export function parseShow(json: string): IssueTexts | undefined {
 	const [row] = rowsOf(json);
 	if (row === undefined) return undefined;
+	const texts = [row.description, row.design, row.acceptance_criteria, row.notes];
 	return {
 		description: text(row.description, TEXT_MAX),
 		design: text(row.design, TEXT_MAX),
@@ -190,6 +215,8 @@ export function parseShow(json: string): IssueTexts | undefined {
 			text: text(each.text, TEXT_MAX),
 			at: text(each.created_at, 60),
 		})),
+		...rarerOf(row),
+		whole: texts.every((each) => typeof each !== "string" || each.length <= TEXT_MAX),
 	};
 }
 
@@ -274,5 +301,26 @@ export function parseHeld(json: string) {
 		assignee: text(row.assignee, 200),
 		priority: typeof row.priority === "number" ? row.priority : 0,
 		defer: text(row.defer_until, 60),
+		parent: text(row.parent, 200),
+		comments: typeof row.comment_count === "number" ? row.comment_count : 0,
+		labels: labelsOf(row),
+		fields: {
+			title: text(row.title, 1_000),
+			type: text(row.issue_type, 60),
+			// Whole, to compare with what a person saw: a cut text would pass for the same.
+			description: text(row.description, Number.POSITIVE_INFINITY),
+			acceptance: text(row.acceptance_criteria, Number.POSITIVE_INFINITY),
+			design: text(row.design, Number.POSITIVE_INFINITY),
+			notes: text(row.notes, Number.POSITIVE_INFINITY),
+			...rarerOf(row),
+		} satisfies Record<EditField, string>,
 	};
+}
+
+/** `bd delete <id> --cascade --json`'s preview: the ids it would delete. */
+export function parseDoomed(json: string): string[] {
+	const value: unknown = JSON.parse(json);
+	const ids = isRow(value) ? value.would_delete_ids : undefined;
+	if (!Array.isArray(ids)) throw new Error("no preview");
+	return ids.map((each) => text(each, 200)).filter((each) => each !== "");
 }

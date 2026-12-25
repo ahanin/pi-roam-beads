@@ -60,10 +60,17 @@ export const Gate = obj({ type: str({ max: 60 }), target: str({ max: 300 }), unt
 /** What a gate waits for (see `Gate`). */
 export type Gate = Static<typeof Gate>;
 
+/** A relation as bd stores it on an issue: `to` another one, with bd's word for how. Parents are apart (`parent`). */
+export const Link = obj({ to: str({ min: 1, max: 300 }), type: str({ min: 1, max: 60 }) });
+
+/** A relation (see `Link`). */
+export type Link = Static<typeof Link>;
+
 /**
  * An issue as the lists show it. `status` and `type` are bd's words (a project may add its own), `category` what the
  * status counts as; `parent`: its epic's or parent's id, `null` for none; `blockers`: what blocks it now, as bd says: ids,
- * among them a blocked parent's, or `external:<project>:<capability>`; `human`: marked as needing a person; `ready`: bd offers it as work to start; `gate`:
+ * among them a blocked parent's, or `external:<project>:<capability>`; `links`: its other relations, open or
+ * not; `human`: marked as needing a person; `ready`: bd offers it as work to start; `gate`:
  * what it waits for, `null` for no gate; `created`, `updated`, `started` and `closed`: ISO times, `""` where bd gives none; `comments`: how many it
  * has, as a comment changes nothing else of it.
  */
@@ -77,6 +84,8 @@ export const Issue = obj({
 	category: Category,
 	parent: union([IssueId, nul()]),
 	blockers: arr(str({ min: 1, max: 300 })),
+	links: arr(Link),
+	labels: arr(str({ max: 200 })),
 	human: bool(),
 	ready: bool(),
 	gate: union([Gate, nul()]),
@@ -89,6 +98,12 @@ export const Issue = obj({
 
 /** An issue as the lists show it (see `Issue`). */
 export type Issue = Static<typeof Issue>;
+
+/** An issue by its id and title. */
+export const Named = obj({ id: IssueId, title: str({ max: 1_000 }) });
+
+/** An issue by its id and title (see `Named`). */
+export type Named = Static<typeof Named>;
 
 /** Names one state of the issues: another one means that something may differ. */
 const Version = str({ min: 1, max: 200 });
@@ -121,7 +136,27 @@ export type Comment = Static<typeof Comment>;
 /** The most comments one read answers, the latest. */
 export const COMMENTS_MAX = 200;
 
-/** One issue's texts, as Markdown (`""` where it has none), and its comments, the first first. */
+/** The fields a person edits one at a time, each as text: `due` a day, `estimate` minutes, `""` for none. */
+export const EditField = oneOf(
+	"title",
+	"type",
+	"description",
+	"acceptance",
+	"design",
+	"notes",
+	"due",
+	"estimate",
+	"spec",
+	"external",
+);
+
+/** A field a person edits (see `EditField`). */
+export type EditField = Static<typeof EditField>;
+
+/**
+ * One issue's texts, as Markdown (`""` where it has none), its comments, the first first, and its rarer fields. `whole`:
+ * no text was cut for its length, so they may be edited.
+ */
 export const IssueTexts = obj({
 	description: str({ max: TEXT_MAX }),
 	design: str({ max: TEXT_MAX }),
@@ -129,6 +164,11 @@ export const IssueTexts = obj({
 	notes: str({ max: TEXT_MAX }),
 	closeReason: str({ max: TEXT_MAX }),
 	comments: arr(Comment, { max: COMMENTS_MAX }),
+	due: str({ max: 10 }),
+	estimate: str({ max: 12 }),
+	spec: str({ max: 2_000 }),
+	external: str({ max: 2_000 }),
+	whole: bool(),
 });
 
 /** One issue's texts (see `IssueTexts`). */
@@ -194,12 +234,6 @@ export const Field = oneOf("title", "description", "status", "priority");
 /** A field bd compares (see `Field`). */
 export type Field = Static<typeof Field>;
 
-/** An issue by its id and title. */
-export const Named = obj({ id: IssueId, title: str({ max: 1_000 }) });
-
-/** An issue by its id and title (see `Named`). */
-export type Named = Static<typeof Named>;
-
 /** A change of this side that a later one from the other side replaced: what it was, and what stands now. */
 export const Replaced = obj({
 	id: IssueId,
@@ -236,6 +270,9 @@ export const Synced = union([
 export type Synced = Static<typeof Synced>;
 
 const Address = str({ min: 1, max: 1_000 });
+
+/** A type as bd writes it. */
+const IssueType = str({ pattern: "^[a-z][a-z0-9_-]{0,59}$" });
 
 const Words = str({ min: 1, max: 20_000 });
 const Status = str({ max: 60 });
@@ -282,6 +319,42 @@ export const Undo = obj({
 
 /** What takes an act back (see `Undo`). */
 export type Undo = Static<typeof Undo>;
+
+/** One field changed: `from` what the person saw, `to` what it becomes; swapped, it takes the change back. */
+export const Edit = obj({ id: IssueId, field: EditField, from: str({ max: TEXT_MAX }), to: str({ max: TEXT_MAX }) });
+
+/** One field changed (see `Edit`). */
+export type Edit = Static<typeof Edit>;
+
+const Label = str({ min: 1, max: 100, pattern: "^[^,\\s](.*[^,\\s])?$" });
+
+/** Labels put on and taken off an issue; swapped, it takes the change back. */
+export const Relabel = obj({
+	id: IssueId,
+	add: arr(Label, { max: 50 }),
+	remove: arr(str({ min: 1, max: 200 }), { max: 50 }),
+});
+
+/** Labels put on and taken off (see `Relabel`). */
+export type Relabel = Static<typeof Relabel>;
+
+/**
+ * A relation changed. `add` and `remove`: `from` depends on `to` (`blocks`: it waits for it), one undoing the other; `move`:
+ * into the parent `to` from `was` (`""`: none); `close`: closed as a duplicate of, or replaced by, `to`; `reopen` undoes that.
+ */
+export const Relate = union([
+	obj({ kind: lit("add"), from: IssueId, to: IssueId, type: str({ max: 60 }) }),
+	obj({ kind: lit("remove"), from: IssueId, to: str({ min: 1, max: 300 }), type: str({ max: 60 }) }),
+	obj({ kind: lit("move"), id: IssueId, was: str({ max: 200 }), to: str({ max: 200 }) }),
+	obj({ kind: lit("close"), id: IssueId, to: IssueId, as: oneOf("duplicates", "supersedes"), seen: Seen }),
+	obj({ kind: lit("reopen"), to: IssueId, undo: Undo }),
+]);
+
+/** A relation changed (see `Relate`). */
+export type Relate = Static<typeof Relate>;
+
+/** What deleting an issue takes along: itself and all under it. */
+export const Doomed = arr(Named, { max: 2_000 });
 
 /** What an act came to: done (`undo` `null`: it can't be taken back), or not, as `by` works on the issue. */
 export const Acted = union([
@@ -352,6 +425,29 @@ export const Beads = beadsPlugin.remote("issues", {
 		act: method(obj({ at: LocationInput, id: IssueId, seen: Seen, act: Act }), Acted),
 		/** Takes an act back; refused where the issue changed since. */
 		undo: method(obj({ at: LocationInput, undo: Undo })),
+		/** Makes an issue, in `parent` (`""`: in none); its id, and its revision, by which it is taken back unchanged. */
+		create: method(
+			obj({
+				at: LocationInput,
+				title: str({ min: 1, max: 500 }),
+				type: IssueType,
+				priority: Priority,
+				parent: str({ max: 200 }),
+			}),
+			obj({ id: IssueId, revision: str({ max: 40 }) }),
+		),
+		/** Takes back an issue just made, while nobody changed it, said anything on it or put anything under it. */
+		uncreate: method(obj({ at: LocationInput, id: IssueId, revision: str({ max: 40 }) })),
+		/** Changes one field, while it still is `from`. */
+		edit: method(obj({ at: LocationInput, edit: Edit })),
+		/** Puts labels on and takes labels off; answers those that did change. */
+		relabel: method(obj({ at: LocationInput, relabel: Relabel }), Relabel),
+		/** Changes a relation; answers what takes it back. */
+		relate: method(obj({ at: LocationInput, relate: Relate }), Relate),
+		/** What deleting issue `id` would delete. */
+		doomed: method(obj({ at: LocationInput, id: IssueId }), Doomed),
+		/** Deletes issue `id` with all under it, for good; refused where that isn't what the person saw (`ids`). */
+		remove: method(obj({ at: LocationInput, id: IssueId, ids: arr(IssueId, { max: 2_000 }) })),
 		/** Writes a replaced change back, while the field is still what the caller saw (`change.now`). */
 		putBack: method(obj({ at: LocationInput, change: Replaced })),
 	},

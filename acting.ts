@@ -12,11 +12,11 @@ import type { Site } from "./sharing.ts";
 const WRITE_MS = 60_000;
 
 /** An issue as a write finds it. */
-type Held = NonNullable<ReturnType<typeof parseHeld>>;
+export type Held = NonNullable<ReturnType<typeof parseHeld>>;
 
-const refused = (words: string, message: MessageData) => invalid("args", `beads: ${words}`, { message });
+export const refused = (words: string, message: MessageData) => invalid("args", `beads: ${words}`, { message });
 
-async function heldNow({ env, folder }: Site, id: string, context: Context): Promise<Held> {
+export async function heldNow({ env, folder }: Site, id: string, context: Context): Promise<Held> {
 	// An id starts with a letter or digit, so it is never read as an option.
 	const known = /^[\p{L}\p{N}][\p{L}\p{N}._-]*$/u.test(id);
 	const out = known ? await bd(env, folder, [...READING, "show", id, "--json"], context) : undefined;
@@ -26,7 +26,7 @@ async function heldNow({ env, folder }: Site, id: string, context: Context): Pro
 }
 
 /** Runs one write; its refusal in the page's words where they are known. */
-async function write({ env, folder, actor }: Site, args: readonly string[], context: Context): Promise<void> {
+export async function write({ env, folder, actor }: Site, args: readonly string[], context: Context): Promise<void> {
 	const out = await bd(env, folder, ["--sandbox", `--actor=${actor}`, ...args], context, WRITE_MS);
 	if (out.exitCode !== 0) throw refusalOf(out);
 }

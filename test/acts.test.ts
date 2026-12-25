@@ -15,6 +15,8 @@ const issue = (more: Partial<Issue> = {}): Issue => ({
 	assignee: "",
 	parent: null,
 	blockers: [],
+	links: [],
+	labels: [],
 	human: false,
 	ready: true,
 	gate: null,

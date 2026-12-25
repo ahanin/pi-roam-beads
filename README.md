@@ -65,6 +65,17 @@ rest: close with a reason, release, put off, assign, priority, dismiss. Question
 - Closing an issue somebody else works on asks first. What `bd` refuses, such as closing an epic with open issues, stays
   refused, with why.
 
+## Adding and editing
+
+- **New issue** (the plus): a title and Enter; the form stays open for the next one. **Add an issue here** puts it in the
+  issue you look at. Type and priority are there if you want them.
+- **Edit** the title, the texts, the type, labels, due date, estimate, specification and external reference where they stand.
+  What you write is kept until you save it. If somebody changes the same text meanwhile, you see theirs beside yours and
+  decide.
+- **Relations:** blocked by, blocks, part of, related, found during, and duplicate of or replaced by, which close the issue.
+  Find the other issue by words or id.
+- **Delete** (under More) takes everything under the issue along. It names what would go and asks, as it can't be undone.
+
 ## Setting up and sharing
 
 **Where a folder has no issues yet**, the pane sets them up:
@@ -89,7 +100,8 @@ your agents run in, or `bd` puts your git name on their work.
 
 ## Limits
 
-- Issues can't be added, and their texts, labels and relations can't be edited here yet.
+- One issue at a time: several can't be changed at once.
+- Texts of more than 50,000 characters are shown cut and can't be edited here.
 - At most 5,000 issues are listed; past that, the closed ones changed longest ago are left out.
 
 ## Develop
@@ -119,12 +131,13 @@ To run your checkout, `pi-roam plugin install <its folder>`, and **Apply** on th
 | `contract.ts` | the issues and the server's methods |
 | `server.ts`, `bd.ts`, `parse.ts` | who may read, running `bd`, reading its JSON |
 | `acts.ts`, `acting.ts` | what an issue offers, and doing it |
+| `editing.ts`, `relations.ts` | making, editing, relating and deleting issues; relations as people read them |
 | `sharing.ts`, `git.ts`, `address.ts` | setting up, sharing and syncing: the rules, git, addresses |
 | `settings.ts` | the switch that turns changes off |
 | `reader.ts` | the one reader of each database: when to read again |
 | `tree.ts`, `now.ts` | the tree and search, and what the Now page shows, with no I/O |
 | `web.tsx`, `beads-pane.tsx`, `use-issues.ts` | the pane, and when it reads |
-| `now-view.tsx`, `act-view.tsx`, `start-view.tsx`, `sharing-view.tsx` | the Now page, acting, setting up, and sharing |
+| `now-view.tsx`, `act-view.tsx`, `edit-view.tsx`, `start-view.tsx`, `sharing-view.tsx` | the Now page, acting, editing, setting up, and sharing |
 | `issue-parts.tsx` | an issue's mark and facts, wherever it shows |
 
 ## Release

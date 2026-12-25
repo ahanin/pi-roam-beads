@@ -2,12 +2,13 @@
 // is there only while it has something to say; "nothing needs you" is said in a line. Every issue opens on a press.
 import { IconButton, Text } from "@earendil-works/elanor-react";
 import type { EpochMs, SessionId } from "@earendil-works/pi-roam/v1";
-import { CloudSyncIcon, RefreshIcon, SearchIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { AddIcon, CloudSyncIcon, RefreshIcon, SearchIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { type Acting, Acts } from "./act-view.tsx";
 import styles from "./beads.module.css";
 import type { Issue } from "./contract.ts";
+import { AddForm } from "./edit-view.tsx";
 import { type Pick, StatusDot, useGateWords } from "./issue-parts.tsx";
 import { messages } from "./messages.ts";
 import { type Need, nowOf, quietFor, type Stream } from "./now.ts";
@@ -47,6 +48,7 @@ export function NowPage({
 		[index, issues, now],
 	);
 	useEffect(() => tellNeeds(session, needs.length), [session, needs.length]);
+	const [adding, setAdding] = useState(false);
 	const [allOthers, setAllOthers] = useState(false);
 	const shown = { index, now, onPick };
 	const most = active.length > 0 ? OTHERS_BESIDE : OTHERS_ALONE;
@@ -61,6 +63,18 @@ export function NowPage({
 					</h3>
 				)}
 				<div className={styles.tools}>
+					{acting.me === undefined ? null : (
+						<IconButton
+							aria-expanded={adding}
+							aria-label={t("add")}
+							data-beads-new=""
+							hierarchy="tertiary"
+							onClick={() => setAdding(!adding)}
+							title={t("add")}
+						>
+							<AddIcon />
+						</IconButton>
+					)}
 					<IconButton
 						aria-label={t("allIssues")}
 						data-beads-all-open=""
@@ -85,6 +99,7 @@ export function NowPage({
 				</div>
 			</div>
 			{waiting}
+			{adding ? <AddForm acting={acting} index={index} onClose={() => setAdding(false)} parent={undefined} /> : null}
 			{needs.length === 0 ? null : (
 				<ul aria-label={t("needsYou")} className={styles.list}>
 					{needs.map((need) => (

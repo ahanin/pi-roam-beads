@@ -18,6 +18,8 @@ const issue = (id: string, more: Partial<Issue> = {}): Issue => ({
 	assignee: "",
 	parent: null,
 	blockers: [],
+	links: [],
+	labels: [],
 	human: false,
 	ready: false,
 	gate: null,

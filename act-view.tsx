@@ -1,40 +1,58 @@
 // Acting on issues: the buttons an issue offers, their small forms, and the line that says what was done last with its
 // Undo. The line stands until the next act, wherever in the pane the person went meanwhile.
 import { Button, IconButton, Input, SegmentedControl, TextArea } from "@earendil-works/elanor-react";
+import type { Context } from "@earendil-works/pi-roam/v1";
 import type { Location } from "@earendil-works/pi-roam/v1/harness";
 import { CloseSmallIcon, ErrorLine, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { type ActKind, offerOf } from "./acts.ts";
 import styles from "./beads.module.css";
-import type { Act, Issue, Undo } from "./contract.ts";
+import type { Act, Issue } from "./contract.ts";
 import type { BeadsHeld } from "./held.ts";
 import { messages } from "./messages.ts";
 import type { Index } from "./tree.ts";
 
-/** What was done last: to which issue, what, and what takes it back. */
+/** What was done last: to which issue, in words, and what takes it back. */
 type Last = {
 	readonly id: string;
 	readonly title: string;
-	readonly kind: ActKind | "undone";
-	readonly undo: Undo | null;
-	/** The issue as it was listed then: while it still is, the list hasn't caught up. */
-	readonly issue: Issue;
+	readonly words: string;
+	readonly back: ((ctx: Context) => Promise<unknown>) | undefined;
+	/** The issue as it was listed when an act changed how it stands: while it still is, the list hasn't caught up. */
+	readonly issue: Issue | undefined;
 };
 
-/** Acting, for the whole pane: one act at a time, and the last one. */
+/** What a change is about. */
+export type Subject = { readonly id: string; readonly title: string };
+
+/** Changing issues, for the whole pane: one change at a time, and the last one. */
 export type Acting = {
 	/** The name the person's changes carry; none while it isn't known or they may make no changes. */
 	readonly me: string | undefined;
+	readonly beads: BeadsHeld;
+	readonly location: Location;
 	readonly pending: boolean;
 	readonly last: Last | undefined;
-	/** Why the last act or its undo failed, and on which issue. */
+	/** Why the last change or its undo failed, and on which issue. */
 	readonly failure: { readonly id: string; readonly words: string } | undefined;
 	/** Who holds the issue the person wanted to close: it waits for their word. */
 	readonly held: { readonly id: string; readonly by: string; readonly act: Act } | undefined;
 	/** Does `act`; whether it was done. */
 	readonly run: (issue: Issue, act: Act) => Promise<boolean>;
+	/**
+	 * Makes a change `call` and says so in `words`; what it answered, none where it failed. `back` takes that answer to what
+	 * takes the change back; none where nothing does.
+	 */
+	readonly change: <T>(
+		subject: Subject,
+		words: string,
+		call: (ctx: Context) => Promise<T>,
+		back?: (value: T) => ((ctx: Context) => Promise<unknown>) | undefined,
+		/** The issue's id, where only the answer names it. */
+		idOf?: (value: T) => string,
+	) => Promise<{ readonly value: T } | undefined>;
 	readonly undo: () => void;
-	/** Hides the last act's line, a failure and a question about who holds the issue. */
+	/** Hides the last change's line, a failure and a question about who holds the issue. */
 	readonly clear: () => void;
 };
 
@@ -45,6 +63,7 @@ export function useActing(
 	/** The issues may have changed. */
 	onChange: () => void,
 ): Acting {
+	const { t } = useMessages(messages);
 	const action = useAction();
 	const [last, setLast] = useState<Last>();
 	const [failure, setFailure] = useState<Acting["failure"]>();
@@ -54,47 +73,68 @@ export function useActing(
 		setFailure(undefined);
 		setHeld(undefined);
 	};
-	const run: Acting["run"] = async (issue, act) => {
-		const { id, title, status, assignee, priority } = issue;
-		const result = await action.run((ctx) =>
-			beads.act({ at: location, id, seen: { status, assignee, priority }, act }, ctx),
-		);
+	/** Calls once at a time; a failure is kept for its issue, and the issues are read again, as they may be why. */
+	const call = async <T,>(
+		id: string,
+		ask: (ctx: Context) => Promise<T>,
+	): Promise<{ readonly value: T } | undefined> => {
+		const result = await action.run(ask);
 		if (result.kind === "failed") {
 			clear();
 			setFailure({ id, words: result.error });
-			// It may be refused for what changed meanwhile, which the pane doesn't show yet.
 			onChange();
-			return false;
 		}
-		if (result.kind !== "done") return false;
+		if (result.kind !== "done") return undefined;
 		clear();
-		if (result.value.kind === "held") {
-			setHeld({ id, by: result.value.by, act });
+		return { value: result.value };
+	};
+	const change: Acting["change"] = async (subject, words, ask, back, idOf) => {
+		const done = await call(subject.id, ask);
+		if (done === undefined) return undefined;
+		const id = idOf?.(done.value) ?? subject.id;
+		setLast({ id, title: subject.title, words, back: back?.(done.value), issue: undefined });
+		onChange();
+		return done;
+	};
+	const run: Acting["run"] = async (issue, act) => {
+		const { id, title, status, assignee, priority } = issue;
+		const done = await call(id, (ctx) =>
+			beads.act({ at: location, id, seen: { status, assignee, priority }, act }, ctx),
+		);
+		if (done === undefined) return false;
+		if (done.value.kind === "held") {
+			setHeld({ id, by: done.value.by, act });
 			return false;
 		}
 		drafts.delete(`${act.kind}\n${id}`);
-		setLast({ id, title, kind: act.kind, undo: result.value.undo, issue });
+		const { undo } = done.value;
+		setLast({
+			id,
+			title,
+			words: t(DID[act.kind]),
+			back: undo === null ? undefined : (ctx) => beads.undo({ at: location, undo }, ctx),
+			issue: undo === null ? undefined : issue,
+		});
 		onChange();
 		return true;
 	};
 	const undo = async () => {
-		if (last === undefined || last.undo === null) return;
-		const back = last.undo;
-		const result = await action.run((ctx) => beads.undo({ at: location, undo: back }, ctx));
-		if (result.kind === "done") setLast({ ...last, kind: "undone", undo: null });
-		else if (result.kind === "failed") {
-			clear();
-			setFailure({ id: last.id, words: result.error });
-		}
+		if (last?.back === undefined) return;
+		const done = await call(last.id, last.back);
+		if (done === undefined) return;
+		setLast({ ...last, words: t("undone"), back: undefined, issue: undefined });
 		onChange();
 	};
 	return {
 		me: me?.mayChange === true ? me.name : undefined,
+		beads,
+		location,
 		pending: action.pending,
 		last,
 		failure,
 		held,
 		run,
+		change,
 		undo: () => void undo(),
 		clear,
 	};
@@ -113,21 +153,35 @@ const DID = {
 	comeBack: "didComeBack",
 	assign: "didAssign",
 	priority: "didPriority",
-	undone: "undone",
-} as const satisfies Record<ActKind | "undone", string>;
+} as const satisfies Record<ActKind, string>;
 
-/** What was done last, with Undo where there is one. */
-export function LastAct({ acting }: { readonly acting: Acting }) {
+/** What was done last, with Undo where there is one, and the way to the issue where it doesn't show. */
+export function LastAct({
+	acting,
+	index,
+	shown,
+	onPick,
+}: {
+	readonly acting: Acting;
+	readonly index: Index;
+	readonly shown: string | undefined;
+	readonly onPick: (id: string) => void;
+}) {
 	const { t } = useMessages(messages);
 	const { last, pending, undo, clear } = acting;
 	return (
 		<output className={styles.lastSlot}>
 			{last === undefined ? null : (
-				<span className={styles.last} data-beads-last={last.kind}>
+				<span className={styles.last} data-beads-last={last.id}>
 					<span className={styles.lastWords}>
-						{t(DID[last.kind])}: {last.title}
+						{last.words}: {last.title}
 					</span>
-					{last.undo === null ? null : (
+					{last.id === shown || !index.byId.has(last.id) ? null : (
+						<Button data-beads-open-last="" hierarchy="tertiary" onClick={() => onPick(last.id)}>
+							{t("openIt")}
+						</Button>
+					)}
+					{last.back === undefined ? null : (
 						<Button data-beads-undo="" hierarchy="tertiary" onClick={undo} pending={pending}>
 							{t("undo")}
 						</Button>
@@ -159,8 +213,8 @@ const NAMES = {
 /** Acts that say something first. */
 type Written = "comment" | "answer" | "close";
 
-/** What a person has written and not sent, by issue and act, for as long as the page lives. */
-const drafts = new Map<string, string>();
+/** What a person has written and not sent, by what it is for and the issue, for as long as the page lives. */
+export const drafts = new Map<string, string>();
 
 /** The actions `issue` offers: at once, and (`full`) under More. */
 export function Acts({
@@ -168,18 +222,21 @@ export function Acts({
 	index,
 	acting,
 	full,
+	children,
 }: {
 	readonly issue: Issue;
 	readonly index: Index;
 	readonly acting: Acting;
 	readonly full: boolean;
+	/** What else stands under More. */
+	readonly children?: ReactNode;
 }) {
 	const { t } = useMessages(messages);
 	const [writing, setWriting] = useState<Written>();
 	const [more, setMore] = useState(false);
 	const { me, failure, held, run, clear, last } = acting;
 	// Done, and still listed as before: another press would act on what isn't so any more.
-	const pending = acting.pending || (last?.issue === issue && last.undo !== null);
+	const pending = acting.pending || last?.issue === issue;
 	if (me === undefined) return null;
 	const { first, more: rest } = offerOf(issue, index, me);
 	const press = (kind: ActKind) => {
@@ -222,7 +279,7 @@ export function Acts({
 			) : (
 				<div className={styles.actions}>
 					{first.map((kind, at) => button(kind, at === 0))}
-					{full && rest.length > 0 ? (
+					{full ? (
 						<Button
 							aria-expanded={more}
 							data-beads-more=""
@@ -270,6 +327,7 @@ export function Acts({
 					{rest.includes("priority") ? <Priority acting={acting} issue={issue} /> : null}
 					{rest.includes("defer") ? <Defer acting={acting} issue={issue} /> : null}
 					{rest.includes("assign") ? <Assign acting={acting} issue={issue} key={issue.assignee} /> : null}
+					{children}
 				</div>
 			) : null}
 		</div>

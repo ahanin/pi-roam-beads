@@ -1,6 +1,6 @@
 // The issues as the pane shows them: the ones in progress, and the tree of parents and children under a scope and a
 // search. Pure, so its rules are tested alone.
-import type { Issue } from "./contract.ts";
+import type { Issue, Link } from "./contract.ts";
 
 /** An issue in the tree: its children under the scope and search. */
 export type Node = { readonly issue: Issue; readonly children: readonly Node[] };
@@ -21,6 +21,8 @@ export type Index = {
 	readonly roots: readonly Issue[];
 	readonly parentOf: (issue: Issue) => Issue | undefined;
 	readonly progressOf: (issue: Issue) => Progress;
+	/** The relations other issues hold to one: `to` is the other issue here. */
+	readonly linksTo: ReadonlyMap<string, readonly Link[]>;
 };
 
 /** Ids by their number parts: `x-1.2` before `x-1.10`. */
@@ -61,6 +63,13 @@ export function indexOf(issues: readonly Issue[]): Index {
 			else siblings.push(issue);
 		}
 	}
+	const linksTo = new Map<string, Link[]>();
+	for (const issue of issues)
+		for (const { to, type } of issue.links) {
+			const links = linksTo.get(to);
+			if (links === undefined) linksTo.set(to, [{ to: issue.id, type }]);
+			else links.push({ to: issue.id, type });
+		}
 	const progress = new Map<string, Progress>();
 	const measure = (issue: Issue): Progress => {
 		let closed = 0;
@@ -81,6 +90,7 @@ export function indexOf(issues: readonly Issue[]): Index {
 		children,
 		roots,
 		parentOf: (issue) => parents.get(issue.id),
+		linksTo,
 		progressOf: (issue) => progress.get(issue.id) ?? NOT_STARTED,
 	};
 }
