@@ -8,6 +8,7 @@ import {
 	FolderPath,
 	int,
 	lit,
+	MessageSchema,
 	method,
 	nul,
 	obj,
@@ -20,6 +21,7 @@ import {
 	union,
 	viewer,
 } from "@earendil-works/pi-roam/v1";
+import { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { LocationInput } from "@earendil-works/pi-roam/v1/harness";
 import { messages } from "./messages.ts";
 import { beadsPlugin } from "./plugin.ts";
@@ -214,7 +216,7 @@ export const IdName = str({ min: 1, max: 40, pattern: "^[a-z][a-z0-9]*(-[a-z0-9]
  * didn't answer.
  */
 export const Sharing = union([
-	obj({ kind: lit("none"), suggestion: str({ max: 1_000 }), mayChange: bool() }),
+	obj({ kind: lit("none"), suggestion: str({ max: 1_000 }) }),
 	obj({
 		kind: lit("remote"),
 		address: str({ max: 1_000 }),
@@ -222,7 +224,6 @@ export const Sharing = union([
 		send: int({ min: 0 }),
 		get: int({ min: 0 }),
 		why: union([Unreachable, nul()]),
-		mayChange: bool(),
 	}),
 ]);
 
@@ -269,6 +270,59 @@ export const Synced = union([
 
 /** What a sync did (see `Synced`). */
 export type Synced = Static<typeof Synced>;
+
+/** Where a setup or a sync is. */
+export const Step = oneOf("setUp", "ask", "compare", "get", "check", "send", "read");
+
+/** Where a setup or a sync is (see `Step`). */
+export type Step = Static<typeof Step>;
+
+const What = oneOf("setUp", "connect", "sync", "get", "send", "stop");
+
+/** A setup or a sync under way: who started it, and when. */
+export const Running = obj({ what: What, step: Step, by: str({ max: 200 }), since: EpochMs });
+
+/** A setup or a sync under way (see `Running`). */
+export type Running = Static<typeof Running>;
+
+/** What the last setup or sync came to, until somebody put it away: what it did, or why it failed. */
+export const Outcome = obj({
+	id: str({ max: 60 }),
+	what: What,
+	by: str({ max: 200 }),
+	at: EpochMs,
+	synced: union([Synced, nul()]),
+	failed: union([MessageSchema, nul()]),
+});
+
+/** What the last setup or sync came to (see `Outcome`). */
+export type Outcome = Static<typeof Outcome>;
+
+/**
+ * A project as it is now, for every page at once. `remote`: with whom it is shared (`null`: not looked at yet), when that
+ * was asked last and when it last answered (0: never); what waits to be sent is counted here, so it is always so.
+ * `version`: the issues' as last read; `unfinished`: bd's settings are in the project and not in git.
+ */
+export const Live = obj({
+	running: union([Running, nul()]),
+	outcome: union([Outcome, nul()]),
+	remote: union([obj({ sharing: Sharing, asked: EpochMs, answered: EpochMs }), nul()]),
+	version: str({ max: 200 }),
+	unfinished: bool(),
+});
+
+/** A project as it is now (see `Live`). */
+export type Live = Static<typeof Live>;
+
+/** The project at a folder, live, for a person or an agent present in the session who may use the machine. */
+export const LiveProject = beadsPlugin.remote("live", {
+	version: 1,
+	params: { session: SessionId, machine: MachineId, folder: FolderPath },
+	hostAddress: () => Server(),
+	admission: obj({}),
+	state: { now: Live },
+	methods: {},
+});
 
 const Address = str({ min: 1, max: 1_000 });
 
@@ -433,8 +487,14 @@ export const Beads = beadsPlugin.remote("issues", {
 			}),
 			obj({ files: arr(str({ max: 1_000 }), { max: 200 }) }),
 		),
-		/** With whom the issues are shared and what waits, read from the remote now. */
-		sharing: method(obj({ at: LocationInput }), Sharing),
+		/**
+		 * Asks the remote how things stand, for `LiveProject`; nothing where it was asked less than `within` milliseconds ago.
+		 */
+		askRemote: method(obj({ at: LocationInput, within: int({ min: 0 }) })),
+		/** Puts the last setup's or sync's outcome away, for everybody. */
+		dismiss: method(obj({ at: LocationInput, outcome: str({ max: 60 }) })),
+		/** Puts bd's settings into git, where a setup was cut off before it did. */
+		finish: method(obj({ at: LocationInput })),
 		/**
 		 * Shares the issues through the git repository `address` and sends them there at once: whoever can read it reads all
 		 * of them, with their history. Refused, and left unshared, where it can't be reached or holds other issues.

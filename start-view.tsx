@@ -2,12 +2,13 @@
 // remote holds. Everything setup does to the project is said before the button that does it.
 import { Button, Checkbox, Heading, Input, Radio, SelectionControlAndLabel, Text } from "@earendil-works/elanor-react";
 import type { Location } from "@earendil-works/pi-roam/v1/harness";
-import { ErrorLine, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { ErrorLine, useAction, useMessages, useMessageText } from "@earendil-works/pi-roam/v1/web";
 import { useId, useState } from "react";
 import styles from "./beads.module.css";
-import type { Start } from "./contract.ts";
+import type { Live, Start } from "./contract.ts";
 import type { BeadsHeld } from "./held.ts";
 import { messages } from "./messages.ts";
+import { Progress } from "./progress.tsx";
 import { useRead } from "./use-issues.ts";
 
 const INSTALL_PAGE = "https://github.com/gastownhall/beads#installation";
@@ -52,17 +53,25 @@ export function CopyRequest({ text }: { readonly text: string }) {
 
 type StartProps = {
 	readonly beads: BeadsHeld;
+	/** The project as the server knows it: a setup may be under way there, whoever started it. */
+	readonly live: Live | undefined;
 	readonly location: Location;
 	/** Issues are there now. */
 	readonly onDone: () => void;
 };
 
 /** Setting up issues where the conversation works. */
-export function StartHere({ beads, location, onDone }: StartProps) {
+export function StartHere({ beads, live, location, onDone }: StartProps) {
 	const { t } = useMessages(messages);
 	const [asked, setAsked] = useState(0);
 	const { value: start, error } = useRead(asked, (ctx) => beads.start({ at: location }, ctx));
 	const again = () => setAsked((count) => count + 1);
+	if (live?.running != null)
+		return (
+			<div className={styles.page} data-beads-setting-up="">
+				<Progress running={live.running} />
+			</div>
+		);
 	if (start === undefined)
 		return (
 			<div className={styles.page}>
@@ -74,13 +83,14 @@ export function StartHere({ beads, location, onDone }: StartProps) {
 				)}
 			</div>
 		);
-	return <StartForm beads={beads} location={location} onAgain={again} onDone={onDone} start={start} />;
+	return <StartForm beads={beads} live={live} location={location} onAgain={again} onDone={onDone} start={start} />;
 }
 
 const NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 
 function StartForm({
 	beads,
+	live,
 	location,
 	onDone,
 	onAgain,
@@ -91,6 +101,9 @@ function StartForm({
 	const [audience, setAudience] = useState<"everyone" | "me">("everyone");
 	const [agents, setAgents] = useState(true);
 	const [name, setName] = useState(start.name);
+	const worded = useMessageText();
+	const failed = live?.outcome?.failed;
+	const lastFailure = failed == null ? undefined : worded(failed);
 	const nameId = useId();
 	const nameLine = useId();
 	// Their settings came with the project, or its remote holds them: nothing is left to choose but for whom.
@@ -208,7 +221,7 @@ function StartForm({
 							{t("startHooks")}
 						</Text>
 					)}
-					<ErrorLine text={action.error} />
+					<ErrorLine text={action.error ?? lastFailure} />
 					<div className={styles.actions}>
 						{stop !== undefined ? null : (
 							<Button

@@ -31,11 +31,14 @@ export async function run(
 	argv: readonly string[],
 	timeout: number,
 	context: Context,
+	/** Told each line of its answer as it comes. */
+	onLine?: (line: string) => void,
 ): Promise<Ran> {
 	const bounded = withCancel(context);
 	const chunks: string[] = [];
 	let size = 0;
 	let stderr = "";
+	let rest = "";
 	const result = await env.exec(
 		argv,
 		{
@@ -48,6 +51,11 @@ export async function run(
 					return;
 				}
 				size += text.length;
+				if (onLine !== undefined) {
+					const lines = (rest + text).split("\n");
+					rest = lines.pop() ?? "";
+					for (const line of lines) onLine(line);
+				}
 				if (size > STDOUT_MAX) bounded.cancel(new Error("output bound reached"));
 				else chunks.push(text);
 			},

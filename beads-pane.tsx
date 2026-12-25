@@ -9,10 +9,10 @@ import type { ConversationKey, Location } from "@earendil-works/pi-roam/v1/harne
 import { ArrowBackIcon, ErrorLine, NotAvailable, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { TimeAgo, useConversationLocation } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { type Acting, Acts, LastAct, useActing } from "./act-view.tsx";
 import styles from "./beads.module.css";
-import { Beads, type Issue, type IssuesRead } from "./contract.ts";
+import { Beads, type Issue, type IssuesRead, type Live, LiveProject } from "./contract.ts";
 import { ALL, FIND, NEW, SHARING } from "./contract.web.ts";
 import { AddForm, Editable, Properties, Relations, Remove, Texts } from "./edit-view.tsx";
 import { FindPage } from "./find-view.tsx";
@@ -23,10 +23,11 @@ import { InPane, useCopyIssue } from "./mention-view.tsx";
 import { messages } from "./messages.ts";
 import { NowPage } from "./now-view.tsx";
 import { orderBefore } from "./order.ts";
-import { SharingView, useSharing, Waiting } from "./sharing-view.tsx";
+import { patched, patchedTexts } from "./patches.ts";
+import { SharingView, Unfinished, useRemote, Waiting } from "./sharing-view.tsx";
 import { Missing, StartHere } from "./start-view.tsx";
 import { type Index, indexOf } from "./tree.ts";
-import { usePoll, useRead, useTurnEnd } from "./use-issues.ts";
+import { type Looks, useLooks, useNow, useRead, useTurnEnd } from "./use-issues.ts";
 
 export function BeadsPane({ session, conversation, route }: SidePartProps<string | undefined>) {
 	const { t } = useMessages(messages);
@@ -61,6 +62,38 @@ type FolderProps = {
 	readonly onPick: Pick;
 };
 
+/** Older than this, what is shown says so. */
+const OLD_MS = 60_000;
+/** A look that takes longer than this is said to. */
+const LONG_MS = 10_000;
+
+/** How old what is shown is, once it is old, and that reading it takes long. */
+function Age({ looks: { at, since } }: { readonly looks: Looks<unknown> }) {
+	const { t } = useMessages(messages);
+	const now = useNow(5_000);
+	const long = since !== undefined && now - since > LONG_MS;
+	const old = at !== undefined && now - at > OLD_MS;
+	if (!long && !old) return null;
+	return (
+		<Text className={styles.line} data-beads-age="">
+			{old ? (
+				<>
+					{t("shownAsOf")} <TimeAgo at={at as EpochMs} />.{" "}
+				</>
+			) : null}
+			{long ? t("readingLong") : null}
+		</Text>
+	);
+}
+
+/** The project's live state from the server; none until it is held. */
+function useLive(session: SessionId, { machine, folder }: Location): Live | undefined {
+	const hold = useHeld(LiveProject, { session, machine, folder }, LIVE);
+	return hold.kind === "ready" ? hold.held.data.now : undefined;
+}
+
+const LIVE = ["now"] as const;
+
 /** The hold on the session's issues, then the pane over it. */
 function FolderIssues(props: FolderProps) {
 	const { t } = useMessages(messages);
@@ -87,27 +120,36 @@ function Issues({
 }: FolderProps & { readonly beads: BeadsHeld }) {
 	const { t } = useMessages(messages);
 	const pane = useRef<HTMLDivElement>(null);
-	// `fresh`: how many of the looks a person asked for, which read everything again.
-	const [looks, setLooks] = useState({ count: 0, fresh: 0 });
-	const look = useCallback(() => setLooks(({ count, fresh }) => ({ count: count + 1, fresh })), []);
-	const refresh = useCallback(() => setLooks(({ count, fresh }) => ({ count: count + 1, fresh: fresh + 1 })), []);
-	usePoll(pane, look);
-	useTurnEnd(session, conversation, look);
-	const last = useRef<{ readonly fresh: number; readonly value?: Exclude<IssuesRead, { kind: "same" }> }>({
-		fresh: 0,
-	});
-	const { value, error } = useRead(looks.count, async (ctx) => {
-		const { fresh, value: had } = last.current;
+	const last = useRef<Exclude<IssuesRead, { kind: "same" }>>(undefined);
+	const looks = useLooks(pane, async (fresh, ctx) => {
+		const had = last.current;
 		const known = had?.kind === "issues" ? had.version : undefined;
-		const read = await beads.list({ at: location, known, fresh: looks.fresh > fresh }, ctx);
+		const read = await beads.list({ at: location, known, fresh }, ctx);
 		// `same` answers only a version this pane has, so there is a last answer.
-		const now = read.kind === "same" ? had! : read;
-		last.current = { fresh: looks.fresh, value: now };
-		return now;
+		if (read.kind !== "same") last.current = read;
+		return last.current!;
 	});
-	const issues = value?.kind === "issues" ? value.issues : undefined;
+	const { value, error, look, refresh } = looks;
+	useTurnEnd(session, conversation, look);
+	const { value: me } = useRead("me", (ctx) => beads.me({}, ctx), looks.at ?? 0);
+	const acting = useActing(beads, location, me, look);
+	const { patches } = acting;
+	const readAt = looks.at ?? 0;
+	const issues = useMemo(
+		() => (value?.kind === "issues" ? patched(value.issues, patches, readAt) : undefined),
+		[value, patches, readAt],
+	);
 	const index = useMemo(() => indexOf(issues ?? []), [issues]);
-	const { sharing, ask } = useSharing(beads, location, pane, issues !== undefined);
+	const live = useLive(session, location);
+	useRemote(beads, location, pane, issues !== undefined, picked === SHARING);
+	// Another page saw a change, or a setup or a sync ended: this one looks too.
+	const news = `${live?.version} ${live?.running === null}`;
+	const seenNews = useRef(news);
+	useEffect(() => {
+		if (seenNews.current === news) return;
+		seenNews.current = news;
+		if (live !== undefined && (last.current?.kind !== "issues" || last.current.version !== live.version)) look();
+	}, [news, live, look]);
 	const page = picked === FIND ? ALL : picked === NEW ? undefined : picked;
 	// Whether the shown issue was opened from the tree, so the way back leads there; one opened from another keeps it.
 	const [fromAll, setFromAll] = useState(false);
@@ -153,8 +195,6 @@ function Issues({
 		}[ask]();
 		if (taken) event.preventDefault();
 	};
-	const { value: me } = useRead("me", (ctx) => beads.me({}, ctx), looks.count);
-	const acting = useActing(beads, location, me, look);
 	const here = useMemo(() => ({ workspace: session, at: location }), [session, location]);
 	// The lists stay mounted under a shown issue, so Back finds the search, the open rows and the scroll as they were.
 	return (
@@ -162,6 +202,7 @@ function Issues({
 			{/* biome-ignore lint/a11y/noStaticElementInteractions: its keys are shortcuts to controls inside it. */}
 			<div className={styles.pane} data-beads-pane="" onKeyDown={onKeyDown} ref={pane} tabIndex={-1}>
 				<ErrorLine text={error} />
+				<Age looks={looks} />
 				{value === undefined && error === undefined ? <Text className={styles.note}>{t("loading")}</Text> : null}
 				{value === undefined && error !== undefined ? (
 					<Button className={styles.start} hierarchy="secondary" onClick={refresh}>
@@ -169,7 +210,9 @@ function Issues({
 					</Button>
 				) : null}
 				{value?.kind === "missing" ? <Missing onRetry={refresh} /> : null}
-				{value?.kind === "none" ? <StartHere beads={beads} location={location} onDone={refresh} /> : null}
+				{value?.kind === "none" ? (
+					<StartHere beads={beads} live={live} location={location} onDone={refresh} />
+				) : null}
 				{issues === undefined ? null : (
 					<>
 						<LastAct acting={acting} index={index} onPick={pick} shown={page} />
@@ -183,7 +226,12 @@ function Issues({
 								onPick={pick}
 								onRefresh={refresh}
 								session={session}
-								waiting={<Waiting onOpen={() => pick(SHARING)} sharing={sharing.value} />}
+								waiting={
+									<>
+										<Waiting live={live} onOpen={() => pick(SHARING)} />
+										<Unfinished acting={acting} live={live} />
+									</>
+								}
 							/>
 						</div>
 						<div className={styles.lists} hidden={page !== ALL}>
@@ -201,14 +249,11 @@ function Issues({
 						{page === SHARING ? (
 							<SharingView
 								beads={beads}
-								error={sharing.error}
+								live={live}
 								location={location}
+								mayChange={acting.me !== undefined}
 								onBack={() => pick(undefined)}
-								onChange={() => {
-									refresh();
-									ask();
-								}}
-								sharing={sharing.value}
+								onChange={look}
 							/>
 						) : null}
 						{page === undefined || page === ALL || page === SHARING ? null : (
@@ -221,7 +266,7 @@ function Issues({
 								key={page}
 								location={location}
 								onPick={pick}
-								retry={looks.count}
+								retry={looks.at ?? 0}
 								version={value?.kind === "issues" ? value.version : ""}
 							/>
 						)}
@@ -276,7 +321,8 @@ function Detail({
 }) {
 	const { t } = useMessages(messages);
 	const issue = index.byId.get(id);
-	const { value: texts, error } = useRead(version, (ctx) => beads.show({ at: location, id }, ctx), retry);
+	const { value: read, at, error } = useRead(version, (ctx) => beads.show({ at: location, id }, ctx), retry);
+	const texts = read === undefined ? undefined : patchedTexts(read, id, acting.patches, at ?? 0);
 	const status = useStatusName(issue?.status ?? "");
 	const progress = issue === undefined ? { closed: 0, total: 0 } : index.progressOf(issue);
 	return (

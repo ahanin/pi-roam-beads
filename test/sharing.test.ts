@@ -6,10 +6,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, beforeEach, describe, it } from "node:test";
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT as context, withAbortSignal } from "@earendil-works/pi-roam/v1";
 import { NodeExecutionEnv } from "@earendil-works/pi-roam/v1/server";
 import { databaseOf } from "../bd.ts";
 import type { Synced } from "../contract.ts";
+import { commitSettings, unfinishedIn } from "../git.ts";
 import { connect, disconnect, putBack, type Site, setUp, sharingOf, startOf, sync } from "../sharing.ts";
 
 const skip = spawnSync("bd", ["version"]).status !== 0;
@@ -89,6 +90,31 @@ describe("setup and sharing", { skip }, () => {
 		assert.equal(spawnSync("git", ["config", "core.hooksPath"], { cwd: ann.folder }).status, 1);
 	});
 
+	it("sees a setup cut off before its commit, and finishes it with bd's settings alone", async () => {
+		const ann = clone("ann");
+		const cut = new AbortController();
+		setTimeout(() => cut.abort(), 1_500);
+		await assert.rejects(setUp(ann, "/nowhere", EVERYONE, withAbortSignal(cut.signal, context)));
+		// However far it came, bd's settings are there and git doesn't know them.
+		if (!existsSync(join(ann.folder, ".beads/config.yaml")))
+			bd(ann.folder, "init", "--non-interactive", "--skip-agents", "--skip-hooks");
+		if (git(ann.folder, "ls-files", ".beads") !== "") git(ann.folder, "reset", "-q", "--mixed", "HEAD~1");
+		assert.equal(await unfinishedIn(env, ann.folder, context), true);
+		writeFileSync(join(ann.folder, "mine.txt"), "staged, not done");
+		git(ann.folder, "add", "mine.txt");
+		await commitSettings(env, ann.folder, context);
+		assert.equal(await unfinishedIn(env, ann.folder, context), false);
+		assert.ok(
+			git(ann.folder, "show", "--name-only", "--format=", "HEAD")
+				.split("\n")
+				.every((file) => file.startsWith(".beads/")),
+		);
+		assert.match(git(ann.folder, "status", "--short"), /^A {2}mine\.txt$/m, "still staged, still theirs");
+		const bob = clone("bob");
+		await setUp(bob, "/nowhere", ME, context);
+		assert.equal(await unfinishedIn(env, bob.folder, context), false, "a private setup keeps out of git on purpose");
+	});
+
 	it("sets up for one person without git noticing, from a folder inside the repository too", async () => {
 		const ann = clone("ann");
 		const inside = join(ann.folder, "src");
@@ -127,7 +153,7 @@ describe("setup and sharing", { skip }, () => {
 		const ann = clone("ann");
 		await setUp(ann, "/nowhere", EVERYONE, context);
 		bd(ann.folder, "create", "One", "--silent");
-		const before = await sharingOf(env, ann.folder, true, context);
+		const before = await sharingOf(env, ann.folder, context);
 		assert.ok(before.kind === "remote" && before.first, "bd named the project's remote by itself");
 		await assert.rejects(sync(ann, BOTH, context), refusal(/agreed/));
 		assert.equal(git(ann.folder, "ls-remote", hub).includes("refs/dolt"), false);
@@ -174,7 +200,7 @@ describe("setup and sharing", { skip }, () => {
 		bd(bob.folder, "update", id, "--title", "Bob's");
 		bd(bob.folder, "create", "Two", "--silent");
 		done(await sync(bob, BOTH, context));
-		const waits = await sharingOf(env, ann.folder, true, context);
+		const waits = await sharingOf(env, ann.folder, context);
 		assert.ok(waits.kind === "remote" && waits.send > 0 && waits.get > 0 && waits.why === null);
 		const synced = done(await sync(ann, BOTH, context));
 		assert.deepEqual(
@@ -225,10 +251,10 @@ describe("setup and sharing", { skip }, () => {
 		await assert.rejects(connect(site, hub, context), refusal(/other issues/));
 		await assert.rejects(connect(site, empty, context), refusal(/empty/));
 		await assert.rejects(connect(site, join(root, "gone.git"), context), refusal(/didn't answer/));
-		assert.equal((await sharingOf(env, lone, true, context)).kind, "none");
+		assert.equal((await sharingOf(env, lone, context)).kind, "none");
 		assert.deepEqual(titles(site), ["Apart"]);
 		await disconnect(bob, context);
-		assert.equal((await sharingOf(env, bob.folder, true, context)).kind, "none");
+		assert.equal((await sharingOf(env, bob.folder, context)).kind, "none");
 		assert.ok(git(bob.folder, "ls-remote", hub).includes("refs/dolt/data"), "what was sent stays");
 	});
 });

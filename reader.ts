@@ -26,6 +26,9 @@ type Listed = { readonly issues: Issue[]; readonly cut: boolean };
 /** The issues in one state; `version` names it, another one after any change. */
 export type Snapshot = Listed & { readonly version: string };
 
+/** A look's answer: the snapshot, and the database's last commit then, which changes with every write, a comment's too. */
+export type Look = { readonly snapshot: Snapshot; readonly database: string; readonly commit: string | undefined };
+
 /** One database: its last snapshot, when it was read and looked at (the look's start), and the last look in line. */
 type Entry = {
 	snapshot: Snapshot | undefined;
@@ -45,7 +48,7 @@ export class Reader {
 	}
 
 	/** The issues of the database `source`'s folder belongs to; none where it belongs to none. */
-	async read(source: Source, fresh: boolean, context: Context): Promise<Snapshot | undefined> {
+	async read(source: Source, fresh: boolean, context: Context): Promise<Look | undefined> {
 		const asked = this.#now();
 		const database = await this.databaseOf(source, fresh, context);
 		if (database === undefined) return undefined;
@@ -59,7 +62,8 @@ export class Reader {
 		// The look before may have failed, or its caller left: the next one looks for itself.
 		const look = entry.line.catch(() => {}).then(() => this.#look(entry, source, fresh, asked, context));
 		entry.line = look;
-		return look;
+		const snapshot = await look;
+		return { snapshot, database, commit: entry.commit };
 	}
 
 	async #look(entry: Entry, source: Source, fresh: boolean, asked: number, context: Context): Promise<Snapshot> {

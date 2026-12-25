@@ -98,3 +98,21 @@ export function whySilent(words: string): Unreachable {
 }
 
 const linesOf = (text: string) => text.split("\n").filter((line) => line !== "");
+
+/** Whether bd's settings lie in the project and git knows nothing of them: neither committed nor kept out of it. */
+export async function unfinishedIn(env: ExecutionEnv, top: string, context: Context): Promise<boolean> {
+	const out = await git(env, top, ["status", "--porcelain", "--", ".beads"], context);
+	return out.exitCode === 0 && linesOf(out.stdout).includes("?? .beads/");
+}
+
+/** Commits bd's settings, and nothing else, whatever is staged. */
+export async function commitSettings(env: ExecutionEnv, top: string, context: Context): Promise<void> {
+	const added = await git(env, top, ["add", "--", ".beads"], context);
+	const out =
+		added.exitCode === 0
+			? await git(env, top, ["commit", "-m", "Set up beads issue tracking", "--", ".beads"], context, REMOTE_MS)
+			: added;
+	if (out.exitCode === 0) return;
+	const words = linesOf(out.stderr)[0] ?? linesOf(out.stdout)[0] ?? "";
+	throw invalid("args", `beads: git: ${words}`, { message: messages.message("gitFailed", words) });
+}

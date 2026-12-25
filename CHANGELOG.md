@@ -1,5 +1,21 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- A setup or a sync shows its step on every open page, goes on when you leave, and keeps its result until it is put away.
+- How things stand with the repository says when it last answered; changes to send are counted after every change.
+- Your own changes show at once.
+- Finishing a setup that was cut off before its git commit.
+
+### Fixed
+
+- "Up to date" was shown while changes waited to be sent, and after a sync that failed.
+- Leaving the page about sharing during a sync lost its result, a replaced change or a conflict included.
+- On a slow machine the pane could stop updating: each look gave up the one before it.
+- The count on the tab stood still while the pane was out of sight.
+
 ## [0.1.0]
 
 ### Added

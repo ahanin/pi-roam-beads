@@ -2,39 +2,54 @@
 // replaced, and a conflict's choice. The lists carry one line about it, and only while something waits.
 import { Button, Input, Text } from "@earendil-works/elanor-react";
 import type { Location } from "@earendil-works/pi-roam/v1/harness";
-import { ArrowBackIcon, ConfirmPopover, ErrorLine, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
-import { type RefObject, useCallback, useEffect, useEffectEvent, useId, useState } from "react";
+import {
+	ArrowBackIcon,
+	ConfirmPopover,
+	ErrorLine,
+	useAction,
+	useMessages,
+	useMessageText,
+} from "@earendil-works/pi-roam/v1/web";
+import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
+import { type RefObject, useEffect, useEffectEvent, useId, useState } from "react";
+import type { Acting } from "./act-view.tsx";
 import styles from "./beads.module.css";
-import type { Field, Named, Replaced, Sharing, Synced } from "./contract.ts";
+import type { Field, Live, Named, Outcome, Replaced, Running, Sharing, Synced } from "./contract.ts";
 import type { BeadsHeld } from "./held.ts";
 import { messages } from "./messages.ts";
+import { Progress } from "./progress.tsx";
 import { CopyRequest } from "./start-view.tsx";
-import { type Read, useRead } from "./use-issues.ts";
+import { useComesInSight } from "./use-issues.ts";
 
-/** How often the remote is asked while the pane is in sight: it is somebody else's machine. */
-const ASK_MS = 10 * 60_000;
+/** How often the remote is asked: rarely while nobody looks at sharing, as it is somebody else's machine. */
+const SELDOM_MS = 10 * 60_000;
+const OFTEN_MS = 60_000;
 
-/** With whom the issues are shared, asked as the pane has them (`on`), every `ASK_MS` in sight, and on `ask`. */
-export function useSharing(
+/** Has the server ask the remote while the issues show (`on`), more often on the page about sharing (`close`). */
+export function useRemote(
 	beads: BeadsHeld,
 	location: Location,
 	pane: RefObject<HTMLElement | null>,
 	on: boolean,
-): { readonly sharing: Read<Sharing | undefined>; readonly ask: () => void } {
-	const [asked, setAsked] = useState(0);
-	const ask = useCallback(() => setAsked((count) => count + 1), []);
-	const sharing = useRead(on ? asked : "off", async (ctx) =>
-		on ? await beads.sharing({ at: location }, ctx) : undefined,
-	);
-	const tick = useEffectEvent(() => {
-		if (document.visibilityState === "visible" && pane.current?.checkVisibility() === true) ask();
+	close: boolean,
+): void {
+	const { overlap } = useAction();
+	const ask = useEffectEvent(() => {
+		if (!on || document.visibilityState !== "visible" || pane.current?.checkVisibility() !== true) return;
+		// Pages ask in turn; the server asks the remote for all of them. A failure shows as the state's age.
+		const within = (close ? OFTEN_MS : SELDOM_MS) - 5_000;
+		void overlap((ctx) => beads.askRemote({ at: location, within }, ctx));
 	});
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `on` and `close` ask anew, the rest is read as it is.
 	useEffect(() => {
-		const timer = setInterval(() => tick(), ASK_MS);
+		ask();
+		const timer = setInterval(() => ask(), OFTEN_MS);
 		return () => clearInterval(timer);
-	}, []);
-	return { sharing, ask };
+	}, [on, close]);
+	useComesInSight(pane, () => ask());
 }
+
+type Remote = NonNullable<Live["remote"]>;
 
 /** What waits each way, in words; none where nothing does. */
 function useWaiting(sharing: Sharing | undefined): string | undefined {
@@ -48,35 +63,75 @@ function useWaiting(sharing: Sharing | undefined): string | undefined {
 		.join(" · ");
 }
 
-/** The lists' line about sharing, while something waits. */
-export function Waiting({ sharing, onOpen }: { readonly sharing: Sharing | undefined; readonly onOpen: () => void }) {
-	const waiting = useWaiting(sharing);
-	if (waiting === undefined) return null;
+/** What the last sync came to that a person should know of; none where it went as wished. */
+function useTrouble(outcome: Outcome | null | undefined): string | undefined {
+	const { t } = useMessages(messages);
+	if (outcome == null || outcome.what === "setUp") return undefined;
+	if (outcome.failed !== null) return t("lastFailed");
+	if (outcome.synced?.kind === "conflict") return t("lastConflict");
+	const replaced = outcome.synced?.replaced.length ?? 0;
+	return replaced > 0 ? t("lastReplaced", replaced) : undefined;
+}
+
+/** The Now page's line about sharing: a sync under way, what the last one needs known, or what waits. */
+export function Waiting({ live, onOpen }: { readonly live: Live | undefined; readonly onOpen: () => void }) {
+	const { t } = useMessages(messages);
+	const waiting = useWaiting(live?.remote?.sharing);
+	const trouble = useTrouble(live?.outcome);
+	const running = live?.running != null && live.running.what !== "setUp";
+	const words = running ? t("syncing") : (trouble ?? waiting);
+	if (words === undefined) return null;
 	return (
-		<button className={styles.waiting} data-beads-waiting="" onClick={onOpen} type="button">
-			{waiting}
+		<button
+			className={styles.waiting}
+			data-beads-waiting={running ? "running" : trouble !== undefined ? "trouble" : "changes"}
+			onClick={onOpen}
+			type="button"
+		>
+			{words}
 		</button>
+	);
+}
+
+/** A setup that was cut off before bd's settings were in git, and finishing it. */
+export function Unfinished({ acting, live }: { readonly acting: Acting; readonly live: Live | undefined }) {
+	const { t } = useMessages(messages);
+	const action = useAction();
+	if (live?.unfinished !== true || acting.me === undefined) return null;
+	return (
+		<div className={styles.notice} data-beads-unfinished="">
+			{t("unfinished")}
+			<ErrorLine text={action.error} />
+			<div className={styles.actions}>
+				<Button
+					hierarchy="secondary"
+					onClick={() => void action.run((ctx) => acting.beads.finish({ at: acting.location }, ctx))}
+					pending={action.pending}
+				>
+					{t("finish")}
+				</Button>
+			</div>
+		</div>
 	);
 }
 
 type SharingProps = {
 	readonly beads: BeadsHeld;
 	readonly location: Location;
-	readonly sharing: Sharing | undefined;
-	readonly error: string | undefined;
+	/** The project as the server knows it, for every page the same; none until it is held. */
+	readonly live: Live | undefined;
+	readonly mayChange: boolean;
 	readonly onBack: () => void;
-	/** The issues or their sharing changed: both are read again. */
+	/** The issues may have changed. */
 	readonly onChange: () => void;
 };
 
-/** The page about sharing. */
-export function SharingView({ beads, location, sharing, error, onBack, onChange }: SharingProps) {
+/** The page about sharing. It keeps nothing of its own: what runs and what it came to is there for whoever comes. */
+export function SharingView({ beads, location, live, mayChange, onBack, onChange }: SharingProps) {
 	const { t } = useMessages(messages);
-	const [synced, setSynced] = useState<Synced>();
-	const onSynced = (result: Synced | undefined) => {
-		setSynced(result);
-		onChange();
-	};
+	const remote = live?.remote ?? undefined;
+	const part = { beads, location, mayChange, running: live?.running ?? undefined };
+	const outcome = live?.outcome ?? undefined;
 	return (
 		<div className={styles.page} data-beads-sharing="">
 			<Button className={styles.start} hierarchy="tertiary" onClick={onBack}>
@@ -84,19 +139,16 @@ export function SharingView({ beads, location, sharing, error, onBack, onChange 
 				{t("now")}
 			</Button>
 			<h2 className={styles.detailTitle}>{t("sharing")}</h2>
-			<ErrorLine text={error} />
-			{sharing === undefined ? (
-				error === undefined ? (
-					<Text className={styles.note}>{t("loading")}</Text>
-				) : null
-			) : sharing.kind === "none" ? (
-				<Connect beads={beads} location={location} onSynced={onSynced} sharing={sharing} />
+			{remote === undefined ? (
+				<Text className={styles.note}>{t("checking")}</Text>
+			) : remote.sharing.kind === "none" ? (
+				<Connect {...part} sharing={remote.sharing} />
 			) : (
-				<Shared beads={beads} location={location} onSynced={onSynced} sharing={sharing} synced={synced} />
+				<Shared {...part} outcome={outcome} remote={remote} sharing={remote.sharing} />
 			)}
-			{synced?.kind === "done" ? (
-				<Came beads={beads} location={location} onChange={onChange} synced={synced} />
-			) : null}
+			{part.running !== undefined || outcome === undefined || outcome.what === "setUp" ? null : (
+				<LastSync beads={beads} location={location} onChange={onChange} outcome={outcome} />
+			)}
 		</div>
 	);
 }
@@ -104,31 +156,30 @@ export function SharingView({ beads, location, sharing, error, onBack, onChange 
 type PartProps<K extends Sharing["kind"]> = {
 	readonly beads: BeadsHeld;
 	readonly location: Location;
+	readonly mayChange: boolean;
+	readonly running: Running | undefined;
 	readonly sharing: Extract<Sharing, { kind: K }>;
-	readonly onSynced: (synced: Synced | undefined) => void;
 };
 
 /** Not shared yet: where to, what that means, and the button that shares and sends. */
-function Connect({ beads, location, sharing, onSynced }: PartProps<"none">) {
+function Connect({ beads, location, mayChange, running, sharing }: PartProps<"none">) {
 	const { t } = useMessages(messages);
 	const action = useAction();
 	const [address, setAddress] = useState(sharing.suggestion);
 	const id = useId();
-	const submit = async () => {
-		const result = await action.run((ctx) => beads.connect({ at: location, address: address.trim() }, ctx));
-		if (result.kind === "done") onSynced(result.value);
-	};
+	if (running !== undefined) return <Progress running={running} />;
 	return (
 		<>
 			<Text>
-				{t("sharingNone")} {sharing.mayChange ? t("sharingNoneLine") : null}
+				{t("sharingNone")} {mayChange ? t("sharingNoneLine") : null}
 			</Text>
-			{sharing.mayChange ? (
+			{mayChange ? (
 				<form
 					className={styles.part}
 					onSubmit={(event) => {
 						event.preventDefault();
-						void submit();
+						// What it comes to, a failure too, is told to every page.
+						void action.run((ctx) => beads.connect({ at: location, address: address.trim() }, ctx));
 					}}
 				>
 					<label className={styles.heading} htmlFor={id}>
@@ -144,10 +195,9 @@ function Connect({ beads, location, sharing, onSynced }: PartProps<"none">) {
 						value={address}
 					/>
 					<div className={styles.notice}>{t("sharingWarning", address.trim())}</div>
-					<ErrorLine text={action.error} />
 					<div className={styles.actions}>
 						<Button data-beads-connect="" disabled={address.trim() === ""} pending={action.pending} type="submit">
-							{action.pending ? t("syncing") : t("sharingConnect")}
+							{t("sharingConnect")}
 						</Button>
 					</div>
 				</form>
@@ -156,57 +206,69 @@ function Connect({ beads, location, sharing, onSynced }: PartProps<"none">) {
 	);
 }
 
-/** Shared: what waits, Sync, and what else there is to do. */
+/** Shared: how things stand and since when that is known, Sync, and what else there is to do. */
 function Shared({
 	beads,
 	location,
+	mayChange,
+	running,
 	sharing,
-	synced,
-	onSynced,
-}: PartProps<"remote"> & { readonly synced: Synced | undefined }) {
+	remote: { answered },
+	outcome,
+}: PartProps<"remote"> & { readonly remote: Remote; readonly outcome: Outcome | undefined }) {
 	const { t } = useMessages(messages);
 	const action = useAction();
 	const waiting = useWaiting(sharing);
-	const { address, why, first, mayChange } = sharing;
-	const sync = async (how: "both" | "get" | "send", keep?: "mine" | "theirs") => {
-		const result = await action.run((ctx) => beads.sync({ at: location, how, keep, publish: first }, ctx));
-		if (result.kind === "done") onSynced(result.value);
-	};
-	const state =
-		why !== null
-			? t(why, address)
-			: first
-				? t("sharingFirst")
-				: waiting === undefined
-					? t("sharingUpToDate")
-					: waiting;
+	const { address, why, first } = sharing;
+	const conflict = outcome?.synced?.kind === "conflict" ? outcome.synced : undefined;
+	const sync = (how: "both" | "get" | "send", keep?: "mine" | "theirs") =>
+		void action.run((ctx) => beads.sync({ at: location, how, keep, publish: first }, ctx));
+	const pending = action.pending || running !== undefined;
 	return (
 		<>
 			<div className={styles.part}>
 				<h3 className={styles.heading}>{first ? t("sharingTo") : t("sharingWith")}</h3>
 				<span className={styles.address}>{address}</span>
-				<output className={styles.line} data-beads-sharing-state="">
-					{state}
-				</output>
+				{running !== undefined ? null : (
+					<output
+						className={styles.line}
+						data-beads-sharing-state={why ?? (waiting === undefined ? "same" : "waiting")}
+					>
+						{why !== null ? (
+							<>
+								{t(why, address)} {answered === 0 ? t("neverReached") : t("lastReached")}{" "}
+								{answered === 0 ? null : <TimeAgo at={answered} />}
+								{waiting === undefined ? null : ` · ${waiting}`}
+							</>
+						) : (
+							<>
+								{first ? t("sharingFirst") : (waiting ?? t("sharingUpToDate"))} · {t("checked")}{" "}
+								<TimeAgo at={answered} />
+							</>
+						)}
+					</output>
+				)}
 			</div>
-			{first && mayChange ? <div className={styles.notice}>{t("sharingWarning", address)}</div> : null}
-			{synced?.kind === "conflict" ? (
-				<Conflict conflict={synced} onKeep={(side) => sync("both", side)} pending={action.pending} />
+			{running !== undefined ? <Progress running={running} /> : null}
+			{first && mayChange && running === undefined ? (
+				<div className={styles.notice}>{t("sharingWarning", address)}</div>
 			) : null}
-			<ErrorLine text={action.error} />
-			{mayChange ? (
+			{conflict !== undefined && running === undefined && mayChange ? (
+				<Conflict conflict={conflict} onKeep={(side) => sync("both", side)} pending={pending} />
+			) : null}
+			{mayChange && running === undefined ? (
 				<div className={styles.actions}>
-					{synced?.kind === "conflict" ? null : (
-						<Button data-beads-sync="" onClick={() => sync(first ? "send" : "both")} pending={action.pending}>
-							{action.pending ? t("syncing") : first ? t("sharingFirstButton") : t("sync")}
+					{conflict !== undefined ? null : (
+						<Button data-beads-sync="" onClick={() => sync(first ? "send" : "both")} pending={pending}>
+							{first ? t("sharingFirstButton") : t("sync")}
 						</Button>
 					)}
-					{first || synced?.kind === "conflict" ? null : (
+					{first || conflict !== undefined ? null : (
 						<>
-							<Button disabled={action.pending} hierarchy="tertiary" onClick={() => sync("get")}>
+							<Button disabled={pending} hierarchy="tertiary" onClick={() => sync("get")}>
 								{t("getOnly")}
 							</Button>
-							<Button disabled={action.pending} hierarchy="tertiary" onClick={() => sync("send")}>
+							<Button disabled={pending} hierarchy="tertiary" onClick={() => sync("send")}>
 								{t("sendOnly")}
 							</Button>
 						</>
@@ -215,12 +277,11 @@ function Shared({
 						act={first ? t("sharingElsewhere") : t("stopSharing")}
 						onConfirm={async (ctx) => {
 							await beads.disconnect({ at: location }, ctx);
-							onSynced(undefined);
 						}}
 						text={first ? t("sharingElsewhereLine") : t("stopSharingLine")}
 						title={first ? t("sharingElsewhere") : t("stopSharing")}
 						trigger={
-							<Button disabled={action.pending} hierarchy="tertiary">
+							<Button disabled={pending} hierarchy="tertiary">
 								{first ? t("sharingElsewhere") : t("stopSharing")}
 							</Button>
 						}
@@ -229,6 +290,52 @@ function Shared({
 			) : null}
 			{why === "noAccess" || why === "notFound" ? <CopyRequest text={t("accessRequest", address)} /> : null}
 		</>
+	);
+}
+
+/** What the last sync came to, until somebody puts it away. */
+function LastSync({
+	beads,
+	location,
+	outcome,
+	onChange,
+}: {
+	readonly beads: BeadsHeld;
+	readonly location: Location;
+	readonly outcome: Outcome;
+	readonly onChange: () => void;
+}) {
+	const { t } = useMessages(messages);
+	const worded = useMessageText();
+	const action = useAction();
+	const { synced, failed, by, at } = outcome;
+	return (
+		<section aria-label={t("lastSync")} className={styles.part} data-beads-last-sync="">
+			<div className={styles.head}>
+				<h3 className={styles.heading}>
+					{t("lastSync")}{" "}
+					<span className={styles.count}>
+						{t("lastBy", by)} · <TimeAgo at={at} />
+					</span>
+				</h3>
+				{synced?.kind === "conflict" ? null : (
+					<Button
+						data-beads-put-away=""
+						hierarchy="tertiary"
+						onClick={() => void action.run((ctx) => beads.dismiss({ at: location, outcome: outcome.id }, ctx))}
+						pending={action.pending}
+					>
+						{t("putAway")}
+					</Button>
+				)}
+			</div>
+			<ErrorLine text={failed === null ? undefined : worded(failed)} />
+			{synced?.kind === "done" ? (
+				<Came beads={beads} location={location} onChange={onChange} synced={synced} />
+			) : synced?.kind === "conflict" ? (
+				<Text className={styles.note}>{t("lastConflict")}</Text>
+			) : null}
+		</section>
 	);
 }
 

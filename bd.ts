@@ -21,8 +21,9 @@ export async function bd(
 	args: readonly string[],
 	context: Context,
 	timeout = READ_MS,
+	onLine?: (line: string) => void,
 ): Promise<Output> {
-	const ran = await run(env, cwd, ["bd", ...args], timeout, context);
+	const ran = await run(env, cwd, ["bd", ...args], timeout, context, onLine);
 	if (ran.kind === "ran") return ran;
 	if (ran.kind === "missing")
 		throw invalid("args", "beads: bd is not installed", { message: messages.message("notInstalled") });

@@ -56,8 +56,10 @@ What is blocked and what is ready to start is `bd`'s own answer, so it covers ev
 other projects' work. Gates show too, saying what they wait for: a person, a time, a pull request, a GitHub run or an issue.
 A project's own statuses are drawn by what `bd` counts them as.
 
-It looks for changes every 15 seconds while in sight and at the end of each agent turn. A look is one small `bd` command; the
-issues are read again only after a change, on Refresh, and every five minutes. Panes on one database share these reads.
+**How current it is:** the pane looks for changes every 15 seconds while in sight, each minute while it isn't (for the count on
+its tab), as it comes back into sight, and at the end of each agent turn. A look is one small `bd` command; the issues are read
+again only after a change, on Refresh, and every five minutes. Panes on one database share these reads, and a slow one is never
+given up for the next. Your own changes show at once. When what you see is older than a minute, the pane says so.
 
 ## Finding
 
@@ -103,10 +105,16 @@ rest: close with a reason, release, put off, assign, priority, dismiss. Question
   **Just me** leaves git untouched.
 - It never installs git hooks, and refuses where its commit would take along files you haven't committed.
 - If the project's git remote holds issues already, it gets those instead of starting new ones.
+- If a setup was cut off before its commit, the Now page says so and finishes it.
 
 **Sharing** (the cloud button) sends and gets issues through a git repository, with the machine's own git access:
 
 - Before the first send it says who will be able to read the issues; nothing is sent by itself.
+- What waits to be sent is counted on your machine after every change. What others sent is known from asking the repository:
+  every ten minutes, each minute while the page about sharing is open, and after every sync. The page says when it last
+  answered.
+- A setup or a sync runs on the server: every open page shows its step, and leaving stops nothing. What it came to waits there
+  until somebody puts it away; restarting Pi Roam forgets it.
 - After a sync it lists what came in. Where a later change replaced yours (title, description, status or priority), it says so
   and can put yours back; `bd` keeps the later one silently.
 - If one side deleted an issue the other changed, the sync stops with nothing lost, and you choose whose version stands, for
@@ -154,6 +162,8 @@ To run your checkout, `pi-roam plugin install <its folder>`, and **Apply** on th
 | `sharing.ts`, `git.ts`, `address.ts` | setting up, sharing and syncing: the rules, git, addresses |
 | `settings.ts` | the switch that turns changes off |
 | `reader.ts` | the one reader of each database: when to read again |
+| `live.ts`, `live-object.ts` | what runs in a project and how it stands with its remote, told to every page |
+| `looker.ts`, `patches.ts` | one look at a time, and your own changes shown before a read has them |
 | `tree.ts`, `now.ts`, `filter.ts`, `order.ts` | the tree, what the Now page shows, finding, and the order of work, with no I/O |
 | `views.ts` | the views people keep |
 | `mention.ts`, `mention-view.tsx`, `worker.ts`, `brief.ts` | issues in the chat, and what an agent reads of one |

@@ -15,6 +15,7 @@ import { useDragIssue } from "./mention-view.tsx";
 import { messages } from "./messages.ts";
 import { type Need, nowOf, quietFor, type Stream } from "./now.ts";
 import { blockersOf, type Index } from "./tree.ts";
+import { useNow } from "./use-issues.ts";
 
 /** How many other streams show before "more": fewer beside work under way, which they are the background of. */
 const OTHERS_BESIDE = 5;
@@ -49,7 +50,7 @@ export function NowPage({
 	readonly onRefresh: () => void;
 }) {
 	const { t } = useMessages(messages);
-	const now = useMinute();
+	const now = useNow(60_000);
 	const { needs, active, others, loose, inProgress, quiet } = useMemo(
 		() => nowOf(index, issues, now),
 		[index, issues, now],
@@ -181,16 +182,6 @@ export function NowPage({
 			)}
 		</>
 	);
-}
-
-/** The time, anew each minute: what is quiet and what is recent follow it. */
-function useMinute(): number {
-	const [now, setNow] = useState(Date.now);
-	useEffect(() => {
-		const timer = setInterval(() => setNow(Date.now()), 60_000);
-		return () => clearInterval(timer);
-	}, []);
-	return now;
 }
 
 /** A stream somebody works on: its epic, the work beside a rule, what is next, and what happened since yesterday. */

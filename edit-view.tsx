@@ -10,6 +10,7 @@ import styles from "./beads.module.css";
 import type { EditField, Issue, IssueTexts, Relate } from "./contract.ts";
 import { IssueButton, type Pick, StatusDot } from "./issue-parts.tsx";
 import { messages } from "./messages.ts";
+import type { Change } from "./patches.ts";
 import { candidates, MADE, type Related, type Relation, relateTo, relationsOf } from "./relations.ts";
 import type { Index } from "./tree.ts";
 import { useRead } from "./use-issues.ts";
@@ -58,10 +59,14 @@ export function AddForm({
 			{ id: "", title: wanted },
 			t("didAdd"),
 			(ctx) => beads.create({ at: location, title: wanted, type, priority, parent: parent?.id ?? "" }, ctx),
-			({ id, revision }) =>
-				(ctx) =>
-					beads.uncreate({ at: location, id, revision }, ctx),
-			({ id }) => id,
+			({ id, revision }) => ({
+				id,
+				shows: { kind: "made", issue: madeOf(id, wanted, type, priority, parent) },
+				back: {
+					call: (ctx) => beads.uncreate({ at: location, id, revision }, ctx),
+					shows: { kind: "gone" },
+				},
+			}),
 		);
 		if (made === undefined) return;
 		write("");
@@ -114,6 +119,40 @@ export function AddForm({
 			</div>
 		</form>
 	);
+}
+
+/** A new issue as it shows until a read has it. */
+function madeOf(id: string, title: string, type: string, priority: number, parent: Issue | undefined): Issue {
+	const now = new Date().toISOString();
+	return {
+		id,
+		title,
+		type,
+		priority,
+		status: "open",
+		category: "active",
+		assignee: "",
+		parent: parent?.id ?? null,
+		blockers: [],
+		links: [],
+		// bd gives it its parent's.
+		labels: parent?.labels ?? [],
+		human: false,
+		ready: true,
+		gate: null,
+		created: now,
+		updated: now,
+		started: "",
+		closed: "",
+		due: "",
+		comments: 0,
+	};
+}
+
+/** What shows of an issue whose `field` became `value`. */
+function showsOf(field: EditField, value: string): Change {
+	if (field === "title" || field === "type") return { kind: "changed", part: { [field]: value } };
+	return { kind: "changed", part: field === "due" ? { due: value } : {}, texts: { [field]: value } };
 }
 
 /** One of a few words. */
@@ -221,7 +260,13 @@ export function Editable({
 			issue,
 			t("didEdit", name),
 			(ctx) => beads.edit({ at: location, edit }, ctx),
-			() => (ctx) => beads.edit({ at: location, edit: { ...edit, from: to, to: from } }, ctx),
+			() => ({
+				shows: showsOf(field, to),
+				back: {
+					call: (ctx) => beads.edit({ at: location, edit: { ...edit, from: to, to: from } }, ctx),
+					shows: showsOf(field, from),
+				},
+			}),
 		);
 		if (saved !== undefined) close();
 	};
@@ -408,7 +453,13 @@ export function Properties({
 			issue,
 			t("didEdit", t("typeLabel")),
 			(ctx) => beads.edit({ at: location, edit }, ctx),
-			() => (ctx) => beads.edit({ at: location, edit: { ...edit, from: to, to: issue.type } }, ctx),
+			() => ({
+				shows: showsOf("type", to),
+				back: {
+					call: (ctx) => beads.edit({ at: location, edit: { ...edit, from: to, to: issue.type } }, ctx),
+					shows: showsOf("type", issue.type),
+				},
+			}),
 		);
 	};
 	return (
@@ -474,8 +525,17 @@ function Labels({ issue, index, acting }: { readonly issue: Issue; readonly inde
 			issue,
 			t("didRelabel"),
 			(ctx) => beads.relabel({ at: location, relabel: { id: issue.id, add, remove } }, ctx),
-			(done) => (ctx) =>
-				beads.relabel({ at: location, relabel: { id: issue.id, add: done.remove, remove: done.add } }, ctx),
+			(done) => ({
+				shows: {
+					kind: "changed",
+					part: { labels: [...issue.labels.filter((each) => !done.remove.includes(each)), ...done.add] },
+				},
+				back: {
+					call: (ctx) =>
+						beads.relabel({ at: location, relabel: { id: issue.id, add: done.remove, remove: done.add } }, ctx),
+					shows: { kind: "changed", part: { labels: issue.labels } },
+				},
+			}),
 		);
 	const wanted = label.trim();
 	const labels = new Set([...index.byId.values()].flatMap((each) => each.labels));
@@ -573,7 +633,7 @@ export function Relations({
 			issue,
 			words,
 			(ctx) => beads.relate({ at: location, relate: what }, ctx),
-			(back) => (ctx) => beads.relate({ at: location, relate: back }, ctx),
+			(back) => ({ back: { call: (ctx) => beads.relate({ at: location, relate: back }, ctx) } }),
 		);
 	const nameOf = ({ id, issue: other }: Related) => {
 		const [, project, what] = /^external:([^:]+):(.+)$/.exec(id) ?? [];
@@ -791,8 +851,11 @@ function AskRemove({
 						hierarchy="secondary"
 						onClick={async () => {
 							const ids = doomed.map((each) => each.id);
-							const gone = await change({ id: "", title: issue.title }, t("didRemove"), (ctx) =>
-								beads.remove({ at: location, id: issue.id, ids }, ctx),
+							const gone = await change(
+								issue,
+								t("didRemove"),
+								(ctx) => beads.remove({ at: location, id: issue.id, ids }, ctx),
+								() => ({ shows: { kind: "gone" } }),
 							);
 							if (gone !== undefined) onRemoved();
 						}}

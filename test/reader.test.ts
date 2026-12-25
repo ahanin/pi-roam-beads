@@ -59,9 +59,11 @@ const source = (folder = "/a", database: string | undefined = "/a/db"): Source =
 	},
 });
 
+const snapshotOf = async (look: ReturnType<Reader["read"]>) => (await look)?.snapshot;
+
 const read = (from = source(), fresh = false) => {
 	now += 1_000;
-	return reader.read(from, fresh, context);
+	return snapshotOf(reader.read(from, fresh, context));
 };
 
 it("reads the list again only after a change, on a wish, or after a while", async () => {
@@ -91,7 +93,7 @@ it("keeps the version while the issues are the same, and reads each time where b
 });
 
 it("shares one read among panes that ask at once, from two folders of one database too", async () => {
-	const ask = (folder: string) => reader.read(source(folder), false, context);
+	const ask = (folder: string) => snapshotOf(reader.read(source(folder), false, context));
 	const asked = [ask("/a"), ask("/a/sub"), ask("/worktree")];
 	const answers = await Promise.all(asked);
 	assert.equal(lists, 1);

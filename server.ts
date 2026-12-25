@@ -4,9 +4,12 @@ import {
 	type Admission,
 	type AdmitSelf,
 	allow,
+	BACKGROUND_CONTEXT,
+	type Context,
 	type Ctx,
 	defineFacet,
 	deny,
+	type EpochMs,
 	type FolderPath,
 	forbidden,
 	invalid,
@@ -20,20 +23,39 @@ import { MachineConnections, type MachineHost, reachMachine } from "@earendil-wo
 import { placeReachNow } from "@earendil-works/pi-roam/v1/server/files";
 import { actOn, undoOn } from "./acting.ts";
 import { commitOf, databaseOf, findIssues, installed, listIssues, showIssue } from "./bd.ts";
-import { Beads, ISSUES_MAX } from "./contract.ts";
+import { Beads, ISSUES_MAX, type Running, type Synced } from "./contract.ts";
 import { create, doomedBy, editOn, relabelOn, relateOn, removeAll, uncreate } from "./editing.ts";
 import { wordsInTexts } from "./filter.ts";
+import { commitSettings, unfinishedIn } from "./git.ts";
+import { Busy, type Place, Projects } from "./live.ts";
+import { serveLive } from "./live-object.ts";
 import { messages } from "./messages.ts";
 import { Reader, type Source } from "./reader.ts";
 import { SettingsStore, serveSettings } from "./settings.ts";
-import { connect, disconnect, putBack, type Site, setUp, sharingOf, startOf, sync } from "./sharing.ts";
+import {
+	connect,
+	disconnect,
+	putBack,
+	type Site,
+	type Stepping,
+	setUp,
+	sharingOf,
+	startOf,
+	sync,
+	waitingIn,
+} from "./sharing.ts";
 import { serveViews, ViewsStore } from "./views.ts";
 
 export default defineFacet((host) => {
 	// Shared by every session: who may read is checked at each call, before it.
 	const reader = new Reader();
-	/** The folders where a setup or a sync runs: a second one waits for no one, it is refused. */
-	const busy = new Set<string>();
+	/** What runs in each project and how it stands, for every page. */
+	const projects = new Projects();
+	/** The remotes being asked now, by place: who asks meanwhile shares the answer. */
+	const asking = new Map<string, Promise<void>>();
+	/** The commit each database was last seen at, whose changes were counted. */
+	const commits = new Map<string, string | undefined>();
+	serveLive(host, projects);
 	serveSettings(host);
 	serveViews(host);
 	host.serve(
@@ -67,26 +89,85 @@ export default defineFacet((host) => {
 			const settings = self.get(SettingsStore, {});
 			/** Whether the caller may change anything: a person, while the switch in Settings is on. */
 			const mayChange = async (ctx: Ctx) => principal.kind === "person" && (await settings.changes({}, ctx));
-			/** Runs a change at `at` for a caller who may make it; `alone`: one such at a time in a folder. */
+			/** Runs a change at `at` for a caller who may make it. */
 			const changing = async <T>(
 				at: LocationInput,
 				change: (site: Site, home: FolderPath) => Promise<T>,
 				ctx: Ctx,
-				alone = true,
 			): Promise<T> => {
 				if (principal.kind !== "person" || !(await mayChange(ctx)))
 					throw forbidden("beads: changes are off", { message: messages.message("changesOff") });
 				const { env, folder, home } = await placed(at, ctx);
-				const site = { env, folder, actor: principal.name };
-				if (!alone) return change(site, home);
-				const key = `${at.machine}\n${folder}`;
-				if (busy.has(key)) throw invalid("args", "beads: busy", { message: messages.message("busy") });
-				busy.add(key);
-				try {
-					return await change(site, home);
-				} finally {
-					busy.delete(key);
-				}
+				return change({ env, folder, actor: principal.name }, home);
+			};
+			/** Runs a setup or a sync at `at` to its end, one at a time in a project, whether its caller stays or not. */
+			const working = <T>(
+				at: LocationInput,
+				what: Running["what"],
+				work: (site: Site, home: FolderPath, context: Context, step: Stepping) => Promise<T>,
+				outcomeOf: (value: T) => Synced | null,
+				ctx: Ctx,
+			): Promise<T> =>
+				changing(
+					at,
+					async (site, home) => {
+						const place = { machine: at.machine, folder: site.folder };
+						const ask = () => askRemote(place, site.env, BACKGROUND_CONTEXT);
+						try {
+							const value = await projects.work(
+								place,
+								{ what, by: site.actor },
+								async (context, step) => {
+									let value: T;
+									try {
+										value = await work(site, home, context, step);
+									} catch (error) {
+										// How it left the project; the remote may be why, and slow to say so.
+										void ask().catch(() => {});
+										throw error;
+									}
+									// Known before it counts as done, so no page shows what was before.
+									await ask().catch(() => {});
+									return value;
+								},
+								outcomeOf,
+								ctx,
+							);
+							return value;
+						} catch (error) {
+							if (error instanceof Busy)
+								throw invalid("args", "beads: busy", { message: messages.message("busy", error.running.by) });
+							throw error;
+						}
+					},
+					ctx,
+				);
+			/** Asks the remote how things stand and tells every page; who asks while it is being asked shares the answer. */
+			const askRemote = (place: Place, env: ExecutionEnv, context: Context): Promise<void> => {
+				const key = `${place.machine}\n${place.folder}`;
+				const asked = asking.get(key);
+				if (asked !== undefined) return asked;
+				const now = Date.now() as EpochMs;
+				const ask = sharingOf(env, place.folder, context)
+					.then((sharing) => {
+						const answered = sharing.kind === "none" || sharing.why === null;
+						const before = projects.of(place).remote;
+						projects.update(place, {
+							remote: { sharing, asked: now, answered: answered ? now : (before?.answered ?? (0 as EpochMs)) },
+						});
+					})
+					.finally(() => asking.delete(key));
+				asking.set(key, ask);
+				return ask;
+			};
+			/** Counts again what waits to be sent, after the issues changed; the remote isn't asked. */
+			const countWaiting = async (place: Place, env: ExecutionEnv, context: Context) => {
+				const { remote } = projects.of(place);
+				if (remote === null || remote.sharing.kind !== "remote" || remote.sharing.first) return;
+				const waiting = await waitingIn(env, place.folder, context);
+				const now = projects.of(place).remote;
+				if (waiting === undefined || now === null || now.sharing.kind !== "remote") return;
+				projects.update(place, { remote: { ...now, sharing: { ...now.sharing, ...waiting } } });
 			};
 			const views = self.get(ViewsStore, {});
 			/** Whose views, of which database: a person's own, whichever of its folders they look from. */
@@ -100,8 +181,20 @@ export default defineFacet((host) => {
 				list: async ({ at, known, fresh }, ctx) => {
 					const { env, folder } = await placed(at, ctx);
 					if (known === undefined && !(await installed(env, folder, ctx))) return { kind: "missing" };
-					const snapshot = await reader.read(sourceOf(env, at.machine, folder), fresh ?? false, ctx);
-					if (snapshot === undefined) return { kind: "none" };
+					const looked = await reader.read(sourceOf(env, at.machine, folder), fresh ?? false, ctx);
+					if (looked === undefined) return { kind: "none" };
+					const { snapshot, database, commit } = looked;
+					const place = { machine: at.machine, folder };
+					projects.belongs(place, database);
+					const seen = `${at.machine}\n${database}`;
+					if (!commits.has(seen) || commits.get(seen) !== commit || fresh) {
+						commits.set(seen, commit);
+						// The database lies in bd's folder in the project.
+						const root = parentOf(parentOf(database));
+						projects.update(place, { unfinished: await unfinishedIn(env, root, ctx) });
+						await countWaiting(place, env, ctx);
+					}
+					projects.update(place, { version: snapshot.version });
 					if (snapshot.version === known) return { kind: "same" };
 					return { kind: "issues", ...snapshot };
 				},
@@ -130,55 +223,102 @@ export default defineFacet((host) => {
 					return { ...start, root: root as FolderPath, mayChange: await mayChange(ctx) };
 				},
 				setUp: async ({ at, audience, agents, name, unseen }, ctx) =>
-					changing(
+					working(
 						at,
-						async (site, home) => {
-							if ((await databaseOf(site.env, site.folder, ctx)) !== undefined)
+						"setUp",
+						async (site, home, context) => {
+							if ((await databaseOf(site.env, site.folder, context)) !== undefined)
 								throw invalid("args", "beads: set up already", { message: messages.message("alreadySetUp") });
-							const files = await setUp(site, home, { audience, agents, name, unseen: unseen ?? false }, ctx);
+							const want = { audience, agents, name, unseen: unseen ?? false };
+							const files = await setUp(site, home, want, context);
 							return { files: files.slice(0, 200) };
 						},
+						() => null,
 						ctx,
 					),
-				sharing: async ({ at }, ctx) => {
-					const { env, folder } = await placed(at, ctx);
-					return sharingOf(env, folder, await mayChange(ctx), ctx);
+				finish: async ({ at }, ctx) => {
+					await working(
+						at,
+						"setUp",
+						async ({ env, folder }, _home, context) => {
+							const database = await databaseOf(env, folder, context);
+							if (database === undefined) return;
+							await commitSettings(env, parentOf(parentOf(database)), context);
+							projects.update({ machine: at.machine, folder }, { unfinished: false });
+						},
+						() => null,
+						ctx,
+					);
+					return null;
 				},
-				connect: async ({ at, address }, ctx) => changing(at, (site) => connect(site, address, ctx), ctx),
+				askRemote: async ({ at, within }, ctx) => {
+					const { env, folder } = await placed(at, ctx);
+					const place = { machine: at.machine, folder };
+					const { remote, running } = projects.of(place);
+					// A sync under way tells how things stand when it ends.
+					if (running === null && (remote === null || Date.now() - remote.asked >= within))
+						await askRemote(place, env, ctx);
+					return null;
+				},
+				dismiss: async ({ at, outcome }, ctx) => {
+					const { folder } = await placed(at, ctx);
+					const place = { machine: at.machine, folder };
+					if (projects.of(place).outcome?.id === outcome) projects.update(place, { outcome: null });
+					return null;
+				},
+				connect: async ({ at, address }, ctx) =>
+					working(
+						at,
+						"connect",
+						(site, _home, context, step) => connect(site, address, context, step),
+						itself,
+						ctx,
+					),
 				disconnect: async ({ at }, ctx) => {
-					await changing(at, (site) => disconnect(site, ctx), ctx);
+					await working(
+						at,
+						"stop",
+						(site, _home, context) => disconnect(site, context),
+						() => null,
+						ctx,
+					);
 					return null;
 				},
 				sync: async ({ at, how, publish, keep }, ctx) =>
-					changing(at, (site) => sync(site, { how, publish: publish ?? false, keep }, ctx), ctx),
+					working(
+						at,
+						how === "both" ? "sync" : how,
+						(site, _home, context, step) => sync(site, { how, publish: publish ?? false, keep }, context, step),
+						itself,
+						ctx,
+					),
 				me: async (_args, ctx) => ({
 					name: principal.kind === "person" ? principal.name : "",
 					mayChange: await mayChange(ctx),
 				}),
-				act: async ({ at, id, seen, act }, ctx) =>
-					changing(at, (site) => actOn(site, id, seen, act, ctx), ctx, false),
+				act: async ({ at, id, seen, act }, ctx) => changing(at, (site) => actOn(site, id, seen, act, ctx), ctx),
 				undo: async ({ at, undo }, ctx) => {
-					await changing(at, (site) => undoOn(site, undo, ctx), ctx, false);
+					await changing(at, (site) => undoOn(site, undo, ctx), ctx);
 					return null;
 				},
 				create: async ({ at, title, type, priority, parent }, ctx) =>
-					changing(at, (site) => create(site, { title, type, priority, parent }, ctx), ctx, false),
+					changing(at, (site) => create(site, { title, type, priority, parent }, ctx), ctx),
 				uncreate: async ({ at, id, revision }, ctx) => {
-					await changing(at, (site) => uncreate(site, id, revision, ctx), ctx, false);
+					await changing(at, (site) => uncreate(site, id, revision, ctx), ctx);
 					return null;
 				},
 				edit: async ({ at, edit }, ctx) => {
-					await changing(at, (site) => editOn(site, edit, ctx), ctx, false);
+					await changing(at, (site) => editOn(site, edit, ctx), ctx);
 					return null;
 				},
-				relabel: async ({ at, relabel }, ctx) => changing(at, (site) => relabelOn(site, relabel, ctx), ctx, false),
-				relate: async ({ at, relate }, ctx) => changing(at, (site) => relateOn(site, relate, ctx), ctx, false),
+				relabel: async ({ at, relabel }, ctx) => changing(at, (site) => relabelOn(site, relabel, ctx), ctx),
+				relate: async ({ at, relate }, ctx) => changing(at, (site) => relateOn(site, relate, ctx), ctx),
 				doomed: async ({ at, id }, ctx) => {
 					const { env, folder } = await placed(at, ctx);
 					return doomedBy({ env, folder, actor: "" }, id, ctx);
 				},
 				remove: async ({ at, id, ids }, ctx) => {
-					await changing(at, (site) => removeAll(site, id, ids, ctx), ctx, false);
+					await changing(at, (site) => removeAll(site, id, ids, ctx), ctx);
 					return null;
 				},
 				putBack: async ({ at, change }, ctx) => {
@@ -190,6 +330,11 @@ export default defineFacet((host) => {
 		{ admit: admitPresent },
 	);
 });
+
+const itself = (synced: Synced) => synced;
+
+/** The folder that holds `path`, on any system. */
+const parentOf = (path: string) => path.replace(/[/\\][^/\\]*$/, "");
 
 /** What the reader reads the issues of `folder` with. */
 const sourceOf = (env: ExecutionEnv, machine: string, folder: string): Source => ({

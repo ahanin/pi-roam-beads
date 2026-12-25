@@ -5,7 +5,16 @@ import { appendedPath, type Context, invalid, type MessageData } from "@earendil
 import type { ExecutionEnv } from "@earendil-works/pi-roam/v1/server";
 import { addressOf, gitUrlOf, idNameOf, shownOf } from "./address.ts";
 import { bd, failed, parsed, READING, wordsOf } from "./bd.ts";
-import { type Field, NAMED_MAX, type Named, type Replaced, type Sharing, type Start, type Synced } from "./contract.ts";
+import {
+	type Field,
+	NAMED_MAX,
+	type Named,
+	type Replaced,
+	type Sharing,
+	type Start,
+	type Step,
+	type Synced,
+} from "./contract.ts";
 import { type Held, headOf, heldBy, lastCommitFiles, originOf, repositoryOf, sweptIn, whySilent } from "./git.ts";
 import { messages } from "./messages.ts";
 import { type Difference, parseDiff, parseField, parseRemotes, parseRevision, parseStanding } from "./parse.ts";
@@ -23,8 +32,13 @@ export type Site = { readonly env: ExecutionEnv; readonly folder: string; readon
 const refused = (words: string, message: MessageData) => invalid("args", `beads: ${words}`, { message });
 
 /** Runs `bd <args>` as `site`'s actor, without bd's own push after a write. */
-const write = ({ env, folder, actor }: Site, args: readonly string[], context: Context, timeout = LOCAL_MS) =>
-	bd(env, folder, ["--sandbox", `--actor=${actor}`, ...args], context, timeout);
+const write = (
+	{ env, folder, actor }: Site,
+	args: readonly string[],
+	context: Context,
+	timeout = LOCAL_MS,
+	onLine?: (line: string) => void,
+) => bd(env, folder, ["--sandbox", `--actor=${actor}`, ...args], context, timeout, onLine);
 
 const look = (env: ExecutionEnv, folder: string, args: readonly string[], context: Context) =>
 	bd(env, folder, [...READING, ...args], context);
@@ -117,17 +131,12 @@ async function heldByRemote(env: ExecutionEnv, folder: string, remote: Remote, c
 	return url === undefined ? { kind: "answered", issues: true, branches: true } : heldBy(env, folder, url, context);
 }
 
-export async function sharingOf(
-	env: ExecutionEnv,
-	folder: string,
-	mayChange: boolean,
-	context: Context,
-): Promise<Sharing> {
+export async function sharingOf(env: ExecutionEnv, folder: string, context: Context): Promise<Sharing> {
 	const remote = await remoteOf(env, folder, context);
 	if (remote === undefined) {
 		const origin = await originOf(env, folder, context);
 		const address = origin === undefined ? "invalid" : addressOf(origin);
-		return { kind: "none", suggestion: typeof address === "string" ? "" : address.shown, mayChange };
+		return { kind: "none", suggestion: typeof address === "string" ? "" : address.shown };
 	}
 	const shared = {
 		kind: "remote",
@@ -136,10 +145,10 @@ export async function sharingOf(
 		send: 0,
 		get: 0,
 		why: null,
-		mayChange,
 	} as const;
 	const held = await heldByRemote(env, folder, remote, context);
-	if (held.kind === "silent") return { ...shared, why: held.why };
+	// What waits to be sent is known without the remote.
+	if (held.kind === "silent") return { ...shared, ...(await waitingIn(env, folder, context)), why: held.why };
 	if (!held.issues) return { ...shared, first: true };
 	// Not one of the reads: it fetches the remote's state, which bd refuses read only.
 	const out = await bd(env, folder, ["--sandbox", "federation", "status", "--json"], context, REMOTE_MS);
@@ -149,8 +158,24 @@ export async function sharingOf(
 	return { ...shared, ...standing.waiting, why: standing.error === "" ? null : whySilent(standing.error) };
 }
 
+/**
+ * The changes waiting each way, counted from what is here: those to send always so, those to get as of the last time the
+ * remote was asked. None where nothing was ever sent.
+ */
+export async function waitingIn(
+	env: ExecutionEnv,
+	folder: string,
+	context: Context,
+): Promise<{ readonly send: number; readonly get: number } | undefined> {
+	const remote = await remoteOf(env, folder, context);
+	if (remote === undefined) return undefined;
+	// Read only, it counts and asks nobody.
+	const out = await look(env, folder, ["federation", "status", "--json"], context);
+	return out.exitCode === 0 ? parsed(() => parseStanding(out.stdout, remote.name))?.waiting : undefined;
+}
+
 /** Shares the issues through the repository people wrote as `written`, and sends them. */
-export async function connect(site: Site, written: string, context: Context): Promise<Synced> {
+export async function connect(site: Site, written: string, context: Context, step: Stepping = SILENT): Promise<Synced> {
 	const { env, folder } = site;
 	const address = addressOf(written);
 	if (address === "secret") throw refused("a secret in the address", messages.message("addressSecret"));
@@ -163,7 +188,7 @@ export async function connect(site: Site, written: string, context: Context): Pr
 	const added = await write(site, ["dolt", "remote", "add", "origin", address.bd], context);
 	if (added.exitCode !== 0) throw failed(wordsOf(added));
 	try {
-		return await sync(site, { how: "both", publish: true, keep: undefined }, context);
+		return await sync(site, { how: "both", publish: true, keep: undefined }, context, step);
 	} catch (error) {
 		// Left as it was found: a remote that never worked would only be in the way.
 		await write(site, ["dolt", "remote", "remove", "origin"], context);
@@ -182,6 +207,11 @@ function silent(why: "notFound" | "noAccess" | "offline" | "other", { shown }: {
 	return refused(`${shown} didn't answer`, messages.message(why, shown));
 }
 
+/** Told where a sync is. */
+export type Stepping = (step: Step) => void;
+
+const SILENT: Stepping = () => {};
+
 /** What a sync is asked: which way, whether a first send was agreed to, and whose side stands in a conflict. */
 export type Wish = {
 	readonly how: "both" | "get" | "send";
@@ -190,7 +220,7 @@ export type Wish = {
 };
 
 /** Gets and sends as `wish` says (`Beads.sync`). */
-export async function sync(site: Site, wish: Wish, context: Context): Promise<Synced> {
+export async function sync(site: Site, wish: Wish, context: Context, step: Stepping = SILENT): Promise<Synced> {
 	const { env, folder } = site;
 	const remote = await remoteOf(env, folder, context);
 	if (remote === undefined) throw refused("not shared", messages.message("notShared"));
@@ -202,14 +232,17 @@ export async function sync(site: Site, wish: Wish, context: Context): Promise<Sy
 		if (wish.how === "get") return NOTHING_CAME;
 		if (!wish.publish) throw refused("the first send wasn't agreed to", messages.message("notAgreed"));
 		// bd's sync gets first, which fails where there is nothing to get.
+		step("send");
 		const sent = await write(site, ["dolt", "push"], context, REMOTE_MS);
 		if (sent.exitCode !== 0) throw unsynced(sent, shown);
 		return NOTHING_CAME;
 	}
+	step("compare");
 	const theirs = `${remote.name}/${await branchOf(env, folder, context)}`;
 	const before = await commitNow(env, folder, context);
 	// What was changed here since the last sync: bd keeps the later of two changes and doesn't say which it dropped.
 	const mine = await differences(env, folder, theirs, "HEAD", context);
+	step(wish.how === "send" ? "send" : "get");
 	if (wish.keep !== undefined) {
 		const strategy = wish.keep === "mine" ? "ours" : "theirs";
 		const merged = await write(site, ["vc", "merge", theirs, "--strategy", strategy, "--json"], context);
@@ -217,7 +250,12 @@ export async function sync(site: Site, wish: Wish, context: Context): Promise<Sy
 	}
 	const ran =
 		wish.how === "both"
-			? await write(site, ["sync", "--no-adopt", "--remote", remote.name, "--json"], context, REMOTE_MS)
+			? await write(site, ["sync", "--no-adopt", "--remote", remote.name], context, REMOTE_MS, (line) => {
+					// It says what it does, a line each: `sync: pull (attempt 1/3)`.
+					if (line.startsWith("sync: pull")) step("get");
+					else if (line.startsWith("sync: recompute")) step("check");
+					else if (line.startsWith("sync: push")) step("send");
+				})
 			: await write(site, ["dolt", wish.how === "get" ? "pull" : "push"], context, REMOTE_MS);
 	if (ran.exitCode !== 0) {
 		if (!isConflict(ran)) throw unsynced(ran, shown);
@@ -229,6 +267,7 @@ export async function sync(site: Site, wish: Wish, context: Context): Promise<Sy
 			different: namesOf(apart, "modified"),
 		};
 	}
+	step("read");
 	const came = await differences(env, folder, before, "HEAD", context);
 	return {
 		kind: "done",

@@ -10,16 +10,18 @@ import styles from "./beads.module.css";
 import type { Act, Issue } from "./contract.ts";
 import type { BeadsHeld } from "./held.ts";
 import { messages } from "./messages.ts";
+import { after, before, type Change, type Patch } from "./patches.ts";
 import type { Index } from "./tree.ts";
+
+/** What takes a change back, and what shows once it did. */
+export type Back = { readonly call: (ctx: Context) => Promise<unknown>; readonly shows?: Change };
 
 /** What was done last: to which issue, in words, and what takes it back. */
 type Last = {
 	readonly id: string;
 	readonly title: string;
 	readonly words: string;
-	readonly back: ((ctx: Context) => Promise<unknown>) | undefined;
-	/** The issue as it was listed when an act changed how it stands: while it still is, the list hasn't caught up. */
-	readonly issue: Issue | undefined;
+	readonly back: Back | undefined;
 	/** The change made the issue, so taking it back leaves none to open. */
 	readonly made: boolean;
 };
@@ -34,6 +36,8 @@ export type Acting = {
 	readonly beads: BeadsHeld;
 	readonly location: Location;
 	readonly pending: boolean;
+	/** The person's own changes, for what is shown until a read has them. */
+	readonly patches: readonly Patch[];
 	readonly last: Last | undefined;
 	/** Why the last change or its undo failed, and on which issue. */
 	readonly failure: { readonly id: string; readonly words: string } | undefined;
@@ -42,16 +46,14 @@ export type Acting = {
 	/** Does `act`; whether it was done. */
 	readonly run: (issue: Issue, act: Act) => Promise<boolean>;
 	/**
-	 * Makes a change `call` and says so in `words`; what it answered, none where it failed. `back` takes that answer to what
-	 * takes the change back; none where nothing does.
+	 * Makes a change `call` and says so in `words`; what it answered, none where it failed. `then`: what that answer shows
+	 * at once, what takes the change back, and the issue's id where only the answer names it.
 	 */
 	readonly change: <T>(
 		subject: Subject,
 		words: string,
 		call: (ctx: Context) => Promise<T>,
-		back?: (value: T) => ((ctx: Context) => Promise<unknown>) | undefined,
-		/** The issue's id, where only the answer names it. */
-		idOf?: (value: T) => string,
+		then?: (value: T) => { readonly shows?: Change; readonly back?: Back; readonly id?: string },
 	) => Promise<{ readonly value: T } | undefined>;
 	readonly undo: () => void;
 	/** Hides the last change's line, a failure and a question about who holds the issue. */
@@ -68,6 +70,7 @@ export function useActing(
 	const { t } = useMessages(messages);
 	const action = useAction();
 	const [last, setLast] = useState<Last>();
+	const [patches, setPatches] = useState<readonly Patch[]>([]);
 	const [failure, setFailure] = useState<Acting["failure"]>();
 	const [held, setHeld] = useState<Acting["held"]>();
 	const clear = () => {
@@ -90,18 +93,17 @@ export function useActing(
 		clear();
 		return { value: result.value };
 	};
-	const change: Acting["change"] = async (subject, words, ask, back, idOf) => {
+	const show = (id: string, change: Change | undefined) => {
+		if (change === undefined) return;
+		const at = Date.now();
+		setPatches((all) => [...all.filter((each) => at - each.at < PATCH_MS), { id, at, change }]);
+	};
+	const change: Acting["change"] = async (subject, words, ask, then) => {
 		const done = await call(subject.id, ask);
 		if (done === undefined) return undefined;
-		const id = idOf?.(done.value) ?? subject.id;
-		setLast({
-			id,
-			title: subject.title,
-			words,
-			back: back?.(done.value),
-			issue: undefined,
-			made: idOf !== undefined,
-		});
+		const { shows, back, id = subject.id } = then?.(done.value) ?? {};
+		show(id, shows);
+		setLast({ id, title: subject.title, words, back, made: shows?.kind === "made" });
 		onChange();
 		return done;
 	};
@@ -117,22 +119,24 @@ export function useActing(
 		}
 		drafts.delete(`${act.kind}\n${id}`);
 		const { undo } = done.value;
-		setLast({
-			id,
-			title,
-			words: t(DID[act.kind]),
-			back: undo === null ? undefined : (ctx) => beads.undo({ at: location, undo }, ctx),
-			issue: undo === null ? undefined : issue,
-			made: false,
-		});
+		show(id, { kind: "changed", part: after(issue, act, me?.name ?? "") });
+		const back: Back | undefined =
+			undo === null
+				? undefined
+				: {
+						call: (ctx) => beads.undo({ at: location, undo }, ctx),
+						shows: { kind: "changed", part: before(issue, undo) },
+					};
+		setLast({ id, title, words: t(DID[act.kind]), back, made: false });
 		onChange();
 		return true;
 	};
 	const undo = async () => {
 		if (last?.back === undefined) return;
-		const done = await call(last.id, last.back);
+		const done = await call(last.id, last.back.call);
 		if (done === undefined) return;
-		setLast({ ...last, id: last.made ? "" : last.id, words: t("undone"), back: undefined, issue: undefined });
+		show(last.id, last.back.shows);
+		setLast({ ...last, id: last.made ? "" : last.id, words: t("undone"), back: undefined });
 		onChange();
 	};
 	return {
@@ -140,6 +144,7 @@ export function useActing(
 		beads,
 		location,
 		pending: action.pending,
+		patches,
 		last,
 		failure,
 		held,
@@ -149,6 +154,9 @@ export function useActing(
 		clear,
 	};
 }
+
+/** How long a change is kept to show, however slow the reads are. */
+const PATCH_MS = 10 * 60_000;
 
 const DID = {
 	comment: "didComment",
@@ -244,9 +252,7 @@ export function Acts({
 	const { t } = useMessages(messages);
 	const [writing, setWriting] = useState<Written>();
 	const [more, setMore] = useState(false);
-	const { me, failure, held, run, clear, last } = acting;
-	// Done, and still listed as before: another press would act on what isn't so any more.
-	const pending = acting.pending || last?.issue === issue;
+	const { me, failure, held, run, clear, pending } = acting;
 	if (me === undefined) return null;
 	const { first, more: rest } = offerOf(issue, index, me);
 	const press = (kind: ActKind) => {
