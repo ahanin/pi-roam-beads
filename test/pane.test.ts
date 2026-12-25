@@ -114,9 +114,51 @@ it("shows what is in progress, the tree, and an issue alone", { skip, timeout: 3
 	await browser.back();
 	await browser.settled(row(hidden));
 
-	// A change from elsewhere shows by itself.
+	// Acting: a comment, then a claim taken back, on the issue itself.
+	await browser.click(`${row(hidden)} button`);
+	const detail = `[data-beads-detail="${hidden}"]`;
+	await browser.click(`${detail} [data-beads-act="comment"]`);
+	await browser.type(`${detail} textarea`, "From the pane");
+	await browser.click(`${detail} [data-beads-send]`);
+	await browser.settled(`${detail} [data-beads-comments]`);
+	assert.match(await browser.text(`${detail} [data-beads-comments]`), /From the pane/);
+	await browser.click(`${detail} [data-beads-act="claim"]`);
+	await browser.settled(`${detail} [data-beads-act="release"], ${detail} [data-beads-act="close"]`);
+	const stands = (id: string) => (JSON.parse(bd("show", id, "--json")) as { status: string; assignee?: string }[])[0]!;
+	assert.equal(stands(hidden).assignee, page.as.name);
+	await browser.click("[data-beads-undo]");
+	await browser.settled(`${detail} [data-beads-act="claim"]`);
+	assert.deepEqual([stands(hidden).status, stands(hidden).assignee], ["open", undefined]);
+	if (shots !== undefined) {
+		await browser.click(`${detail} [data-beads-more]`);
+		await browser.settled(`${detail} [data-beads-more-acts]`);
+		await browser.screenshot(join(shots, "acts.png"));
+	}
+
+	// An agent's issue closes only after a word about it.
+	bd("--actor=agent-1", "update", hidden, "--claim");
+	await browser.wait(`/agent-1/.test(document.querySelector('${detail}')?.textContent ?? "")`);
+	await browser.click(`${detail} [data-beads-act="close"]`);
+	await browser.settled(`${detail} [data-beads-over]`);
+	assert.equal(stands(hidden).status, "in_progress");
+	await browser.click(`${detail} [data-beads-over]`);
+	await browser.settled(`${detail} [data-beads-act="reopen"]`);
+	await browser.click("[data-beads-undo]");
+	await browser.settled(`${detail} [data-beads-act="comment"]`);
+	assert.deepEqual([stands(hidden).status, stands(hidden).assignee], ["in_progress", "agent-1"]);
+	bd("--actor=agent-1", "unclaim", hidden);
+
+	// The approval, from the Now page.
+	await browser.click(`${detail} [data-beads-back]`);
+	await browser.settled(row(epic));
 	await browser.click("[data-beads-back]");
-	await browser.settled("[data-beads-need]");
+	await browser.settled('[data-beads-need] ~ * [data-beads-act="approve"]');
+	if (shots !== undefined) await browser.screenshot(join(shots, "need.png"));
+	await browser.click('[data-beads-need] ~ * [data-beads-act="approve"]');
+	await browser.wait(`document.querySelector("[data-beads-need]") === null`);
+	assert.equal(bd("blocked", "--json").includes(held), false);
+
+	// A change from elsewhere shows by itself.
 	bd("update", hidden, "--status", "in_progress");
 	await browser.wait(`document.querySelector('[data-beads-working="${hidden}"]') !== null`);
 	assert.deepEqual(browser.errors, []);

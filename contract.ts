@@ -64,7 +64,8 @@ export type Gate = Static<typeof Gate>;
  * An issue as the lists show it. `status` and `type` are bd's words (a project may add its own), `category` what the
  * status counts as; `parent`: its epic's or parent's id, `null` for none; `blockers`: what blocks it now, as bd says: ids,
  * among them a blocked parent's, or `external:<project>:<capability>`; `human`: marked as needing a person; `ready`: bd offers it as work to start; `gate`:
- * what it waits for, `null` for no gate; `created`, `updated`, `started` and `closed`: ISO times, `""` where bd gives none.
+ * what it waits for, `null` for no gate; `created`, `updated`, `started` and `closed`: ISO times, `""` where bd gives none; `comments`: how many it
+ * has, as a comment changes nothing else of it.
  */
 export const Issue = obj({
 	id: IssueId,
@@ -83,6 +84,7 @@ export const Issue = obj({
 	updated: str({ max: 60 }),
 	started: str({ max: 60 }),
 	closed: str({ max: 60 }),
+	comments: int({ min: 0 }),
 });
 
 /** An issue as the lists show it (see `Issue`). */
@@ -105,13 +107,28 @@ export const IssuesRead = union([
 /** What a folder holds (see `IssuesRead`). */
 export type IssuesRead = Static<typeof IssuesRead>;
 
-/** One issue's texts, as Markdown; `""` where it has none. */
+/** One comment; it can't be changed or removed. */
+export const Comment = obj({
+	id: str({ max: 200 }),
+	author: str({ max: 200 }),
+	text: str({ max: TEXT_MAX }),
+	at: str({ max: 60 }),
+});
+
+/** One comment (see `Comment`). */
+export type Comment = Static<typeof Comment>;
+
+/** The most comments one read answers, the latest. */
+export const COMMENTS_MAX = 200;
+
+/** One issue's texts, as Markdown (`""` where it has none), and its comments, the first first. */
 export const IssueTexts = obj({
 	description: str({ max: TEXT_MAX }),
 	design: str({ max: TEXT_MAX }),
 	acceptance: str({ max: TEXT_MAX }),
 	notes: str({ max: TEXT_MAX }),
 	closeReason: str({ max: TEXT_MAX }),
+	comments: arr(Comment, { max: COMMENTS_MAX }),
 });
 
 /** One issue's texts (see `IssueTexts`). */
@@ -220,6 +237,61 @@ export type Synced = Static<typeof Synced>;
 
 const Address = str({ min: 1, max: 1_000 });
 
+const Words = str({ min: 1, max: 20_000 });
+const Status = str({ max: 60 });
+const Person = str({ max: 200 });
+const Priority = int({ min: 0, max: 4 });
+
+/** An issue as the person saw it when they acted. */
+export const Seen = obj({ status: Status, assignee: Person, priority: int() });
+
+/** An issue as the person saw it (see `Seen`). */
+export type Seen = Static<typeof Seen>;
+
+/**
+ * What a person does to an issue. `answer` comments on a question and closes it, `approve` opens a gate; `close` with
+ * `over`: also while somebody else works on it; `defer`: until a day, or some days or weeks from now.
+ */
+export const Act = union([
+	obj({ kind: lit("comment"), text: Words }),
+	obj({ kind: lit("answer"), text: Words }),
+	obj({ kind: lit("approve") }),
+	obj({ kind: lit("dismiss") }),
+	obj({ kind: lit("claim") }),
+	obj({ kind: lit("release") }),
+	obj({ kind: lit("close"), reason: str({ max: 2_000 }), over: opt(bool()) }),
+	obj({ kind: lit("reopen") }),
+	obj({ kind: lit("defer"), until: str({ pattern: "^(\\+[1-9][0-9]{0,2}[dw]|[0-9]{4}-[0-9]{2}-[0-9]{2})$" }) }),
+	obj({ kind: lit("comeBack") }),
+	obj({ kind: lit("assign"), to: Person }),
+	obj({ kind: lit("priority"), to: Priority }),
+]);
+
+/** What a person does to an issue (see `Act`). */
+export type Act = Static<typeof Act>;
+
+/** What takes an act back: the issue as it was, while its revision is still `after`. */
+export const Undo = obj({
+	id: IssueId,
+	after: str({ max: 40 }),
+	status: Status,
+	assignee: Person,
+	priority: int(),
+	defer: str({ max: 60 }),
+});
+
+/** What takes an act back (see `Undo`). */
+export type Undo = Static<typeof Undo>;
+
+/** What an act came to: done (`undo` `null`: it can't be taken back), or not, as `by` works on the issue. */
+export const Acted = union([
+	obj({ kind: lit("done"), undo: union([Undo, nul()]) }),
+	obj({ kind: lit("held"), by: Person }),
+]);
+
+/** What an act came to (see `Acted`). */
+export type Acted = Static<typeof Acted>;
+
 /** A session's issues, for a person or an agent present in it who may use the machine named; only people change them. */
 export const Beads = beadsPlugin.remote("issues", {
 	version: 1,
@@ -274,6 +346,12 @@ export const Beads = beadsPlugin.remote("issues", {
 			}),
 			Synced,
 		),
+		/** The name the caller's changes carry, and whether they may make any. */
+		me: method(obj({}), obj({ name: Person, mayChange: bool() })),
+		/** Does `act` to issue `id` under the caller's name; refused where it is no longer as `seen`. */
+		act: method(obj({ at: LocationInput, id: IssueId, seen: Seen, act: Act }), Acted),
+		/** Takes an act back; refused where the issue changed since. */
+		undo: method(obj({ at: LocationInput, undo: Undo })),
 		/** Writes a replaced change back, while the field is still what the caller saw (`change.now`). */
 		putBack: method(obj({ at: LocationInput, change: Replaced })),
 	},

@@ -48,6 +48,7 @@ const source = (folder = "/a", database: string | undefined = "/a/db"): Source =
 					updated: "",
 					started: "",
 					closed: "",
+					comments: 0,
 				},
 			],
 			cut: false,

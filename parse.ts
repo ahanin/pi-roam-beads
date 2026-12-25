@@ -1,7 +1,16 @@
 // bd's JSON as the contract's issues. bd answers a bare array or `{ issues: [...] }` depending on its version and
 // flags; both are read, and fields it leaves out take their empty values.
 import type { EpochMs } from "@earendil-works/pi-roam/v1";
-import { type Category, type Field, type Gate, ISSUES_MAX, type Issue, type IssueTexts, TEXT_MAX } from "./contract.ts";
+import {
+	type Category,
+	COMMENTS_MAX,
+	type Field,
+	type Gate,
+	ISSUES_MAX,
+	type Issue,
+	type IssueTexts,
+	TEXT_MAX,
+} from "./contract.ts";
 
 /** What is read of an issue as bd writes it, unchecked. */
 type Row = {
@@ -49,7 +58,12 @@ type Row = {
 		| "IssueID"
 		| "DiffType"
 		| "OldValue"
-		| "NewValue"]?: unknown;
+		| "NewValue"
+		| "comments"
+		| "comment_count"
+		| "author"
+		| "text"
+		| "defer_until"]?: unknown;
 };
 
 const isRow = (value: unknown): value is Row => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -111,6 +125,7 @@ function issueOf(row: Row, standing: Standing): Issue | undefined {
 		updated: text(row.updated_at, 60),
 		started: text(row.started_at, 60),
 		closed: text(row.closed_at, 60),
+		comments: typeof row.comment_count === "number" ? Math.max(0, Math.floor(row.comment_count)) : 0,
 	};
 }
 
@@ -169,6 +184,12 @@ export function parseShow(json: string): IssueTexts | undefined {
 		acceptance: text(row.acceptance_criteria, TEXT_MAX),
 		notes: text(row.notes, TEXT_MAX),
 		closeReason: text(row.close_reason, TEXT_MAX),
+		comments: (Array.isArray(row.comments) ? row.comments.filter(isRow) : []).slice(-COMMENTS_MAX).map((each) => ({
+			id: text(each.id, 200),
+			author: text(each.author, 200),
+			text: text(each.text, TEXT_MAX),
+			at: text(each.created_at, 60),
+		})),
 	};
 }
 
@@ -239,4 +260,19 @@ export function parseRevision(json: string): { readonly revision: string; readon
 	// A decimal in a string: too large for a number.
 	const revision = row === undefined ? "" : text(row.revision, 40);
 	return row === undefined || !/^-?\d+$/.test(revision) ? undefined : { revision, values: valuesOf(row) };
+}
+
+/** `bd show <id> --json`'s answer as an act needs it: how the issue stands, and its revision. */
+export function parseHeld(json: string) {
+	const [row] = rowsOf(json);
+	const found = parseRevision(json);
+	if (row === undefined || found === undefined) return undefined;
+	return {
+		revision: found.revision,
+		type: text(row.issue_type, 60),
+		status: text(row.status, 60) || "open",
+		assignee: text(row.assignee, 200),
+		priority: typeof row.priority === "number" ? row.priority : 0,
+		defer: text(row.defer_until, 60),
+	};
 }

@@ -18,6 +18,7 @@ import type { LocationInput } from "@earendil-works/pi-roam/v1/harness";
 import { callerOfPrincipal, type ExecutionEnv, givesTo, placedFolder, Things } from "@earendil-works/pi-roam/v1/server";
 import { MachineConnections, type MachineHost, reachMachine } from "@earendil-works/pi-roam/v1/server/environments";
 import { placeReachNow } from "@earendil-works/pi-roam/v1/server/files";
+import { actOn, undoOn } from "./acting.ts";
 import { commitOf, databaseOf, installed, listIssues, showIssue } from "./bd.ts";
 import { Beads } from "./contract.ts";
 import { messages } from "./messages.ts";
@@ -62,20 +63,23 @@ export default defineFacet((host) => {
 			const settings = self.get(SettingsStore, {});
 			/** Whether the caller may change anything: a person, while the switch in Settings is on. */
 			const mayChange = async (ctx: Ctx) => principal.kind === "person" && (await settings.changes({}, ctx));
-			/** Runs a change at `at`, one at a time in a folder, for a caller who may make it. */
+			/** Runs a change at `at` for a caller who may make it; `alone`: one such at a time in a folder. */
 			const changing = async <T>(
 				at: LocationInput,
 				change: (site: Site, home: FolderPath) => Promise<T>,
 				ctx: Ctx,
+				alone = true,
 			): Promise<T> => {
 				if (principal.kind !== "person" || !(await mayChange(ctx)))
 					throw forbidden("beads: changes are off", { message: messages.message("changesOff") });
 				const { env, folder, home } = await placed(at, ctx);
+				const site = { env, folder, actor: principal.name };
+				if (!alone) return change(site, home);
 				const key = `${at.machine}\n${folder}`;
 				if (busy.has(key)) throw invalid("args", "beads: busy", { message: messages.message("busy") });
 				busy.add(key);
 				try {
-					return await change({ env, folder, actor: principal.name }, home);
+					return await change(site, home);
 				} finally {
 					busy.delete(key);
 				}
@@ -130,6 +134,16 @@ export default defineFacet((host) => {
 				},
 				sync: async ({ at, how, publish, keep }, ctx) =>
 					changing(at, (site) => sync(site, { how, publish: publish ?? false, keep }, ctx), ctx),
+				me: async (_args, ctx) => ({
+					name: principal.kind === "person" ? principal.name : "",
+					mayChange: await mayChange(ctx),
+				}),
+				act: async ({ at, id, seen, act }, ctx) =>
+					changing(at, (site) => actOn(site, id, seen, act, ctx), ctx, false),
+				undo: async ({ at, undo }, ctx) => {
+					await changing(at, (site) => undoOn(site, undo, ctx), ctx, false);
+					return null;
+				},
 				putBack: async ({ at, change }, ctx) => {
 					await changing(at, (site) => putBack(site, change, ctx), ctx);
 					return null;

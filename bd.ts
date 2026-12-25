@@ -82,7 +82,7 @@ export async function listIssues(
 export async function showIssue(env: ExecutionEnv, folder: string, id: string, context: Context): Promise<IssueTexts> {
 	// An id starts with a letter or digit, so it is never read as an option.
 	if (!/^[\p{L}\p{N}][\p{L}\p{N}._-]*$/u.test(id)) throw noIssue(id);
-	const out = await read(env, folder, ["show", id, "--json"], context);
+	const out = await read(env, folder, ["show", id, "--include-comments", "--json"], context);
 	if (out.exitCode !== 0) throw failed(wordsOf(out));
 	const texts = parsed(() => parseShow(out.stdout));
 	if (texts === undefined) throw noIssue(id);

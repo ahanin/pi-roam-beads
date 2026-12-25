@@ -4,7 +4,7 @@
 
 import { Markdown } from "@earendil-works/elanor-markdown/react";
 import { Button, Input, SegmentedControl, Text } from "@earendil-works/elanor-react";
-import type { SessionId } from "@earendil-works/pi-roam/v1";
+import type { EpochMs, SessionId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey, Location } from "@earendil-works/pi-roam/v1/harness";
 import {
 	ArrowBackIcon,
@@ -15,9 +15,10 @@ import {
 	useHeld,
 	useMessages,
 } from "@earendil-works/pi-roam/v1/web";
-import { useConversationLocation } from "@earendil-works/pi-roam/v1/web/sessions";
+import { TimeAgo, useConversationLocation } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type CSSProperties, useCallback, useMemo, useRef, useState } from "react";
+import { type Acting, Acts, LastAct, useActing } from "./act-view.tsx";
 import styles from "./beads.module.css";
 import { Beads, type Issue, type IssuesRead } from "./contract.ts";
 import { type BeadsHeld, NOTHING } from "./held.ts";
@@ -115,6 +116,8 @@ function Issues({
 		if (picked === undefined || picked === ALL) setFromAll(picked === ALL);
 		onPick(id);
 	};
+	const { value: me } = useRead("me", (ctx) => beads.me({}, ctx), looks.count);
+	const acting = useActing(beads, location, me, look);
 	// The lists stay mounted under a shown issue, so Back finds the search, the open rows and the scroll as they were.
 	return (
 		<div className={styles.pane} data-beads-pane="" ref={pane}>
@@ -129,8 +132,10 @@ function Issues({
 			{value?.kind === "none" ? <StartHere beads={beads} location={location} onDone={refresh} /> : null}
 			{issues === undefined ? null : (
 				<>
+					<LastAct acting={acting} />
 					<div className={styles.lists} hidden={picked !== undefined}>
 						<NowPage
+							acting={acting}
 							index={index}
 							issues={issues}
 							onPick={pick}
@@ -157,6 +162,7 @@ function Issues({
 					) : null}
 					{picked === undefined || picked === ALL || picked === SHARING ? null : (
 						<Detail
+							acting={acting}
 							beads={beads}
 							fromAll={fromAll}
 							id={picked}
@@ -338,6 +344,7 @@ function Detail({
 	beads,
 	version,
 	retry,
+	acting,
 	fromAll,
 	onPick,
 }: {
@@ -350,6 +357,7 @@ function Detail({
 	/** The issues' version: another one reads the texts again; `retry`: a look, which reads them after a failure. */
 	readonly version: string;
 	readonly retry: number;
+	readonly acting: Acting;
 	readonly onPick: Pick;
 }) {
 	const { t } = useMessages(messages);
@@ -373,6 +381,7 @@ function Detail({
 						<Facts issue={issue} />
 						{issue.assignee === "" ? null : <span>{issue.assignee}</span>}
 					</div>
+					<Acts acting={acting} full index={index} issue={issue} />
 					<Related index={index} issues={pathOf(index, issue)} onPick={onPick} title={t("parents")} />
 					<Blockers index={index} issue={issue} onPick={onPick} />
 				</>
@@ -393,6 +402,29 @@ function Detail({
 				<Text className={styles.note}>{t("noText")}</Text>
 			) : null}
 			<Related index={index} issues={index.children.get(id) ?? []} onPick={onPick} title={t("children")} />
+			{texts === undefined || texts.comments.length === 0 ? null : (
+				<section aria-label={t("comments")} data-beads-comments="">
+					<h3 className={styles.heading}>
+						{t("comments")} <span className={styles.count}>{texts.comments.length}</span>
+					</h3>
+					{texts.comments.map((comment) => (
+						<div className={styles.comment} key={comment.id}>
+							<span className={styles.line}>
+								{comment.author}
+								{Number.isNaN(Date.parse(comment.at)) ? null : (
+									<>
+										{" · "}
+										<TimeAgo at={Date.parse(comment.at) as EpochMs} />
+									</>
+								)}
+							</span>
+							<div className={styles.text}>
+								<Markdown text={comment.text} />
+							</div>
+						</div>
+					))}
+				</section>
+			)}
 		</div>
 	);
 }

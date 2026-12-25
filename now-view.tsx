@@ -5,6 +5,7 @@ import type { EpochMs, SessionId } from "@earendil-works/pi-roam/v1";
 import { CloudSyncIcon, RefreshIcon, SearchIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { type Acting, Acts } from "./act-view.tsx";
 import styles from "./beads.module.css";
 import type { Issue } from "./contract.ts";
 import { type Pick, StatusDot, useGateWords } from "./issue-parts.tsx";
@@ -26,6 +27,7 @@ export function NowPage({
 	issues,
 	index,
 	waiting,
+	acting,
 	onPick,
 	onRefresh,
 }: {
@@ -34,6 +36,7 @@ export function NowPage({
 	readonly index: Index;
 	/** The line about sharing, while something waits. */
 	readonly waiting: ReactNode;
+	readonly acting: Acting;
 	readonly onPick: Pick;
 	readonly onRefresh: () => void;
 }) {
@@ -85,8 +88,9 @@ export function NowPage({
 			{needs.length === 0 ? null : (
 				<ul aria-label={t("needsYou")} className={styles.list}>
 					{needs.map((need) => (
-						<li key={need.issue.id}>
+						<li className={styles.need} key={need.issue.id}>
 							<NeedEntry {...shown} need={need} />
+							<Acts acting={acting} full={false} index={index} issue={need.issue} />
 						</li>
 					))}
 				</ul>
@@ -295,14 +299,13 @@ function NeedEntry({ need: { issue, holds }, onPick }: Shown & { readonly need: 
 	const at = Date.parse(issue.created);
 	return (
 		<button
-			className={`${styles.entry} ${styles.need}`}
+			className={styles.entry}
 			data-beads-need={issue.id}
+			data-plain=""
 			onClick={() => onPick(issue.id)}
 			type="button"
 		>
-			<span />
 			<span className={styles.entryTitle}>{issue.title}</span>
-			<span />
 			<span className={styles.under}>
 				{[waits, holds > 0 ? t("holds", holds) : undefined].filter((each) => each !== undefined).join(" · ")}
 				{waits === undefined && holds === 0 ? null : " · "}

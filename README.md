@@ -2,7 +2,8 @@
 
 A [Pi Roam](https://www.npmjs.com/package/@earendil-works/pi-roam) plugin that shows a project's
 [beads](https://github.com/gastownhall/beads) (`bd`) issues beside the conversation: what is in progress now, and every
-issue as a tree. It also sets up issues in a project and shares them, without a terminal.
+issue as a tree. You act on issues there too, set them up in
+a project and share them, without a terminal.
 
 ![The Beads pane: a question that needs a person, the work under way by epic, and the other epics](docs/screenshot.png)
 
@@ -39,7 +40,7 @@ Behind it:
 - **All issues** (the magnifier): every issue as a tree of parents and children, with how many issues under a parent are
   closed. Parents of what is in progress start open. **Open** hides closed issues, except parents of open ones; **All** shows
   everything. Search looks in ids and titles.
-- **An issue**, on a click: its texts, its parents and children, and the open issues blocking it.
+- **An issue**, on a click: its texts and comments, its parents and children, and the open issues blocking it.
 
 Each issue's dot shows its status by color and its progress as a filled sector: the share of closed issues under it,
 counting those without children of their own. `bd` keeps no percentage, so an issue without children is empty until it
@@ -51,6 +52,18 @@ A project's own statuses are drawn by what `bd` counts them as.
 
 It looks for changes every 15 seconds while in sight and at the end of each agent turn. A look is one small `bd` command; the
 issues are read again only after a change, on Refresh, and every five minutes. Panes on one database share these reads.
+
+## Acting on issues
+
+An issue offers what fits it: answer a question, approve a gate, claim, comment, close, reopen, bring back. **More** holds the
+rest: close with a reason, release, put off, assign, priority, dismiss. Questions and gates can be answered on the Now page.
+
+- **Undo** stands on top of the pane until your next action. It restores status, assignee, priority and date. A comment can't
+  be taken back, as `bd` keeps them all.
+- An action goes through only if the issue is still as you saw it, and Undo only if nobody changed it since, so nothing an
+  agent does is written over.
+- Closing an issue somebody else works on asks first. What `bd` refuses, such as closing an epic with open issues, stays
+  refused, with why.
 
 ## Setting up and sharing
 
@@ -76,7 +89,7 @@ your agents run in, or `bd` puts your git name on their work.
 
 ## Limits
 
-- Issues themselves can't be edited here yet; reading runs `bd` with `--readonly --sandbox`.
+- Issues can't be added, and their texts, labels and relations can't be edited here yet.
 - At most 5,000 issues are listed; past that, the closed ones changed longest ago are left out.
 
 ## Develop
@@ -105,12 +118,13 @@ To run your checkout, `pi-roam plugin install <its folder>`, and **Apply** on th
 | --- | --- |
 | `contract.ts` | the issues and the server's methods |
 | `server.ts`, `bd.ts`, `parse.ts` | who may read, running `bd`, reading its JSON |
+| `acts.ts`, `acting.ts` | what an issue offers, and doing it |
 | `sharing.ts`, `git.ts`, `address.ts` | setting up, sharing and syncing: the rules, git, addresses |
 | `settings.ts` | the switch that turns changes off |
 | `reader.ts` | the one reader of each database: when to read again |
 | `tree.ts`, `now.ts` | the tree and search, and what the Now page shows, with no I/O |
 | `web.tsx`, `beads-pane.tsx`, `use-issues.ts` | the pane, and when it reads |
-| `now-view.tsx`, `start-view.tsx`, `sharing-view.tsx` | the Now page, setting up, and sharing |
+| `now-view.tsx`, `act-view.tsx`, `start-view.tsx`, `sharing-view.tsx` | the Now page, acting, setting up, and sharing |
 | `issue-parts.tsx` | an issue's mark and facts, wherever it shows |
 
 ## Release

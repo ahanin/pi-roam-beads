@@ -387,6 +387,9 @@ button.chevron {
 }
 
 .need {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
 	margin-block-end: var(--semantic-dimension-space-gap-small);
 	padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
 	border-radius: var(--semantic-dimension-radius-medium);
@@ -394,8 +397,17 @@ button.chevron {
 	color: var(--semantic-color-text-on-secondary-fill-warning);
 }
 
+.need .entry,
 .need .under {
 	color: inherit;
+}
+
+.entry[data-plain] {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.entry[data-plain] .under {
+	grid-column: 1;
 }
 
 .toggle {
@@ -433,4 +445,54 @@ button.chevron {
 
 .nextTitle {
 	color: var(--semantic-color-text-primary);
+}
+
+/* What was done last, over whatever page shows; its place is there before it, so it is read out. */
+.lastSlot {
+	flex: none;
+}
+
+.last {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	margin-block-end: var(--semantic-dimension-space-gap-small);
+	padding-inline-start: var(--semantic-dimension-space-padding-medium);
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-fill-secondary-positive);
+	color: var(--semantic-color-text-on-secondary-fill-positive);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.lastWords {
+	flex: 1 1 0;
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* The rarer actions, below the likely ones. */
+.more {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+	padding: var(--semantic-dimension-space-padding-medium);
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-medium);
+}
+
+.date {
+	min-block-size: var(--semantic-dimension-size-medium);
+	padding-inline: var(--semantic-dimension-space-padding-small);
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-primary);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: transparent;
+	color: inherit;
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.comment {
+	padding-block: var(--semantic-dimension-space-padding-small);
+	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
 }
