@@ -20,6 +20,8 @@ type Last = {
 	readonly back: ((ctx: Context) => Promise<unknown>) | undefined;
 	/** The issue as it was listed when an act changed how it stands: while it still is, the list hasn't caught up. */
 	readonly issue: Issue | undefined;
+	/** The change made the issue, so taking it back leaves none to open. */
+	readonly made: boolean;
 };
 
 /** What a change is about. */
@@ -92,7 +94,14 @@ export function useActing(
 		const done = await call(subject.id, ask);
 		if (done === undefined) return undefined;
 		const id = idOf?.(done.value) ?? subject.id;
-		setLast({ id, title: subject.title, words, back: back?.(done.value), issue: undefined });
+		setLast({
+			id,
+			title: subject.title,
+			words,
+			back: back?.(done.value),
+			issue: undefined,
+			made: idOf !== undefined,
+		});
 		onChange();
 		return done;
 	};
@@ -114,6 +123,7 @@ export function useActing(
 			words: t(DID[act.kind]),
 			back: undo === null ? undefined : (ctx) => beads.undo({ at: location, undo }, ctx),
 			issue: undo === null ? undefined : issue,
+			made: false,
 		});
 		onChange();
 		return true;
@@ -122,7 +132,7 @@ export function useActing(
 		if (last?.back === undefined) return;
 		const done = await call(last.id, last.back);
 		if (done === undefined) return;
-		setLast({ ...last, words: t("undone"), back: undefined, issue: undefined });
+		setLast({ ...last, id: last.made ? "" : last.id, words: t("undone"), back: undefined, issue: undefined });
 		onChange();
 	};
 	return {

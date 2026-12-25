@@ -140,6 +140,7 @@ function issueOf(row: Row, standing: Standing): Issue | undefined {
 		updated: text(row.updated_at, 60),
 		started: text(row.started_at, 60),
 		closed: text(row.closed_at, 60),
+		due: text(row.due_at, 10),
 		comments: typeof row.comment_count === "number" ? Math.max(0, Math.floor(row.comment_count)) : 0,
 	};
 }
@@ -323,4 +324,11 @@ export function parseDoomed(json: string): string[] {
 	const ids = isRow(value) ? value.would_delete_ids : undefined;
 	if (!Array.isArray(ids)) throw new Error("no preview");
 	return ids.map((each) => text(each, 200)).filter((each) => each !== "");
+}
+
+/** The ids of the issues bd answers with. */
+export function parseIds(json: string): string[] {
+	return rowsOf(json)
+		.map((row) => text(row.id, 200))
+		.filter((id) => id !== "");
 }

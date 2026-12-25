@@ -3,6 +3,7 @@ import { useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { CSSProperties } from "react";
 import styles from "./beads.module.css";
 import type { Gate, Issue } from "./contract.ts";
+import { useDragIssue } from "./mention-view.tsx";
 import { messages } from "./messages.ts";
 import { type Index, isClosed } from "./tree.ts";
 
@@ -109,8 +110,16 @@ export function IssueButton({
 	readonly index: Index;
 	readonly onPick: Pick;
 }) {
+	const drag = useDragIssue(issue);
 	return (
-		<button className={styles.issue} onClick={() => onPick(issue.id)} title={issue.title} type="button">
+		<button
+			className={styles.issue}
+			data-beads-issue={issue.id}
+			{...drag}
+			onClick={() => onPick(issue.id)}
+			title={issue.title}
+			type="button"
+		>
 			<StatusDot index={index} issue={issue} />
 			<span className={styles.title}>{issue.title}</span>
 			<span className={styles.meta}>

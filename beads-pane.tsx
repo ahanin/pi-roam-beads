@@ -3,32 +3,29 @@
 // what blocks it; the address names it.
 
 import { Markdown } from "@earendil-works/elanor-markdown/react";
-import { Button, Input, SegmentedControl, Text } from "@earendil-works/elanor-react";
+import { Button, Text } from "@earendil-works/elanor-react";
 import type { EpochMs, SessionId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey, Location } from "@earendil-works/pi-roam/v1/harness";
-import {
-	ArrowBackIcon,
-	ChevronRightIcon,
-	ErrorLine,
-	ExpandMoreIcon,
-	NotAvailable,
-	useHeld,
-	useMessages,
-} from "@earendil-works/pi-roam/v1/web";
+import { ArrowBackIcon, ErrorLine, NotAvailable, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { TimeAgo, useConversationLocation } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type CSSProperties, useCallback, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Acting, Acts, LastAct, useActing } from "./act-view.tsx";
 import styles from "./beads.module.css";
 import { Beads, type Issue, type IssuesRead } from "./contract.ts";
+import { ALL, FIND, NEW, SHARING } from "./contract.web.ts";
 import { AddForm, Editable, Properties, Relations, Remove, Texts } from "./edit-view.tsx";
+import { FindPage } from "./find-view.tsx";
 import { type BeadsHeld, NOTHING } from "./held.ts";
 import { Facts, IssueButton, type Pick, StatusDot, useStatusName } from "./issue-parts.tsx";
+import { askOf, moveIn, pressIn } from "./keys.ts";
+import { InPane, useCopyIssue } from "./mention-view.tsx";
 import { messages } from "./messages.ts";
 import { NowPage } from "./now-view.tsx";
-import { SHARING, SharingView, useSharing, Waiting } from "./sharing-view.tsx";
+import { orderBefore } from "./order.ts";
+import { SharingView, useSharing, Waiting } from "./sharing-view.tsx";
 import { Missing, StartHere } from "./start-view.tsx";
-import { type Index, indexOf, type Node, openAtFirst, type Scope, treeOf } from "./tree.ts";
+import { type Index, indexOf } from "./tree.ts";
 import { usePoll, useRead, useTurnEnd } from "./use-issues.ts";
 
 export function BeadsPane({ session, conversation, route }: SidePartProps<string | undefined>) {
@@ -111,78 +108,129 @@ function Issues({
 	const issues = value?.kind === "issues" ? value.issues : undefined;
 	const index = useMemo(() => indexOf(issues ?? []), [issues]);
 	const { sharing, ask } = useSharing(beads, location, pane, issues !== undefined);
+	const page = picked === FIND ? ALL : picked === NEW ? undefined : picked;
 	// Whether the shown issue was opened from the tree, so the way back leads there; one opened from another keeps it.
 	const [fromAll, setFromAll] = useState(false);
 	const pick: Pick = (id) => {
-		if (picked === undefined || picked === ALL) setFromAll(picked === ALL);
+		if (page === undefined || page === ALL) setFromAll(page === ALL);
 		onPick(id);
+	};
+	const [adding, setAdding] = useState(false);
+	const [focused, setFocused] = useState(0);
+	useEffect(() => {
+		if (picked === NEW) setAdding(true);
+		if (picked === FIND) setFocused((count) => count + 1);
+	}, [picked]);
+	const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+		const root = pane.current;
+		const ask = askOf(event);
+		if (root === null || ask === undefined || issues === undefined) return;
+		const taken = {
+			find: () => {
+				setFocused(focused + 1);
+				if (page !== ALL) pick(FIND);
+				return true;
+			},
+			new: () => {
+				if (acting.me === undefined) return false;
+				setAdding(true);
+				if (page !== undefined) pick(undefined);
+				return true;
+			},
+			back: () => {
+				if (page === undefined) return false;
+				pick(fromAll && page !== ALL && page !== SHARING ? ALL : undefined);
+				return true;
+			},
+			comment: () => pressIn(root, '[data-beads-detail] [data-beads-act="comment"]'),
+			edit: () =>
+				pressIn(
+					root,
+					'[data-beads-detail] :is([data-beads-edit="description"], [data-beads-add-field="description"])',
+				),
+			next: () => moveIn(root, "next"),
+			previous: () => moveIn(root, "previous"),
+		}[ask]();
+		if (taken) event.preventDefault();
 	};
 	const { value: me } = useRead("me", (ctx) => beads.me({}, ctx), looks.count);
 	const acting = useActing(beads, location, me, look);
+	const here = useMemo(() => ({ workspace: session, at: location }), [session, location]);
 	// The lists stay mounted under a shown issue, so Back finds the search, the open rows and the scroll as they were.
 	return (
-		<div className={styles.pane} data-beads-pane="" ref={pane}>
-			<ErrorLine text={error} />
-			{value === undefined && error === undefined ? <Text className={styles.note}>{t("loading")}</Text> : null}
-			{value === undefined && error !== undefined ? (
-				<Button className={styles.start} hierarchy="secondary" onClick={refresh}>
-					{t("refresh")}
-				</Button>
-			) : null}
-			{value?.kind === "missing" ? <Missing onRetry={refresh} /> : null}
-			{value?.kind === "none" ? <StartHere beads={beads} location={location} onDone={refresh} /> : null}
-			{issues === undefined ? null : (
-				<>
-					<LastAct acting={acting} index={index} onPick={pick} shown={picked} />
-					<div className={styles.lists} hidden={picked !== undefined}>
-						<NowPage
-							acting={acting}
-							index={index}
-							issues={issues}
-							onPick={pick}
-							onRefresh={refresh}
-							session={session}
-							waiting={<Waiting onOpen={() => pick(SHARING)} sharing={sharing.value} />}
-						/>
-					</div>
-					<div className={styles.lists} hidden={picked !== ALL}>
-						<AllIssues cut={value?.kind === "issues" && value.cut} index={index} issues={issues} onPick={pick} />
-					</div>
-					{picked === SHARING ? (
-						<SharingView
-							beads={beads}
-							error={sharing.error}
-							location={location}
-							onBack={() => pick(undefined)}
-							onChange={() => {
-								refresh();
-								ask();
-							}}
-							sharing={sharing.value}
-						/>
-					) : null}
-					{picked === undefined || picked === ALL || picked === SHARING ? null : (
-						<Detail
-							acting={acting}
-							beads={beads}
-							fromAll={fromAll}
-							id={picked}
-							index={index}
-							key={picked}
-							location={location}
-							onPick={pick}
-							retry={looks.count}
-							version={value?.kind === "issues" ? value.version : ""}
-						/>
-					)}
-				</>
-			)}
-		</div>
+		<InPane value={here}>
+			{/* biome-ignore lint/a11y/noStaticElementInteractions: its keys are shortcuts to controls inside it. */}
+			<div className={styles.pane} data-beads-pane="" onKeyDown={onKeyDown} ref={pane} tabIndex={-1}>
+				<ErrorLine text={error} />
+				{value === undefined && error === undefined ? <Text className={styles.note}>{t("loading")}</Text> : null}
+				{value === undefined && error !== undefined ? (
+					<Button className={styles.start} hierarchy="secondary" onClick={refresh}>
+						{t("refresh")}
+					</Button>
+				) : null}
+				{value?.kind === "missing" ? <Missing onRetry={refresh} /> : null}
+				{value?.kind === "none" ? <StartHere beads={beads} location={location} onDone={refresh} /> : null}
+				{issues === undefined ? null : (
+					<>
+						<LastAct acting={acting} index={index} onPick={pick} shown={page} />
+						<div className={styles.lists} hidden={page !== undefined}>
+							<NowPage
+								acting={acting}
+								adding={adding}
+								onAdding={setAdding}
+								index={index}
+								issues={issues}
+								onPick={pick}
+								onRefresh={refresh}
+								session={session}
+								waiting={<Waiting onOpen={() => pick(SHARING)} sharing={sharing.value} />}
+							/>
+						</div>
+						<div className={styles.lists} hidden={page !== ALL}>
+							<BackTo onPick={pick} />
+							<FindPage
+								beads={beads}
+								cut={value?.kind === "issues" && value.cut}
+								focused={focused}
+								index={index}
+								issues={issues}
+								location={location}
+								onPick={pick}
+							/>
+						</div>
+						{page === SHARING ? (
+							<SharingView
+								beads={beads}
+								error={sharing.error}
+								location={location}
+								onBack={() => pick(undefined)}
+								onChange={() => {
+									refresh();
+									ask();
+								}}
+								sharing={sharing.value}
+							/>
+						) : null}
+						{page === undefined || page === ALL || page === SHARING ? null : (
+							<Detail
+								acting={acting}
+								beads={beads}
+								fromAll={fromAll}
+								id={page}
+								index={index}
+								key={page}
+								location={location}
+								onPick={pick}
+								retry={looks.count}
+								version={value?.kind === "issues" ? value.version : ""}
+							/>
+						)}
+					</>
+				)}
+			</div>
+		</InPane>
 	);
 }
-
-/** The page of all issues' piece of the address, in the place of an issue's id: bd's ids all hold a dash. */
-const ALL = "all";
 
 /** The way back to the page an issue, or the tree, was opened from. */
 function BackTo({ all = false, onPick }: { readonly all?: boolean; readonly onPick: Pick }) {
@@ -197,120 +245,6 @@ function BackTo({ all = false, onPick }: { readonly all?: boolean; readonly onPi
 			<ArrowBackIcon />
 			{all ? t("allIssues") : t("now")}
 		</Button>
-	);
-}
-
-const SCOPES: readonly Scope[] = ["open", "all"];
-
-/** Every issue: the tree, its scope and its search. */
-function AllIssues({
-	issues,
-	index,
-	cut,
-	onPick,
-}: {
-	readonly issues: readonly Issue[];
-	readonly index: Index;
-	readonly cut: boolean;
-	readonly onPick: Pick;
-}) {
-	const { t } = useMessages(messages);
-	const [scope, setScope] = useState<Scope>("open");
-	const [search, setSearch] = useState("");
-	// The rows the reader opened or closed; the rest follow `atFirst`, or are open while searching.
-	const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(new Map());
-	const atFirst = useMemo(() => openAtFirst(index, issues), [index, issues]);
-	const nodes = useMemo(() => treeOf(index, scope, search), [index, scope, search]);
-	const searching = search.trim() !== "";
-	const isOpen = (id: string) => (searching ? true : (chosen.get(id) ?? atFirst.has(id)));
-	const onOpen = (id: string, open: boolean) => setChosen((now) => new Map(now).set(id, open));
-	return (
-		<>
-			<BackTo onPick={onPick} />
-			<section aria-label={t("allIssues")} className={styles.section} data-beads-all="">
-				<div className={styles.head}>
-					<h2 className={styles.detailTitle}>{t("allIssues")}</h2>
-					<SegmentedControl.Root<Scope>
-						aria-label={t("scope")}
-						density="compact"
-						onValueChange={([next]) => {
-							if (next !== undefined) setScope(next);
-						}}
-						value={[scope]}
-					>
-						{SCOPES.map((each) => (
-							<SegmentedControl.Item key={each} value={each}>
-								{each === "open" ? t("scopeOpen") : t("scopeAll")}
-							</SegmentedControl.Item>
-						))}
-					</SegmentedControl.Root>
-				</div>
-				<Input
-					aria-label={t("search")}
-					onChange={(event) => setSearch(event.currentTarget.value)}
-					placeholder={t("search")}
-					value={search}
-				/>
-				{nodes.length === 0 ? (
-					<Text className={styles.note}>
-						{searching ? t("noMatch") : issues.length === 0 ? t("noIssues") : t("noOpen")}
-					</Text>
-				) : (
-					<Tree depth={0} index={index} isOpen={isOpen} nodes={nodes} onOpen={onOpen} onPick={onPick} />
-				)}
-				{cut ? <Text className={styles.note}>{t("cut")}</Text> : null}
-			</section>
-		</>
-	);
-}
-
-type TreeProps = {
-	readonly nodes: readonly Node[];
-	readonly depth: number;
-	readonly index: Index;
-	readonly isOpen: (id: string) => boolean;
-	readonly onOpen: (id: string, open: boolean) => void;
-	readonly onPick: Pick;
-};
-
-/** Nodes as rows, each open one's children inside it. */
-function Tree(props: TreeProps) {
-	const { t } = useMessages(messages);
-	const { nodes, depth, index, isOpen, onOpen, onPick } = props;
-	const indent: CSSProperties & { readonly "--beads-depth": number } = { "--beads-depth": depth };
-	return (
-		<ul className={styles.list}>
-			{nodes.map(({ issue, children }) => {
-				const { closed, total } = index.progressOf(issue);
-				const open = children.length > 0 && isOpen(issue.id);
-				return (
-					<li key={issue.id}>
-						<div className={styles.row} data-beads-row={issue.id} data-category={issue.category} style={indent}>
-							{children.length === 0 ? (
-								<span className={styles.chevron} />
-							) : (
-								<button
-									aria-expanded={open}
-									aria-label={open ? t("collapse", issue.id) : t("expand", issue.id)}
-									className={styles.chevron}
-									onClick={() => onOpen(issue.id, !open)}
-									type="button"
-								>
-									{open ? <ExpandMoreIcon /> : <ChevronRightIcon />}
-								</button>
-							)}
-							<IssueButton index={index} issue={issue} onPick={onPick} />
-							{index.children.has(issue.id) ? (
-								<span aria-label={t("issuesClosed", closed, total)} className={styles.count} role="img">
-									{`${closed}/${total}`}
-								</span>
-							) : null}
-						</div>
-						{open ? <Tree {...props} depth={depth + 1} nodes={children} /> : null}
-					</li>
-				);
-			})}
-		</ul>
 	);
 }
 
@@ -376,6 +310,7 @@ function Detail({
 						{issue.assignee === "" ? null : <span>{issue.assignee}</span>}
 					</div>
 					<Acts acting={acting} full index={index} issue={issue}>
+						<CopyForChat issue={issue} />
 						<Remove acting={acting} issue={issue} onRemoved={() => onPick(fromAll ? ALL : undefined)} />
 					</Acts>
 				</>
@@ -394,6 +329,7 @@ function Detail({
 				<>
 					<Children acting={acting} index={index} issue={issue} onPick={onPick} />
 					<Relations acting={acting} index={index} issue={issue} onPick={onPick} />
+					<OrderBefore index={index} issue={issue} onPick={onPick} />
 					{texts === undefined ? null : <Properties acting={acting} index={index} issue={issue} texts={texts} />}
 				</>
 			)}
@@ -421,6 +357,65 @@ function Detail({
 				</section>
 			)}
 		</div>
+	);
+}
+
+/** Copies the issue for a message in the chat. */
+function CopyForChat({ issue }: { readonly issue: Issue }) {
+	const { t } = useMessages(messages);
+	const copy = useCopyIssue(issue);
+	const [copied, setCopied] = useState(false);
+	if (copy === undefined) return null;
+	return (
+		<Button className={styles.start} data-beads-copy="" hierarchy="secondary" onClick={() => setCopied(copy())}>
+			{copied ? t("copiedForChat") : t("copyForChat")}
+		</Button>
+	);
+}
+
+/** The order of work before the shown issue can start, on demand, where more than one step is before it. */
+function OrderBefore({
+	issue,
+	index,
+	onPick,
+}: {
+	readonly issue: Issue;
+	readonly index: Index;
+	readonly onPick: Pick;
+}) {
+	const { t } = useMessages(messages);
+	const [open, setOpen] = useState(false);
+	const { steps, longest } = useMemo(() => orderBefore(index, issue), [index, issue]);
+	if (steps.length < 2) return null;
+	return (
+		<section className={styles.part}>
+			<button
+				aria-expanded={open}
+				className={styles.offer}
+				data-beads-order=""
+				onClick={() => setOpen(!open)}
+				type="button"
+			>
+				{t("order", steps.length)}
+			</button>
+			{open ? (
+				<>
+					<Text className={styles.line}>{t("orderLine")}</Text>
+					<ol className={styles.streams} data-beads-steps="">
+						{steps.map((step, at) => (
+							<li className={styles.stream} key={step[0]?.id ?? at}>
+								<h4 className={styles.line}>{at === 0 ? t("orderFirst") : t("orderStep", at + 1)}</h4>
+								{step.map((each) => (
+									<div className={styles.step} data-longest={longest.has(each.id) || undefined} key={each.id}>
+										<IssueButton index={index} issue={each} onPick={onPick} />
+									</div>
+								))}
+							</li>
+						))}
+					</ol>
+				</>
+			) : null}
+		</section>
 	);
 }
 

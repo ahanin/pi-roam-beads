@@ -71,7 +71,7 @@ export type Link = Static<typeof Link>;
  * status counts as; `parent`: its epic's or parent's id, `null` for none; `blockers`: what blocks it now, as bd says: ids,
  * among them a blocked parent's, or `external:<project>:<capability>`; `links`: its other relations, open or
  * not; `human`: marked as needing a person; `ready`: bd offers it as work to start; `gate`:
- * what it waits for, `null` for no gate; `created`, `updated`, `started` and `closed`: ISO times, `""` where bd gives none; `comments`: how many it
+ * what it waits for, `null` for no gate; `created`, `updated`, `started` and `closed`: ISO times, `""` where bd gives none; `due`: a day; `comments`: how many it
  * has, as a comment changes nothing else of it.
  */
 export const Issue = obj({
@@ -93,6 +93,7 @@ export const Issue = obj({
 	updated: str({ max: 60 }),
 	started: str({ max: 60 }),
 	closed: str({ max: 60 }),
+	due: str({ max: 10 }),
 	comments: int({ min: 0 }),
 });
 
@@ -271,6 +272,33 @@ export type Synced = Static<typeof Synced>;
 
 const Address = str({ min: 1, max: 1_000 });
 
+/**
+ * What a person looks for: a `view` of the issues (`ready`: to start, `closed`: the last closed first), `words`, and one
+ * value of each field (`""`: any).
+ */
+export const Filter = obj({
+	view: oneOf("open", "ready", "blocked", "due", "closed", "all"),
+	words: str({ max: 200 }),
+	type: str({ max: 60 }),
+	priority: str({ max: 4 }),
+	label: str({ max: 200 }),
+	assignee: str({ max: 200 }),
+});
+
+/** What a person looks for (see `Filter`). */
+export type Filter = Static<typeof Filter>;
+
+const ViewName = str({ min: 1, max: 60 });
+
+/** A filter a person keeps under a name, for one database. */
+export const SavedView = obj({ name: ViewName, filter: Filter });
+
+/** A kept filter (see `SavedView`). */
+export type SavedView = Static<typeof SavedView>;
+
+/** The most views a person keeps for one database. */
+export const VIEWS_MAX = 50;
+
 /** A type as bd writes it. */
 const IssueType = str({ pattern: "^[a-z][a-z0-9_-]{0,59}$" });
 
@@ -380,6 +408,14 @@ export const Beads = beadsPlugin.remote("issues", {
 		list: method(obj({ at: LocationInput, known: opt(Version), fresh: opt(bool()) }), IssuesRead),
 		/** Issue `id`'s texts, read now. */
 		show: method(obj({ at: LocationInput, id: IssueId }), IssueTexts),
+		/** The ids of the issues that hold every one of `words` in their title, description or notes. */
+		find: method(obj({ at: LocationInput, words: str({ min: 1, max: 200 }) }), arr(IssueId, { max: ISSUES_MAX })),
+		/** The calling person's kept views of the database, by name. */
+		views: method(obj({ at: LocationInput }), arr(SavedView, { max: VIEWS_MAX })),
+		/** Keeps a view, in place of one of that name; answers them all. */
+		keepView: method(obj({ at: LocationInput, view: SavedView }), arr(SavedView, { max: VIEWS_MAX })),
+		/** Forgets a view; answers the others. */
+		dropView: method(obj({ at: LocationInput, name: ViewName }), arr(SavedView, { max: VIEWS_MAX })),
 		/** What setting up issues for `at`'s folder would meet; it changes nothing. */
 		start: method(obj({ at: LocationInput }), Start),
 		/**

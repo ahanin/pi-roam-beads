@@ -1,7 +1,7 @@
 // The Now page's model: what needs a person, the work under way by stream, and the other streams. A stream is an epic with
 // the issues nearest to it; what lies in no epic is a stream of its own. Pure, so its rules are tested alone.
 import type { Issue } from "./contract.ts";
-import { type Index, inProgress, isClosed, orderOf } from "./tree.ts";
+import { type Index, inProgress, isClosed, orderOf, startable } from "./tree.ts";
 
 /** Work that hasn't changed for this long is quiet. An expired lease says nothing: most agents never renew theirs. */
 export const QUIET_MS = 2 * 60 * 60_000;
@@ -88,8 +88,7 @@ export function nowOf(index: Index, issues: readonly Issue[], now: number): Now 
 			continue;
 		}
 		if (recent(issue.created)) part.made.push(issue);
-		// A parent is ready before its children are done, but it is them one starts with.
-		if (issue.ready && !(index.children.get(issue.id) ?? []).some((child) => !isClosed(child))) part.next.push(issue);
+		if (startable(index, issue)) part.next.push(issue);
 	}
 	for (const issue of all) if (!isEpic(issue)) partOf(epicOf(index, issue)?.id ?? NONE).working.push(issue);
 	const streamOf = (epic: Issue | undefined): Stream => {

@@ -2,8 +2,9 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import type { Category, Issue } from "../contract.ts";
+import { EVERYTHING_OPEN, findIn } from "../filter.ts";
 import { parseBlocked, parseList, parseShow, parseStatuses, type Standing } from "../parse.ts";
-import { blockersOf, indexOf, inProgress, type Node, openAtFirst, pathOf, treeOf } from "../tree.ts";
+import { blockersOf, type Index, indexOf, inProgress, type Node, openAtFirst, pathOf } from "../tree.ts";
 
 const CATEGORIES: Record<string, Category> = { closed: "done", in_progress: "wip", blocked: "wip", deferred: "frozen" };
 
@@ -26,6 +27,7 @@ const issue = (id: string, more: Partial<Issue> = {}): Issue => ({
 	updated: "",
 	started: "",
 	closed: "",
+	due: "",
 	comments: 0,
 	...more,
 });
@@ -33,6 +35,12 @@ const issue = (id: string, more: Partial<Issue> = {}): Issue => ({
 /** Nodes as `id` or `id(children)`. */
 const shape = (nodes: readonly Node[]): string =>
 	nodes.map((node) => node.issue.id + (node.children.length > 0 ? `(${shape(node.children)})` : "")).join(" ");
+
+/** The tree a view and words leave. */
+const treeFor = (index: Index, view: "open" | "all", words: string) => {
+	const found = findIn(index, [...index.byId.values()], { ...EVERYTHING_OPEN, view, words }, new Set());
+	return found.kind === "tree" ? found.nodes : [];
+};
 
 const ISSUES = [
 	issue("a"),
@@ -48,8 +56,8 @@ const ISSUES = [
 
 it("nests children, orders them, and keeps a closed parent of an open child", () => {
 	const index = indexOf(ISSUES);
-	assert.equal(shape(treeOf(index, "open", "")), "a(a.4 a.2 a.10) d b(b.1)");
-	assert.equal(shape(treeOf(index, "all", "")), "a(a.4 a.2 a.10 a.3) d b(b.1) c");
+	assert.equal(shape(treeFor(index, "open", "")), "a(a.4 a.2 a.10) d b(b.1)");
+	assert.equal(shape(treeFor(index, "all", "")), "a(a.4 a.2 a.10 a.3) d b(b.1) c");
 });
 
 it("measures progress by the issues at the ends of the tree, all of them under a closed one", () => {
@@ -71,9 +79,9 @@ it("measures progress by the issues at the ends of the tree, all of them under a
 
 it("searches ids and titles, keeping the parents of what matches", () => {
 	const index = indexOf(ISSUES);
-	assert.equal(shape(treeOf(index, "open", "title A.10")), "a(a.10)");
-	assert.equal(shape(treeOf(index, "open", "a.3")), "");
-	assert.equal(shape(treeOf(index, "all", "a.3")), "a(a.3)");
+	assert.equal(shape(treeFor(index, "open", "title A.10")), "a(a.10)");
+	assert.equal(shape(treeFor(index, "open", "a.3")), "");
+	assert.equal(shape(treeFor(index, "all", "a.3")), "a(a.3)");
 });
 
 it("lists what is in progress, with its path opened, and what blocks an issue now", () => {
@@ -101,12 +109,12 @@ it("goes by what a status counts as, a project's own too; a blocked status is no
 		inProgress(issues).map((each) => each.id),
 		["r"],
 	);
-	assert.equal(shape(treeOf(indexOf(issues), "open", "")), "r t");
+	assert.equal(shape(treeFor(indexOf(issues), "open", "")), "r t");
 });
 
 it("draws every issue of a loop of parents once", () => {
 	const index = indexOf([issue("x", { parent: "y" }), issue("y", { parent: "x" }), issue("z", { parent: "z" })]);
-	const seen = shape(treeOf(index, "all", "")).match(/[xyz]/g);
+	const seen = shape(treeFor(index, "all", "")).match(/[xyz]/g);
 	assert.deepEqual(seen?.sort(), ["x", "y", "z"]);
 });
 

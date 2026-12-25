@@ -11,9 +11,6 @@ export type Node = { readonly issue: Issue; readonly children: readonly Node[] }
  */
 export type Progress = { readonly closed: number; readonly total: number };
 
-/** `open`: what isn't closed (and closed parents of it); `all`: everything. */
-export type Scope = "open" | "all";
-
 /** The issues by id, and each one's children. A parent that isn't listed, or that would close a loop, counts as none. */
 export type Index = {
 	readonly byId: ReadonlyMap<string, Issue>;
@@ -119,22 +116,26 @@ export function blockersOf(index: Index, issue: Issue): { readonly here: Issue[]
 	return { here, elsewhere };
 }
 
-/** The tree under `scope` and `search` (words in the id or title); a parent stays while a descendant of it does. */
-export function treeOf(index: Index, scope: Scope, search: string): Node[] {
-	const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-	const matches = (issue: Issue) => {
-		if (scope === "open" && isClosed(issue)) return false;
-		const text = `${issue.id} ${issue.title}`.toLowerCase();
-		return words.every((word) => text.includes(word));
-	};
+/** The tree of the issues that pass; a parent stays while a descendant of it does. */
+export function treeOf(index: Index, passes: (issue: Issue) => boolean): Node[] {
 	const nodes = (issues: readonly Issue[]): Node[] =>
 		issues.flatMap((issue) => {
 			const children = nodes(index.children.get(issue.id) ?? []);
-			if (children.length === 0 && !matches(issue)) return [];
+			if (children.length === 0 && !passes(issue)) return [];
 			return [{ issue, children }];
 		});
 	return nodes(index.roots);
 }
+
+/**
+ * Whether `issue` is work to start: ready, as bd says, and neither an epic nor a gate, nor a parent whose children are
+ * open, as it is them one starts with.
+ */
+export const startable = (index: Index, issue: Issue): boolean =>
+	issue.ready &&
+	issue.type !== "epic" &&
+	issue.gate === null &&
+	!(index.children.get(issue.id) ?? []).some((child) => !isClosed(child));
 
 /** The ids of the parents of what is in progress: open in the tree until the reader closes them. */
 export function openAtFirst(index: Index, issues: readonly Issue[]): ReadonlySet<string> {

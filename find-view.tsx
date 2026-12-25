@@ -1,0 +1,396 @@
+// All issues, and finding among them: a view, words, and a value for each field. What narrows the list always shows, with
+// one Clear. Titles and ids answer as one types; matches inside texts, which bd looks for, join a moment later.
+import { Button, IconButton, Input, Text } from "@earendil-works/elanor-react";
+import type { Location } from "@earendil-works/pi-roam/v1/harness";
+import {
+	ChevronRightIcon,
+	CloseSmallIcon,
+	ErrorLine,
+	ExpandMoreIcon,
+	useAction,
+	useMessages,
+} from "@earendil-works/pi-roam/v1/web";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import styles from "./beads.module.css";
+import type { Filter, Issue, SavedView } from "./contract.ts";
+import { choicesOf, EVERYTHING_OPEN, FIELDS, findIn, narrows, sameFilter, wordsInTexts } from "./filter.ts";
+import type { BeadsHeld } from "./held.ts";
+import { IssueButton, Path, type Pick } from "./issue-parts.tsx";
+import { messages } from "./messages.ts";
+import { type Index, type Node, openAtFirst, pathOf } from "./tree.ts";
+import { useRead } from "./use-issues.ts";
+
+const VIEW_NAMES = {
+	open: "viewOpen",
+	ready: "viewReady",
+	blocked: "viewBlocked",
+	due: "viewDue",
+	closed: "viewClosed",
+	all: "viewAll",
+} as const satisfies Record<Filter["view"], string>;
+
+const VIEWS = ["open", "ready", "blocked", "due", "closed", "all"] as const;
+
+const FIELD_NAMES = {
+	type: "typeLabel",
+	priority: "priorityLabel",
+	label: "labelLabel",
+	assignee: "assignTo",
+} as const satisfies Record<(typeof FIELDS)[number], string>;
+
+/** How many issues of a list show at first, and with each "more". */
+const LISTED = 50;
+
+/** How long the words stand still before bd looks for them in texts: a look keeps the agents out meanwhile. */
+const PAUSE_MS = 600;
+
+/** The ids bd found the words in; none until it answered for just these words. */
+function useInTexts(beads: BeadsHeld, location: Location, words: string) {
+	const wanted = wordsInTexts(words).join(" ");
+	const [asked, setAsked] = useState("");
+	useEffect(() => {
+		const timer = setTimeout(() => setAsked(wanted), PAUSE_MS);
+		return () => clearTimeout(timer);
+	}, [wanted]);
+	const { value, error } = useRead(`${asked}`, async (ctx) => ({
+		words: asked,
+		ids: asked === "" ? [] : await beads.find({ at: location, words: asked }, ctx),
+	}));
+	const answered = value?.words === wanted;
+	const ids = useMemo(() => new Set(answered ? value?.ids : []), [answered, value]);
+	return { ids, looking: wanted !== "" && !answered && error === undefined, error };
+}
+
+export function FindPage({
+	issues,
+	index,
+	cut,
+	beads,
+	location,
+	focused,
+	onPick,
+}: {
+	readonly issues: readonly Issue[];
+	readonly index: Index;
+	readonly cut: boolean;
+	readonly beads: BeadsHeld;
+	readonly location: Location;
+	/** Counts the asks for the search field: each focuses it. */
+	readonly focused: number;
+	readonly onPick: Pick;
+}) {
+	const { t } = useMessages(messages);
+	const [filter, setFilter] = useState(EVERYTHING_OPEN);
+	const [filtering, setFiltering] = useState(false);
+	const [most, setMost] = useState(LISTED);
+	// The rows the reader opened or closed; the rest follow `atFirst`, or are open while something narrows the tree.
+	const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(new Map());
+	const search = useRef<HTMLInputElement>(null);
+	useEffect(() => {
+		if (focused > 0) search.current?.focus();
+	}, [focused]);
+	const inTexts = useInTexts(beads, location, filter.words);
+	const atFirst = useMemo(() => openAtFirst(index, issues), [index, issues]);
+	const choices = useMemo(() => choicesOf(issues), [issues]);
+	const found = useMemo(() => findIn(index, issues, filter, inTexts.ids), [index, issues, filter, inTexts.ids]);
+	const narrowed = narrows(filter);
+	const change = (part: Partial<Filter>) => {
+		setFilter({ ...filter, ...part });
+		setMost(LISTED);
+	};
+	const nameOf = (field: (typeof FIELDS)[number], value: string) =>
+		field === "priority" ? t("priority", Number(value)) : value;
+	const views = useViews(beads, location);
+	const kept = views.list.find((each) => sameFilter(each.filter, filter));
+	const offered = VIEWS.filter(
+		(view) => view !== "due" || filter.view === "due" || issues.some((each) => each.due !== ""),
+	);
+	return (
+		<section aria-label={t("allIssues")} className={styles.section} data-beads-all="">
+			<h2 className={styles.detailTitle}>{t("allIssues")}</h2>
+			<Input
+				aria-label={t("search")}
+				data-beads-search=""
+				maxLength={200}
+				onChange={(event) => change({ words: event.currentTarget.value })}
+				placeholder={t("search")}
+				ref={search}
+				value={filter.words}
+			/>
+			<div className={styles.actions}>
+				<select
+					aria-label={t("view")}
+					className={styles.date}
+					data-beads-view={filter.view}
+					onChange={(event) => {
+						const { value } = event.currentTarget;
+						const own = views.list.find((each) => `own ${each.name}` === value);
+						if (own !== undefined) setFilter(own.filter);
+						else change({ view: value as Filter["view"] });
+						setMost(LISTED);
+					}}
+					value={kept === undefined ? filter.view : `own ${kept.name}`}
+				>
+					{offered.map((view) => (
+						<option key={view} value={view}>
+							{t(VIEW_NAMES[view])}
+						</option>
+					))}
+					{views.list.length === 0 ? null : (
+						<optgroup label={t("viewsOwn")}>
+							{views.list.map(({ name }) => (
+								<option key={name} value={`own ${name}`}>
+									{name}
+								</option>
+							))}
+						</optgroup>
+					)}
+				</select>
+				<Button
+					aria-expanded={filtering}
+					data-beads-filters=""
+					hierarchy="tertiary"
+					onClick={() => setFiltering(!filtering)}
+				>
+					{t("filters")}
+				</Button>
+			</div>
+			{filtering ? (
+				<div className={styles.more}>
+					{FIELDS.map((field) => (
+						<label className={styles.property} key={field}>
+							<span className={styles.line}>{t(FIELD_NAMES[field])}</span>
+							<select
+								className={styles.date}
+								data-beads-filter={field}
+								onChange={(event) => change({ [field]: event.currentTarget.value })}
+								value={filter[field]}
+							>
+								<option value="">{t("filterAny")}</option>
+								{(filter[field] === "" || choices[field].includes(filter[field])
+									? choices[field]
+									: [filter[field], ...choices[field]]
+								).map((value) => (
+									<option key={value} value={value}>
+										{nameOf(field, value)}
+									</option>
+								))}
+							</select>
+						</label>
+					))}
+				</div>
+			) : null}
+			{!narrowed ? null : (
+				<div className={styles.actions} data-beads-narrowed="">
+					{FIELDS.filter((field) => filter[field] !== "").map((field) => (
+						<span className={styles.label} key={field}>
+							{nameOf(field, filter[field])}
+							<button
+								aria-label={t("filterRemove", nameOf(field, filter[field]))}
+								onClick={() => change({ [field]: "" })}
+								type="button"
+							>
+								<CloseSmallIcon />
+							</button>
+						</span>
+					))}
+					<button
+						className={styles.offer}
+						data-beads-clear=""
+						onClick={() => setFilter({ ...EVERYTHING_OPEN, view: filter.view })}
+						type="button"
+					>
+						{t("filterClear")}
+					</button>
+				</div>
+			)}
+			<div className={styles.actions}>
+				<output className={styles.line} data-beads-count={found.count}>
+					{t("foundCount", found.count)}
+					{inTexts.looking ? ` ${t("lookingInTexts")}` : null}
+				</output>
+				<KeepView filter={filter} kept={kept} narrowed={narrowed} views={views} />
+			</div>
+			<ErrorLine text={inTexts.error} />
+			{found.count === 0 && !inTexts.looking ? (
+				<Text className={styles.note}>{issues.length === 0 ? t("noIssues") : t("noMatch")}</Text>
+			) : found.kind === "tree" ? (
+				<Tree
+					depth={0}
+					index={index}
+					isOpen={(id) => (narrowed ? true : (chosen.get(id) ?? atFirst.has(id)))}
+					nodes={found.nodes}
+					onOpen={(id, open) => setChosen((now) => new Map(now).set(id, open))}
+					onPick={onPick}
+				/>
+			) : (
+				<>
+					<ul className={styles.streams} data-beads-list="" data-short="">
+						{found.issues.slice(0, most).map((issue) => (
+							<li className={styles.stream} data-beads-row={issue.id} key={issue.id}>
+								<Path issues={pathOf(index, issue)} />
+								<IssueButton index={index} issue={issue} onPick={onPick} />
+								{filter.view === "due" ? <span className={styles.line}>{t("dueOn", issue.due)}</span> : null}
+							</li>
+						))}
+					</ul>
+					{found.count <= most ? null : (
+						<button className={styles.offer} onClick={() => setMost(most + LISTED)} type="button">
+							{t("more", found.count - most)}
+						</button>
+					)}
+				</>
+			)}
+			{cut ? <Text className={styles.note}>{t("cut")}</Text> : null}
+			<Text className={styles.line}>{t("keys")}</Text>
+		</section>
+	);
+}
+
+type Views = {
+	readonly list: readonly SavedView[];
+	readonly pending: boolean;
+	readonly error: string | undefined;
+	readonly keep: (view: SavedView) => Promise<boolean>;
+	readonly drop: (name: string) => Promise<boolean>;
+};
+
+/** The person's kept views, and changing them. */
+function useViews(beads: BeadsHeld, location: Location): Views {
+	const action = useAction();
+	const { value } = useRead("views", (ctx) => beads.views({ at: location }, ctx));
+	const [changed, setChanged] = useState<readonly SavedView[]>();
+	const done = (result: { readonly kind: string; readonly value?: readonly SavedView[] }) => {
+		if (result.kind !== "done" || result.value === undefined) return false;
+		setChanged(result.value);
+		return true;
+	};
+	return {
+		list: changed ?? value ?? [],
+		pending: action.pending,
+		error: action.error,
+		keep: async (view) => done(await action.run((ctx) => beads.keepView({ at: location, view }, ctx))),
+		drop: async (name) => done(await action.run((ctx) => beads.dropView({ at: location, name }, ctx))),
+	};
+}
+
+/** Keeping what is asked for under a name, offered once there is something to keep; or forgetting a kept one. */
+function KeepView({
+	filter,
+	kept,
+	narrowed,
+	views,
+}: {
+	readonly filter: Filter;
+	readonly kept: SavedView | undefined;
+	readonly narrowed: boolean;
+	readonly views: Views;
+}) {
+	const { t } = useMessages(messages);
+	const [name, setName] = useState<string>();
+	if (kept !== undefined)
+		return (
+			<button
+				className={styles.offer}
+				data-beads-drop-view=""
+				disabled={views.pending}
+				onClick={() => void views.drop(kept.name)}
+				type="button"
+			>
+				{t("viewDrop", kept.name)}
+			</button>
+		);
+	if (!narrowed) return null;
+	if (name === undefined)
+		return (
+			<button className={styles.offer} data-beads-keep-view="" onClick={() => setName("")} type="button">
+				{t("viewKeep")}
+			</button>
+		);
+	const wanted = name.trim();
+	return (
+		<form
+			className={styles.actions}
+			onKeyDown={(event) => {
+				if (event.key === "Escape") setName(undefined);
+			}}
+			onSubmit={async (event) => {
+				event.preventDefault();
+				const view = { name: wanted, filter: { ...filter, words: filter.words.trim() } };
+				if (wanted !== "" && (await views.keep(view))) setName(undefined);
+			}}
+		>
+			<Input
+				aria-label={t("viewName")}
+				autoFocus
+				data-beads-view-name=""
+				maxLength={60}
+				onChange={(event) => setName(event.currentTarget.value)}
+				placeholder={t("viewName")}
+				value={name}
+			/>
+			<Button disabled={wanted === ""} pending={views.pending} type="submit">
+				{t("save")}
+			</Button>
+			<IconButton
+				aria-label={t("cancel")}
+				hierarchy="tertiary"
+				onClick={() => setName(undefined)}
+				title={t("cancel")}
+			>
+				<CloseSmallIcon />
+			</IconButton>
+			<ErrorLine text={views.error} />
+		</form>
+	);
+}
+
+type TreeProps = {
+	readonly nodes: readonly Node[];
+	readonly depth: number;
+	readonly index: Index;
+	readonly isOpen: (id: string) => boolean;
+	readonly onOpen: (id: string, open: boolean) => void;
+	readonly onPick: Pick;
+};
+
+/** Nodes as rows, each open one's children inside it. */
+function Tree(props: TreeProps) {
+	const { t } = useMessages(messages);
+	const { nodes, depth, index, isOpen, onOpen, onPick } = props;
+	const indent: CSSProperties & { readonly "--beads-depth": number } = { "--beads-depth": depth };
+	return (
+		<ul className={styles.list}>
+			{nodes.map(({ issue, children }) => {
+				const { closed, total } = index.progressOf(issue);
+				const open = children.length > 0 && isOpen(issue.id);
+				return (
+					<li key={issue.id}>
+						<div className={styles.row} data-beads-row={issue.id} data-category={issue.category} style={indent}>
+							{children.length === 0 ? (
+								<span className={styles.chevron} />
+							) : (
+								<button
+									aria-expanded={open}
+									aria-label={open ? t("collapse", issue.id) : t("expand", issue.id)}
+									className={styles.chevron}
+									onClick={() => onOpen(issue.id, !open)}
+									type="button"
+								>
+									{open ? <ExpandMoreIcon /> : <ChevronRightIcon />}
+								</button>
+							)}
+							<IssueButton index={index} issue={issue} onPick={onPick} />
+							{index.children.has(issue.id) ? (
+								<span aria-label={t("issuesClosed", closed, total)} className={styles.count} role="img">
+									{`${closed}/${total}`}
+								</span>
+							) : null}
+						</div>
+						{open ? <Tree {...props} depth={depth + 1} nodes={children} /> : null}
+					</li>
+				);
+			})}
+		</ul>
+	);
+}

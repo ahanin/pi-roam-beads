@@ -172,6 +172,9 @@ it("shows what is in progress, the tree, and an issue alone", { skip, timeout: 6
 	assert.equal(await has("[data-beads-open-last]"), false, "it is gone, so it can't be opened");
 	assert.deepEqual([listed().includes("Buy stamps"), listed().includes("Buy glue")], [true, false]);
 
+	await browser.click("[data-beads-new]");
+	await browser.wait(`document.querySelector("[data-beads-add-form]") === null`);
+
 	// Editing a text while an agent writes the same: both are kept until the person decides.
 	await browser.click(`[data-beads-stream="${epic}"] [data-epic]`);
 	const page2 = `[data-beads-detail="${epic}"]`;
@@ -199,6 +202,43 @@ it("shows what is in progress, the tree, and an issue alone", { skip, timeout: 6
 	await browser.click("[data-beads-undo]");
 	await browser.wait(`document.querySelector('${page2} [data-beads-unrelate]') === null`);
 	await browser.click(`${page2} [data-beads-back]`);
+
+	// Finding, by keys: the search, a match inside a text, a field, and a view kept for later.
+	const press = (key: string) =>
+		browser.evaluate(
+			`(document.activeElement?.closest("[data-beads-pane]") === null ? document.querySelector("[data-beads-pane]") : document.activeElement).dispatchEvent(new KeyboardEvent("keydown", { key: ${JSON.stringify(key)}, bubbles: true, cancelable: true }))`,
+		);
+	await browser.settled("[data-beads-others]");
+	await press("/");
+	await browser.wait(`document.activeElement?.matches("[data-beads-search]") === true`);
+	await browser.type("[data-beads-search]", "agent's");
+	await browser.wait(`document.querySelector("[data-beads-count]")?.dataset.beadsCount === "1"`);
+	assert.ok(await has(row(epic)), "found by its description");
+	await browser.click("[data-beads-keep-view]");
+	await browser.type("[data-beads-view-name]", "Herons");
+	await browser.enter();
+	await browser.settled("[data-beads-drop-view]");
+	if (shots !== undefined) await browser.screenshot(join(shots, "find.png"));
+	await browser.click("[data-beads-clear]");
+	await browser.wait(`Number(document.querySelector("[data-beads-count]")?.dataset.beadsCount) > 1`);
+	assert.match(await browser.text("[data-beads-view]"), /Herons/);
+	await browser.evaluate(`document.querySelector("[data-beads-pane]").focus()`);
+	await press("j");
+	await browser.wait(`document.activeElement?.matches("[data-beads-issue]") === true`);
+	await press("Escape");
+	await browser.settled("[data-beads-others]");
+
+	// A key typed into the chat is the chat's.
+	const composer = '[contenteditable="true"]';
+	await browser.click(composer);
+	await browser.type(composer, "n/ Look at @stamps");
+	await browser.wait(
+		`[...document.querySelectorAll('[role="option"]')].some((e) => /Buy stamps/.test(e.textContent))`,
+	);
+	assert.equal(await has("[data-beads-add-form]"), false);
+	if (shots !== undefined) await browser.screenshot(join(shots, "mention.png"));
+	await browser.enter();
+	await browser.wait(`/Buy stamps/.test(document.querySelector('${composer}')?.textContent ?? "")`);
 
 	// A change from elsewhere shows by itself.
 	bd("update", hidden, "--status", "in_progress");

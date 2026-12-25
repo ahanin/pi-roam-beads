@@ -2,8 +2,9 @@
 import { type Context, invalid } from "@earendil-works/pi-roam/v1";
 import type { ExecutionEnv } from "@earendil-works/pi-roam/v1/server";
 import type { Issue, IssueTexts } from "./contract.ts";
+import { queryOf } from "./filter.ts";
 import { messages } from "./messages.ts";
-import { parseBlocked, parseField, parseList, parseReady, parseShow, parseStatuses } from "./parse.ts";
+import { parseBlocked, parseField, parseIds, parseList, parseReady, parseShow, parseStatuses } from "./parse.ts";
 import { type Output, run } from "./run.ts";
 
 const READ_MS = 20_000;
@@ -76,6 +77,19 @@ export async function listIssues(
 	return ask(["list", "--all", "--flat", "--limit", "0", "--brief", "--include-gates"], (json) =>
 		parseList(json, standing),
 	);
+}
+
+/** The ids of the issues that hold every one of `words` in their title, description or notes. */
+export async function findIssues(
+	env: ExecutionEnv,
+	folder: string,
+	words: readonly string[],
+	context: Context,
+): Promise<string[]> {
+	if (words.length === 0) return [];
+	const out = await read(env, folder, ["query", queryOf(words), "--all", "--limit", "0", "--json"], context);
+	if (out.exitCode !== 0) throw failed(wordsOf(out));
+	return parsed(() => parseIds(out.stdout));
 }
 
 /** Issue `id`'s texts. */

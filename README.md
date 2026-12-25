@@ -37,9 +37,7 @@ The issues of the folder the conversation works in; a git worktree shows its mai
 
 Behind it:
 
-- **All issues** (the magnifier): every issue as a tree of parents and children, with how many issues under a parent are
-  closed. Parents of what is in progress start open. **Open** hides closed issues, except parents of open ones; **All** shows
-  everything. Search looks in ids and titles.
+- **All issues** (the magnifier): every issue as a tree of parents and children, and finding among them (below).
 - **An issue**, on a click: its texts and comments, its parents and children, and the open issues blocking it.
 
 Each issue's dot shows its status by color and its progress as a filled sector: the share of closed issues under it,
@@ -52,6 +50,19 @@ A project's own statuses are drawn by what `bd` counts them as.
 
 It looks for changes every 15 seconds while in sight and at the end of each agent turn. A look is one small `bd` command; the
 issues are read again only after a change, on Refresh, and every five minutes. Panes on one database share these reads.
+
+## Finding
+
+- **Search** looks in ids and titles as you type, and a moment later in descriptions and notes. Each word has to match.
+- **Views:** open, ready to start, blocked, due (where a project uses due dates), recently closed, and all. **Filters** narrow
+  any of them by type, priority, label and assignee; what narrows the list always shows, with one **Clear**.
+- **Keep this view** stores what you are looking at under a name, for you, in this project.
+- **Order of work:** an issue with more than one step before it shows them on demand, the longest chain marked.
+- **Keys**, while the pane has the focus: `/` find, arrows or `J` `K` move, `N` new, `C` comment, `E` edit, `Esc` back. Pi
+  Roam's command menu has Show issues, Find an issue and New issue.
+
+**In the chat**, `@` finds issues by id or title. You can also drag an issue from the pane into a message, or use **Copy for the
+chat** (under More) and paste. The agent gets how the issue stands, its texts and its latest comments.
 
 ## Acting on issues
 
@@ -135,9 +146,11 @@ To run your checkout, `pi-roam plugin install <its folder>`, and **Apply** on th
 | `sharing.ts`, `git.ts`, `address.ts` | setting up, sharing and syncing: the rules, git, addresses |
 | `settings.ts` | the switch that turns changes off |
 | `reader.ts` | the one reader of each database: when to read again |
-| `tree.ts`, `now.ts` | the tree and search, and what the Now page shows, with no I/O |
+| `tree.ts`, `now.ts`, `filter.ts`, `order.ts` | the tree, what the Now page shows, finding, and the order of work, with no I/O |
+| `views.ts` | the views people keep |
+| `mention.ts`, `mention-view.tsx`, `worker.ts`, `brief.ts` | issues in the chat, and what an agent reads of one |
 | `web.tsx`, `beads-pane.tsx`, `use-issues.ts` | the pane, and when it reads |
-| `now-view.tsx`, `act-view.tsx`, `edit-view.tsx`, `start-view.tsx`, `sharing-view.tsx` | the Now page, acting, editing, setting up, and sharing |
+| `now-view.tsx`, `act-view.tsx`, `edit-view.tsx`, `find-view.tsx`, `start-view.tsx`, `sharing-view.tsx` | the Now page, acting, editing, finding, setting up, and sharing |
 | `issue-parts.tsx` | an issue's mark and facts, wherever it shows |
 
 ## Release

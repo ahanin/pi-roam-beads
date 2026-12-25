@@ -47,7 +47,7 @@ export class Reader {
 	/** The issues of the database `source`'s folder belongs to; none where it belongs to none. */
 	async read(source: Source, fresh: boolean, context: Context): Promise<Snapshot | undefined> {
 		const asked = this.#now();
-		const database = await this.#databaseOf(source, fresh, context);
+		const database = await this.databaseOf(source, fresh, context);
 		if (database === undefined) return undefined;
 		const entry = remember(this.#entries, `${source.machine}\n${database}`, () => ({
 			snapshot: undefined,
@@ -83,7 +83,7 @@ export class Reader {
 	}
 
 	/** The database of `source`'s folder; "none" is never remembered, as one may be set up at any time. */
-	async #databaseOf(source: Source, fresh: boolean, context: Context): Promise<string | undefined> {
+	async databaseOf(source: Source, fresh: boolean, context: Context): Promise<string | undefined> {
 		const key = `${source.machine}\n${source.folder}`;
 		const known = this.#databases.get(key);
 		if (known !== undefined && !fresh && this.#now() - known.at < FULL_MS) return known.database;

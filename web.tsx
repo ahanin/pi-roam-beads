@@ -3,8 +3,10 @@ import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { type RouteShape, TaskAltIcon, thingPage } from "@earendil-works/pi-roam/v1/web";
 import { SessionParts, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
 import { BeadsPane } from "./beads-pane.tsx";
+import { BeadsCommands, beadsCommands } from "./commands.tsx";
 import { SettingsKind } from "./contract.ts";
 import { BeadsPaneToken } from "./contract.web.ts";
+import { issueMentionPage } from "./mention-view.tsx";
 import { messages } from "./messages.ts";
 import { TabName } from "./now-view.tsx";
 import { SETTINGS_READ, SettingsPart } from "./settings-part.tsx";
@@ -24,10 +26,13 @@ export default defineFacet((_host, self) => {
 			component: BeadsPane,
 			route: issueRoute,
 			tabName: TabName,
+			commands: BeadsCommands,
 			// Drawn anew it would read bd again and drop the search and what is open.
 			keepMounted: true,
 		}),
 	]);
+	beadsCommands(self);
+	issueMentionPage(self);
 	thingPage(self, SettingsKind, {
 		title: messages.message("settingsTitle"),
 		icon: TaskAltIcon,

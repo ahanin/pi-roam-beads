@@ -7,7 +7,9 @@ import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { NodeExecutionEnv } from "@earendil-works/pi-roam/v1/server";
-import { commitOf, databaseOf, listIssues, showIssue } from "../bd.ts";
+import { commitOf, databaseOf, findIssues, listIssues, showIssue } from "../bd.ts";
+import type { IssueSubject } from "../mention.ts";
+import { expandIssue } from "../worker.ts";
 
 const installed = spawnSync("bd", ["version"]).status === 0;
 
@@ -100,5 +102,38 @@ describe("bd", { skip: !installed }, () => {
 		assert.equal(await commitOf(env, folder, context), before);
 		bd("label", "add", id, "x");
 		assert.notEqual(await commitOf(env, folder, context), before);
+	});
+
+	it("finds words in titles, descriptions and notes, whatever they hold", async () => {
+		const title = bd("create", "The heron lands", "--silent");
+		const texts = bd("create", "Plain", "--description", "a heron (grey) \\ here", "--silent");
+		bd("update", texts, "--notes", 'and "quoted');
+		const find = async (...words: string[]) => (await findIssues(env, folder, words, context)).sort();
+		assert.deepEqual(await find("HERON"), [title, texts].sort());
+		assert.deepEqual(await find("heron", '"quoted'), [texts]);
+		assert.deepEqual(await find("(grey)", "\\"), [texts]);
+		assert.deepEqual(await find('x" OR title="Plain'), []);
+		assert.deepEqual(await find(), []);
+	});
+
+	it("gives an agent a mentioned issue: how it stands, its texts and comments, within what a message may take", async () => {
+		const id = bd("create", "Mentioned", "--description", "Line one\nLine two", "--labels", "a,b", "--silent");
+		bd("--actor=Ann", "comment", id, "Look here");
+		const budget = { bytes: 10_000, lines: 100, images: 0 };
+		const subject = { machine: "m", folder, id } as IssueSubject;
+		const read = await expandIssue(subject, env, budget, context);
+		assert.ok(read.kind === "expanded" && read.content[0]?.type === "text" && read.cut === undefined);
+		assert.deepEqual(Object.fromEntries(read.attributes), {
+			title: "Mentioned",
+			type: "task",
+			status: "open",
+			priority: "P2",
+			labels: "a, b",
+		});
+		assert.match(read.content[0].text, /## Description\n\nLine one\nLine two[\s\S]*### Ann, .*\n\nLook here/);
+		const short = await expandIssue(subject, env, { ...budget, lines: 3 }, context);
+		assert.ok(short.kind === "expanded" && short.content[0]?.type === "text" && short.cut !== undefined);
+		assert.equal(short.content[0].text, "## Description\n\nLine one");
+		assert.equal((await expandIssue({ ...subject, id: "t-none" }, env, budget, context)).kind, "failed");
 	});
 });

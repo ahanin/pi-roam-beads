@@ -5,5 +5,5 @@
 	"title": "Beads",
 	"description": "A session's beads (bd) issues beside the conversation: what is in progress, and every issue as a tree with its details. Sets up issues in a project and shares them through its git repository.",
 	"icon": "task_alt",
-	"requires": ["pi.environments", "pi.files", "pi.harness", "pi.sessions", "pi.transcript"]
+	"requires": ["pi.environments", "pi.files", "pi.harness", "pi.mentions", "pi.sessions", "pi.transcript"]
 }

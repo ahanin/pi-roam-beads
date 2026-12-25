@@ -8,8 +8,10 @@ import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } fr
 import { type Acting, Acts } from "./act-view.tsx";
 import styles from "./beads.module.css";
 import type { Issue } from "./contract.ts";
+import { ALL, SHARING } from "./contract.web.ts";
 import { AddForm } from "./edit-view.tsx";
 import { type Pick, StatusDot, useGateWords } from "./issue-parts.tsx";
+import { useDragIssue } from "./mention-view.tsx";
 import { messages } from "./messages.ts";
 import { type Need, nowOf, quietFor, type Stream } from "./now.ts";
 import { blockersOf, type Index } from "./tree.ts";
@@ -29,6 +31,8 @@ export function NowPage({
 	index,
 	waiting,
 	acting,
+	adding,
+	onAdding,
 	onPick,
 	onRefresh,
 }: {
@@ -38,6 +42,9 @@ export function NowPage({
 	/** The line about sharing, while something waits. */
 	readonly waiting: ReactNode;
 	readonly acting: Acting;
+	/** Whether the form for a new issue is open. */
+	readonly adding: boolean;
+	readonly onAdding: (adding: boolean) => void;
 	readonly onPick: Pick;
 	readonly onRefresh: () => void;
 }) {
@@ -48,7 +55,6 @@ export function NowPage({
 		[index, issues, now],
 	);
 	useEffect(() => tellNeeds(session, needs.length), [session, needs.length]);
-	const [adding, setAdding] = useState(false);
 	const [allOthers, setAllOthers] = useState(false);
 	const shown = { index, now, onPick };
 	const most = active.length > 0 ? OTHERS_BESIDE : OTHERS_ALONE;
@@ -69,7 +75,7 @@ export function NowPage({
 							aria-label={t("add")}
 							data-beads-new=""
 							hierarchy="tertiary"
-							onClick={() => setAdding(!adding)}
+							onClick={() => onAdding(!adding)}
 							title={t("add")}
 						>
 							<AddIcon />
@@ -79,7 +85,7 @@ export function NowPage({
 						aria-label={t("allIssues")}
 						data-beads-all-open=""
 						hierarchy="tertiary"
-						onClick={() => onPick("all")}
+						onClick={() => onPick(ALL)}
 						title={t("allIssues")}
 					>
 						<SearchIcon />
@@ -88,7 +94,7 @@ export function NowPage({
 						aria-label={t("sharing")}
 						data-beads-sharing-open=""
 						hierarchy="tertiary"
-						onClick={() => onPick("sharing")}
+						onClick={() => onPick(SHARING)}
 						title={t("sharing")}
 					>
 						<CloudSyncIcon />
@@ -99,7 +105,7 @@ export function NowPage({
 				</div>
 			</div>
 			{waiting}
-			{adding ? <AddForm acting={acting} index={index} onClose={() => setAdding(false)} parent={undefined} /> : null}
+			{adding ? <AddForm acting={acting} index={index} onClose={() => onAdding(false)} parent={undefined} /> : null}
 			{needs.length === 0 ? null : (
 				<ul aria-label={t("needsYou")} className={styles.list}>
 					{needs.map((need) => (
@@ -169,7 +175,7 @@ export function NowPage({
 				</section>
 			)}
 			{issues.length === 0 ? null : (
-				<button className={styles.waiting} onClick={() => onPick("all")} type="button">
+				<button className={styles.waiting} onClick={() => onPick(ALL)} type="button">
 					{t("allIssues")}
 				</button>
 			)}
@@ -245,10 +251,13 @@ function ActiveStream({ stream, ...shown }: Shown & { readonly stream: Stream })
 function Entry({ issue, index, onPick, children }: Shown & { readonly issue: Issue; readonly children?: ReactNode }) {
 	const { t } = useMessages(messages);
 	const { closed, total } = index.progressOf(issue);
+	const drag = useDragIssue(issue);
 	return (
 		<button
 			className={styles.entry}
+			data-beads-issue={issue.id}
 			data-epic={issue.type === "epic" || undefined}
+			{...drag}
 			onClick={() => onPick(issue.id)}
 			title={issue.title}
 			type="button"
@@ -315,6 +324,7 @@ function NeedEntry({ need: { issue, holds }, onPick }: Shown & { readonly need: 
 	return (
 		<button
 			className={styles.entry}
+			data-beads-issue={issue.id}
 			data-beads-need={issue.id}
 			data-plain=""
 			onClick={() => onPick(issue.id)}

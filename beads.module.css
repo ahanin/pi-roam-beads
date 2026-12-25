@@ -534,3 +534,17 @@ button.chevron {
 	color: inherit;
 	cursor: pointer;
 }
+
+/* One issue of a step; those of the longest chain stand beside a stronger rule. */
+.step {
+	padding-inline-start: var(--semantic-dimension-space-padding-small);
+	border-inline-start: 3px solid transparent;
+}
+
+.step[data-longest] {
+	border-inline-start-color: var(--semantic-color-text-on-secondary-fill-information);
+}
+
+.pane:focus {
+	outline: none;
+}

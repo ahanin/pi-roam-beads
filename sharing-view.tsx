@@ -11,9 +11,6 @@ import { messages } from "./messages.ts";
 import { CopyRequest } from "./start-view.tsx";
 import { type Read, useRead } from "./use-issues.ts";
 
-/** Sharing's piece of the address, in the place of an issue's id: bd's ids all hold a dash. */
-export const SHARING = "sharing";
-
 /** How often the remote is asked while the pane is in sight: it is somebody else's machine. */
 const ASK_MS = 10 * 60_000;
 

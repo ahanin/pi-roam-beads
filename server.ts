@@ -19,13 +19,15 @@ import { callerOfPrincipal, type ExecutionEnv, givesTo, placedFolder, Things } f
 import { MachineConnections, type MachineHost, reachMachine } from "@earendil-works/pi-roam/v1/server/environments";
 import { placeReachNow } from "@earendil-works/pi-roam/v1/server/files";
 import { actOn, undoOn } from "./acting.ts";
-import { commitOf, databaseOf, installed, listIssues, showIssue } from "./bd.ts";
-import { Beads } from "./contract.ts";
+import { commitOf, databaseOf, findIssues, installed, listIssues, showIssue } from "./bd.ts";
+import { Beads, ISSUES_MAX } from "./contract.ts";
 import { create, doomedBy, editOn, relabelOn, relateOn, removeAll, uncreate } from "./editing.ts";
+import { wordsInTexts } from "./filter.ts";
 import { messages } from "./messages.ts";
-import { Reader } from "./reader.ts";
+import { Reader, type Source } from "./reader.ts";
 import { SettingsStore, serveSettings } from "./settings.ts";
 import { connect, disconnect, putBack, type Site, setUp, sharingOf, startOf, sync } from "./sharing.ts";
+import { serveViews, ViewsStore } from "./views.ts";
 
 export default defineFacet((host) => {
 	// Shared by every session: who may read is checked at each call, before it.
@@ -33,6 +35,7 @@ export default defineFacet((host) => {
 	/** The folders where a setup or a sync runs: a second one waits for no one, it is refused. */
 	const busy = new Set<string>();
 	serveSettings(host);
+	serveViews(host);
 	host.serve(
 		Beads,
 		({ session }, principal, _admitted, self) => {
@@ -85,21 +88,19 @@ export default defineFacet((host) => {
 					busy.delete(key);
 				}
 			};
+			const views = self.get(ViewsStore, {});
+			/** Whose views, of which database: a person's own, whichever of its folders they look from. */
+			const mine = async (at: LocationInput, ctx: Ctx) => {
+				if (principal.kind !== "person") throw forbidden("beads: only people keep views");
+				const { env, folder } = await placed(at, ctx);
+				const database = await reader.databaseOf(sourceOf(env, at.machine, folder), false, ctx);
+				return { person: principal.person, database: `${at.machine}\n${database ?? folder}` };
+			};
 			return {
 				list: async ({ at, known, fresh }, ctx) => {
 					const { env, folder } = await placed(at, ctx);
 					if (known === undefined && !(await installed(env, folder, ctx))) return { kind: "missing" };
-					const snapshot = await reader.read(
-						{
-							machine: at.machine,
-							folder,
-							database: (context) => databaseOf(env, folder, context),
-							commit: (context) => commitOf(env, folder, context),
-							list: (context) => listIssues(env, folder, context),
-						},
-						fresh ?? false,
-						ctx,
-					);
+					const snapshot = await reader.read(sourceOf(env, at.machine, folder), fresh ?? false, ctx);
 					if (snapshot === undefined) return { kind: "none" };
 					if (snapshot.version === known) return { kind: "same" };
 					return { kind: "issues", ...snapshot };
@@ -107,6 +108,21 @@ export default defineFacet((host) => {
 				show: async ({ at, id }, ctx) => {
 					const { env, folder } = await placed(at, ctx);
 					return showIssue(env, folder, id, ctx);
+				},
+				find: async ({ at, words }, ctx) => {
+					const { env, folder } = await placed(at, ctx);
+					return (await findIssues(env, folder, wordsInTexts(words), ctx)).slice(0, ISSUES_MAX);
+				},
+				views: async ({ at }, ctx) => views.list(await mine(at, ctx), ctx),
+				keepView: async ({ at, view }, ctx) => {
+					const whose = await mine(at, ctx);
+					await views.keep({ ...whose, view }, ctx);
+					return views.list(whose, ctx);
+				},
+				dropView: async ({ at, name }, ctx) => {
+					const whose = await mine(at, ctx);
+					await views.drop({ ...whose, name }, ctx);
+					return views.list(whose, ctx);
 				},
 				start: async ({ at }, ctx) => {
 					const { env, folder, home } = await placed(at, ctx);
@@ -173,6 +189,15 @@ export default defineFacet((host) => {
 		},
 		{ admit: admitPresent },
 	);
+});
+
+/** What the reader reads the issues of `folder` with. */
+const sourceOf = (env: ExecutionEnv, machine: string, folder: string): Source => ({
+	machine,
+	folder,
+	database: (context) => databaseOf(env, folder, context),
+	commit: (context) => commitOf(env, folder, context),
+	list: (context) => listIssues(env, folder, context),
 });
 
 function unreachable(why: string) {
