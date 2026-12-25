@@ -1,19 +1,17 @@
-// The Beads pane: what is in progress, over the tree of all issues (epics and parents, their children inside), read with
-// `bd` where the conversation works. A click on an issue shows it alone, with its texts, its parents, its children and
+// The Beads pane: the Now page (`now-view.tsx`), and behind it the tree of all issues (epics and parents, their children
+// inside), read with `bd` where the conversation works. A click on an issue shows it alone, with its texts, its parents, its children and
 // what blocks it; the address names it.
 
 import { Markdown } from "@earendil-works/elanor-markdown/react";
-import { Button, IconButton, Input, SegmentedControl, Text } from "@earendil-works/elanor-react";
+import { Button, Input, SegmentedControl, Text } from "@earendil-works/elanor-react";
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey, Location } from "@earendil-works/pi-roam/v1/harness";
 import {
 	ArrowBackIcon,
 	ChevronRightIcon,
-	CloudSyncIcon,
 	ErrorLine,
 	ExpandMoreIcon,
 	NotAvailable,
-	RefreshIcon,
 	useHeld,
 	useMessages,
 } from "@earendil-works/pi-roam/v1/web";
@@ -21,26 +19,15 @@ import { useConversationLocation } from "@earendil-works/pi-roam/v1/web/sessions
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type CSSProperties, useCallback, useMemo, useRef, useState } from "react";
 import styles from "./beads.module.css";
-import { Beads, type Gate, type Issue, type IssuesRead } from "./contract.ts";
+import { Beads, type Issue, type IssuesRead } from "./contract.ts";
 import { type BeadsHeld, NOTHING } from "./held.ts";
+import { Facts, type Pick, StatusDot, useStatusName } from "./issue-parts.tsx";
 import { messages } from "./messages.ts";
+import { NowPage } from "./now-view.tsx";
 import { SHARING, SharingView, useSharing, Waiting } from "./sharing-view.tsx";
 import { Missing, StartHere } from "./start-view.tsx";
-import {
-	blockersOf,
-	type Index,
-	indexOf,
-	inProgress,
-	isClosed,
-	type Node,
-	openAtFirst,
-	pathOf,
-	type Scope,
-	treeOf,
-} from "./tree.ts";
+import { blockersOf, type Index, indexOf, type Node, openAtFirst, pathOf, type Scope, treeOf } from "./tree.ts";
 import { usePoll, useRead, useTurnEnd } from "./use-issues.ts";
-
-type Pick = (id: string | undefined) => void;
 
 export function BeadsPane({ session, conversation, route }: SidePartProps<string | undefined>) {
 	const { t } = useMessages(messages);
@@ -122,6 +109,12 @@ function Issues({
 	const issues = value?.kind === "issues" ? value.issues : undefined;
 	const index = useMemo(() => indexOf(issues ?? []), [issues]);
 	const { sharing, ask } = useSharing(beads, location, pane, issues !== undefined);
+	// Whether the shown issue was opened from the tree, so the way back leads there; one opened from another keeps it.
+	const [fromAll, setFromAll] = useState(false);
+	const pick: Pick = (id) => {
+		if (picked === undefined || picked === ALL) setFromAll(picked === ALL);
+		onPick(id);
+	};
 	// The lists stay mounted under a shown issue, so Back finds the search, the open rows and the scroll as they were.
 	return (
 		<div className={styles.pane} data-beads-pane="" ref={pane}>
@@ -137,21 +130,24 @@ function Issues({
 			{issues === undefined ? null : (
 				<>
 					<div className={styles.lists} hidden={picked !== undefined}>
-						<Waiting onOpen={() => onPick(SHARING)} sharing={sharing.value} />
-						<Lists
-							cut={value?.kind === "issues" && value.cut}
+						<NowPage
 							index={index}
 							issues={issues}
-							onPick={onPick}
+							onPick={pick}
 							onRefresh={refresh}
+							session={session}
+							waiting={<Waiting onOpen={() => pick(SHARING)} sharing={sharing.value} />}
 						/>
+					</div>
+					<div className={styles.lists} hidden={picked !== ALL}>
+						<AllIssues cut={value?.kind === "issues" && value.cut} index={index} issues={issues} onPick={pick} />
 					</div>
 					{picked === SHARING ? (
 						<SharingView
 							beads={beads}
 							error={sharing.error}
 							location={location}
-							onBack={() => onPick(undefined)}
+							onBack={() => pick(undefined)}
 							onChange={() => {
 								refresh();
 								ask();
@@ -159,14 +155,15 @@ function Issues({
 							sharing={sharing.value}
 						/>
 					) : null}
-					{picked === undefined || picked === SHARING ? null : (
+					{picked === undefined || picked === ALL || picked === SHARING ? null : (
 						<Detail
 							beads={beads}
+							fromAll={fromAll}
 							id={picked}
 							index={index}
 							key={picked}
 							location={location}
-							onPick={onPick}
+							onPick={pick}
 							retry={looks.count}
 							version={value?.kind === "issues" ? value.version : ""}
 						/>
@@ -177,28 +174,44 @@ function Issues({
 	);
 }
 
+/** The page of all issues' piece of the address, in the place of an issue's id: bd's ids all hold a dash. */
+const ALL = "all";
+
+/** The way back to the page an issue, or the tree, was opened from. */
+function BackTo({ all = false, onPick }: { readonly all?: boolean; readonly onPick: Pick }) {
+	const { t } = useMessages(messages);
+	return (
+		<Button
+			className={styles.start}
+			data-beads-back=""
+			hierarchy="tertiary"
+			onClick={() => onPick(all ? ALL : undefined)}
+		>
+			<ArrowBackIcon />
+			{all ? t("allIssues") : t("now")}
+		</Button>
+	);
+}
+
 const SCOPES: readonly Scope[] = ["open", "all"];
 
-/** What is in progress, over the tree. */
-function Lists({
+/** Every issue: the tree, its scope and its search. */
+function AllIssues({
 	issues,
 	index,
 	cut,
 	onPick,
-	onRefresh,
 }: {
 	readonly issues: readonly Issue[];
 	readonly index: Index;
 	readonly cut: boolean;
 	readonly onPick: Pick;
-	readonly onRefresh: () => void;
 }) {
 	const { t } = useMessages(messages);
 	const [scope, setScope] = useState<Scope>("open");
 	const [search, setSearch] = useState("");
 	// The rows the reader opened or closed; the rest follow `atFirst`, or are open while searching.
 	const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(new Map());
-	const working = useMemo(() => inProgress(issues), [issues]);
 	const atFirst = useMemo(() => openAtFirst(index, issues), [index, issues]);
 	const nodes = useMemo(() => treeOf(index, scope, search), [index, scope, search]);
 	const searching = search.trim() !== "";
@@ -206,53 +219,10 @@ function Lists({
 	const onOpen = (id: string, open: boolean) => setChosen((now) => new Map(now).set(id, open));
 	return (
 		<>
-			<section aria-label={t("inProgress")} data-beads-in-progress="">
+			<BackTo onPick={onPick} />
+			<section aria-label={t("allIssues")} className={styles.section} data-beads-all="">
 				<div className={styles.head}>
-					<h3 className={styles.heading}>
-						{t("inProgress")} <span className={styles.count}>{working.length}</span>
-					</h3>
-					<div className={styles.tools}>
-						<IconButton
-							aria-label={t("sharing")}
-							data-beads-sharing-open=""
-							hierarchy="tertiary"
-							onClick={() => onPick(SHARING)}
-							title={t("sharing")}
-						>
-							<CloudSyncIcon />
-						</IconButton>
-						<IconButton aria-label={t("refresh")} hierarchy="tertiary" onClick={onRefresh} title={t("refresh")}>
-							<RefreshIcon />
-						</IconButton>
-					</div>
-				</div>
-				{working.length === 0 ? <Text className={styles.note}>{t("nothingInProgress")}</Text> : null}
-				<ul className={styles.list}>
-					{working.map((issue) => (
-						<li key={issue.id}>
-							<button
-								className={styles.card}
-								data-beads-working={issue.id}
-								onClick={() => onPick(issue.id)}
-								type="button"
-							>
-								<Path issues={pathOf(index, issue)} />
-								<span className={styles.cardTitle}>
-									<StatusDot index={index} issue={issue} />
-									<span>{issue.title}</span>
-								</span>
-								<span className={styles.meta}>
-									<Facts issue={issue} />
-									{issue.assignee === "" ? null : <span>{issue.assignee}</span>}
-								</span>
-							</button>
-						</li>
-					))}
-				</ul>
-			</section>
-			<section aria-label={t("issues")} className={styles.section}>
-				<div className={styles.head}>
-					<h3 className={styles.heading}>{t("issues")}</h3>
+					<h2 className={styles.detailTitle}>{t("allIssues")}</h2>
 					<SegmentedControl.Root<Scope>
 						aria-label={t("scope")}
 						density="compact"
@@ -358,96 +328,6 @@ function IssueButton({
 	);
 }
 
-/** An issue's id, type (for a gate, what it waits for) and priority, and whether bd counts it as blocked. */
-function Facts({ issue }: { readonly issue: Issue }) {
-	const { t } = useMessages(messages);
-	const waits = useGateWords(issue.gate);
-	return (
-		<>
-			{issue.blockers.length > 0 && issue.status !== "blocked" ? (
-				<span className={styles.blocked}>{t("blocked")}</span>
-			) : null}
-			{waits !== undefined ? (
-				<span>{waits}</span>
-			) : issue.type === "" || issue.type === "task" ? null : (
-				<span>{issue.type}</span>
-			)}
-			<span>{t("priority", issue.priority)}</span>
-			<span className={styles.id}>{issue.id}</span>
-		</>
-	);
-}
-
-/** An issue's status in the page's words; a project's own status as it writes it. */
-function useStatusName(status: string): string {
-	const { t } = useMessages(messages);
-	switch (status) {
-		case "open":
-			return t("statusOpen");
-		case "in_progress":
-			return t("statusInProgress");
-		case "blocked":
-			return t("statusBlocked");
-		case "deferred":
-			return t("statusDeferred");
-		case "closed":
-			return t("statusClosed");
-		case "pinned":
-			return t("statusPinned");
-		case "hooked":
-			return t("statusHooked");
-		default:
-			return status.replaceAll("_", " ");
-	}
-}
-
-/** What a gate waits for, in the page's words; none for an issue that is no gate. */
-function useGateWords(gate: Gate | null): string | undefined {
-	const { t } = useMessages(messages);
-	if (gate === null) return undefined;
-	switch (gate.type) {
-		case "human":
-			return t("waitsForPerson");
-		case "timer":
-			return gate.until === null ? t("waitsForOther", "") : t("waitsUntil", gate.until);
-		case "gh:pr":
-			return t("waitsForPullRequest", gate.target);
-		case "gh:run":
-			return t("waitsForRun", gate.target);
-		case "bead":
-			return t("waitsForIssue", gate.target);
-		default:
-			return t("waitsForOther", gate.type);
-	}
-}
-
-/** An issue's status as a ring, filled as a sector by how far it is; its name says both. */
-function StatusDot({ issue, index }: { readonly issue: Issue; readonly index: Index }) {
-	const { t } = useMessages(messages);
-	const status = useStatusName(issue.status);
-	const { closed, total } = index.progressOf(issue);
-	const done = (closed / total) * 100;
-	const name = index.children.has(issue.id) && !isClosed(issue) ? t("statusDone", status, Math.floor(done)) : status;
-	const fill: CSSProperties & { readonly "--beads-done": string } = { "--beads-done": `${done}%` };
-	return (
-		<span
-			aria-label={name}
-			className={styles.dot}
-			data-category={issue.category}
-			data-status={issue.status}
-			role="img"
-			style={fill}
-			title={name}
-		/>
-	);
-}
-
-/** An issue's parents on one line, the topmost first. */
-function Path({ issues }: { readonly issues: readonly Issue[] }) {
-	if (issues.length === 0) return null;
-	return <span className={styles.path}>{issues.map((issue) => issue.title).join(" › ")}</span>;
-}
-
 const TEXTS = ["description", "acceptance", "design", "notes", "closeReason"] as const;
 
 /** One issue alone. */
@@ -458,8 +338,11 @@ function Detail({
 	beads,
 	version,
 	retry,
+	fromAll,
 	onPick,
 }: {
+	/** Shown from the tree of all issues, so the way back leads there. */
+	readonly fromAll: boolean;
 	readonly id: string;
 	readonly index: Index;
 	readonly location: Location;
@@ -476,10 +359,7 @@ function Detail({
 	const progress = issue === undefined ? { closed: 0, total: 0 } : index.progressOf(issue);
 	return (
 		<div className={styles.detail} data-beads-detail={id}>
-			<Button className={styles.start} hierarchy="tertiary" onClick={() => onPick(undefined)}>
-				<ArrowBackIcon />
-				{t("back")}
-			</Button>
+			<BackTo all={fromAll} onPick={onPick} />
 			{issue === undefined ? null : (
 				<>
 					<h2 className={styles.detailTitle}>{issue.title}</h2>

@@ -11,9 +11,30 @@ export const messages = beadsPlugin.messages({
 		refresh: "Refresh",
 		nowhere: "This conversation works in no folder, so it has no issues to show.",
 		cut: "The oldest closed issues aren't listed.",
-		inProgress: "In progress",
-		nothingInProgress: "Nothing is in progress.",
-		issues: "Issues",
+		now: "Now",
+		allIssues: "All issues",
+		/** The tab, while something needs a person. */
+		tabNeeds: (count: number) => `Beads · ${count}`,
+		needsYou: "Needs you",
+		nothingNeedsYou: "Nothing needs you.",
+		holds: (count: number) => (count === 1 ? "1 issue waits for it" : `${count} issues wait for it`),
+		underWay: "Under way",
+		underWayCount: (working: number, quiet: number) =>
+			quiet === 0 ? `${working} in progress` : `${working} in progress, ${quiet} quiet`,
+		nobodyWorks: "Nobody is working on anything.",
+		quietHours: (hours: number) => (hours === 1 ? "quiet for 1 hour" : `quiet for ${hours} hours`),
+		quietDays: (days: number) => (days === 1 ? "quiet for 1 day" : `quiet for ${days} days`),
+		waitsFor: (what: string) => `Waits for ${what}`,
+		claimedWhole: "Claimed as a whole",
+		next: "Next",
+		noEpic: "Not in an epic",
+		readyCount: (count: number) => `${count} ready`,
+		sinceYesterday: (finished: number, made: number) =>
+			`${[finished > 0 ? `${finished} finished` : "", made > 0 ? `${made} new` : ""].filter(Boolean).join(", ")} since yesterday`,
+		otherStreams: "Other streams",
+		streams: "Streams",
+		more: (count: number) => `${count} more`,
+		fewer: "Show fewer",
 		scope: "Issues to show",
 		scopeOpen: "Open",
 		scopeAll: "All",
@@ -47,7 +68,6 @@ export const messages = beadsPlugin.messages({
 		/** A blocker in another project: what it is to provide, and the project. */
 		blockedElsewhere: (what: string, project: string) => `${what}, from the project ${project}`,
 		priority: (priority: number) => `P${priority}`,
-		back: "All issues",
 		parents: "Part of",
 		blockedBy: "Blocked by",
 		children: "Children",
@@ -109,8 +129,6 @@ export const messages = beadsPlugin.messages({
 			`Setup makes a git commit, and it would take along changes of yours that aren't committed yet: ${files}. Commit them or put them aside first, or choose “Just me”.`,
 		startUnknown: (remote: string) =>
 			`${remote} didn't answer, so it isn't known whether this project has issues already. If it has, setting up here would begin a second set that can't be joined with them.`,
-		startDone: (count: number) =>
-			count === 1 ? "Set up. One file was committed to git." : `Set up. ${count} files were committed to git.`,
 		tryAgain: "Try again",
 		readOnlyHere: "Someone who may change issues can set them up.",
 		/** Sharing. */

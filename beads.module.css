@@ -86,7 +86,6 @@
 	list-style: none;
 }
 
-.card,
 .issue,
 .chevron {
 	border: none;
@@ -96,34 +95,9 @@
 	text-align: start;
 }
 
-.card,
 .issue,
 button.chevron {
 	cursor: pointer;
-}
-
-.card {
-	display: flex;
-	flex-direction: column;
-	gap: var(--semantic-dimension-space-gap-xx-small);
-	box-sizing: border-box;
-	inline-size: 100%;
-	margin-block-end: var(--semantic-dimension-space-gap-small);
-	padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
-	border-radius: var(--semantic-dimension-radius-medium);
-	background: var(--semantic-color-background-fill-secondary-information);
-}
-
-.card:hover {
-	background: var(--semantic-color-background-fill-secondary-hover);
-}
-
-.cardTitle {
-	display: flex;
-	align-items: baseline;
-	gap: var(--semantic-dimension-space-gap-small);
-	font-weight: 600;
-	overflow-wrap: anywhere;
 }
 
 .path,
@@ -236,11 +210,6 @@ button.chevron {
 	--beads-status: var(--semantic-color-text-positive);
 }
 
-.cardTitle .dot {
-	align-self: flex-start;
-	margin-block-start: calc((1lh - 0.875rem) / 2);
-}
-
 .text {
 	min-inline-size: 0;
 	overflow-wrap: anywhere;
@@ -322,4 +291,146 @@ button.chevron {
 	text-decoration: underline;
 	cursor: pointer;
 	min-block-size: var(--semantic-dimension-size-small);
+}
+
+/* The Now page. Streams are told apart by a line between them, and a stream's work stands beside a rule under its name. */
+.streams {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.stream {
+	padding-block: var(--semantic-dimension-space-padding-medium);
+	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+}
+
+.stream:first-child {
+	padding-block-start: 0;
+	border-block-start: none;
+}
+
+.streams[data-short] .stream {
+	padding-block: var(--semantic-dimension-space-padding-x-small);
+}
+
+.within {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	margin-block-start: var(--semantic-dimension-space-gap-x-small);
+	margin-inline-start: 0.375rem;
+	padding-inline-start: var(--semantic-dimension-space-padding-medium);
+	border-inline-start: 2px solid var(--semantic-color-border-secondary);
+}
+
+.within:empty {
+	display: none;
+}
+
+/* An issue on the Now page: its mark, two lines of its title at most, and a count or nothing at the end. */
+.entry {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	column-gap: var(--semantic-dimension-space-gap-small);
+	align-items: start;
+	inline-size: 100%;
+	min-block-size: var(--semantic-dimension-size-small);
+	padding: var(--semantic-dimension-space-padding-xx-small) 0;
+	border: none;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: transparent;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	text-align: start;
+	cursor: pointer;
+}
+
+.entry:hover {
+	background: var(--semantic-color-background-fill-secondary-hover);
+}
+
+.entry .dot {
+	margin-block-start: calc((1lh - 0.875rem) / 2);
+}
+
+.entryTitle {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	overflow-wrap: anywhere;
+}
+
+.entry[data-epic] .entryTitle {
+	font-weight: 600;
+}
+
+.streams[data-short] .entryTitle {
+	-webkit-line-clamp: 1;
+	line-clamp: 1;
+}
+
+.under {
+	display: block;
+	grid-column: 2 / -1;
+	overflow: hidden;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.under.blocked {
+	color: var(--semantic-color-text-negative);
+}
+
+.need {
+	margin-block-end: var(--semantic-dimension-space-gap-small);
+	padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-fill-secondary-warning);
+	color: var(--semantic-color-text-on-secondary-fill-warning);
+}
+
+.need .under {
+	color: inherit;
+}
+
+.toggle {
+	max-inline-size: 100%;
+	align-self: flex-start;
+	min-block-size: var(--semantic-dimension-size-small);
+	padding: 0;
+	border: none;
+	background: transparent;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	text-align: start;
+	cursor: pointer;
+}
+
+.toggle:hover {
+	color: var(--semantic-color-text-primary);
+	text-decoration: underline;
+}
+
+@media (width < 48rem) {
+	.entry,
+	.toggle {
+		min-block-size: var(--semantic-dimension-size-x-large);
+	}
+}
+
+.nextLine {
+	display: block;
+	overflow: hidden;
+	max-inline-size: 100%;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.nextTitle {
+	color: var(--semantic-color-text-primary);
 }

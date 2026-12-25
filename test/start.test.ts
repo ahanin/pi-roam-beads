@@ -79,7 +79,7 @@ it("sets up a project, shares it, and gets another's change", { skip, timeout: 4
 	assert.match(await browser.text("[data-beads-start]"), /paper-shop-a3f/);
 	await shot("start");
 	await browser.click("[data-beads-set-up]");
-	await browser.settled("[data-beads-in-progress]");
+	await browser.settled("[data-beads-sharing-open]");
 	assert.match(run(folder, "git", "log", "-1", "--name-only", "--format="), /AGENTS\.md/);
 	assert.equal(run(folder, "git", "status", "--short"), "");
 

@@ -34,8 +34,8 @@ export const isClosed = (issue: Issue): boolean => issue.category === "done";
 /** Being worked on: bd counts a `blocked` status as that too, which is waiting. */
 const isWorking = (issue: Issue) => issue.category === "wip" && issue.status !== "blocked";
 
-/** In progress first, closed last, then by priority, then by id. */
-function compare(a: Issue, b: Issue): number {
+/** The order of issues in a list: in progress first, closed last, then by priority, then by id. */
+export function orderOf(a: Issue, b: Issue): number {
 	const rank = (issue: Issue) => (isWorking(issue) ? 0 : isClosed(issue) ? 2 : 1);
 	return rank(a) - rank(b) || a.priority - b.priority || IDS.compare(a.id, b.id);
 }
@@ -52,7 +52,7 @@ export function indexOf(issues: readonly Issue[]): Index {
 	}
 	const children = new Map<string, Issue[]>();
 	const roots: Issue[] = [];
-	for (const issue of [...issues].sort(compare)) {
+	for (const issue of [...issues].sort(orderOf)) {
 		const parent = parents.get(issue.id);
 		if (parent === undefined) roots.push(issue);
 		else {
@@ -94,7 +94,7 @@ export function pathOf(index: Index, issue: Issue): Issue[] {
 
 /** The issues in progress, the one started last first. */
 export function inProgress(issues: readonly Issue[]): Issue[] {
-	return issues.filter(isWorking).sort((a, b) => b.started.localeCompare(a.started) || compare(a, b));
+	return issues.filter(isWorking).sort((a, b) => b.started.localeCompare(a.started) || orderOf(a, b));
 }
 
 /** What blocks `issue` now: the issues listed, and the names of what isn't (another project's work). */

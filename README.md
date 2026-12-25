@@ -4,7 +4,7 @@ A [Pi Roam](https://www.npmjs.com/package/@earendil-works/pi-roam) plugin that s
 [beads](https://github.com/gastownhall/beads) (`bd`) issues beside the conversation: what is in progress now, and every
 issue as a tree. It also sets up issues in a project and shares them, without a terminal.
 
-![The Beads pane: two issues in progress over the tree of epics and their children](docs/screenshot.png)
+![The Beads pane: a question that needs a person, the work under way by epic, and the other epics](docs/screenshot.png)
 
 ## Install
 
@@ -24,10 +24,21 @@ It needs:
 
 The issues of the folder the conversation works in; a git worktree shows its main checkout's.
 
-- **In progress:** each issue being worked on, under the epics it is part of, the most recently started first.
-- **Issues:** every issue as a tree of parents and children, with how many issues under a parent are closed. Parents of what is in
-  progress start open. **Open** hides closed issues, except parents of open ones; **All** shows everything. Search
-  looks in ids and titles.
+**Now**, the page it opens on:
+
+- **Needs you:** gates that wait for a person and issues labelled `human`, with how many issues wait behind each. The pane's
+  tab carries the count.
+- **Under way:** who works on what, under the epic it belongs to, with the epic's progress, the issue to start next, and what
+  was finished or made since yesterday. Work that hasn't changed for two hours says how long it has been quiet.
+- **Other streams:** the other open epics with their progress, the last changed first. An epic inside one of these isn't
+  repeated.
+- **Not in an epic:** issues ready to start that no epic holds.
+
+Behind it:
+
+- **All issues** (the magnifier): every issue as a tree of parents and children, with how many issues under a parent are
+  closed. Parents of what is in progress start open. **Open** hides closed issues, except parents of open ones; **All** shows
+  everything. Search looks in ids and titles.
 - **An issue**, on a click: its texts, its parents and children, and the open issues blocking it.
 
 Each issue's dot shows its status by color and its progress as a filled sector: the share of closed issues under it,
@@ -97,9 +108,10 @@ To run your checkout, `pi-roam plugin install <its folder>`, and **Apply** on th
 | `sharing.ts`, `git.ts`, `address.ts` | setting up, sharing and syncing: the rules, git, addresses |
 | `settings.ts` | the switch that turns changes off |
 | `reader.ts` | the one reader of each database: when to read again |
-| `tree.ts` | the tree, search and in-progress rules, with no I/O |
+| `tree.ts`, `now.ts` | the tree and search, and what the Now page shows, with no I/O |
 | `web.tsx`, `beads-pane.tsx`, `use-issues.ts` | the pane, and when it reads |
-| `start-view.tsx`, `sharing-view.tsx` | setting up, and sharing |
+| `now-view.tsx`, `start-view.tsx`, `sharing-view.tsx` | the Now page, setting up, and sharing |
+| `issue-parts.tsx` | an issue's mark and facts, wherever it shows |
 
 ## Release
 

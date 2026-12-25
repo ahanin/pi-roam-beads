@@ -19,6 +19,8 @@ type Row = {
 		| "depends_on_id"
 		| "updated_at"
 		| "started_at"
+		| "closed_at"
+		| "labels"
 		| "description"
 		| "design"
 		| "acceptance_criteria"
@@ -102,10 +104,13 @@ function issueOf(row: Row, standing: Standing): Issue | undefined {
 		assignee: text(row.assignee, 200),
 		parent: parent === "" ? null : parent,
 		blockers: [...(standing.blockers.get(id) ?? [])],
+		human: Array.isArray(row.labels) && row.labels.includes("human"),
 		ready: standing.ready.has(id),
 		gate: gateOf(row),
+		created: text(row.created_at, 60),
 		updated: text(row.updated_at, 60),
 		started: text(row.started_at, 60),
+		closed: text(row.closed_at, 60),
 	};
 }
 

@@ -17,10 +17,13 @@ const issue = (id: string, more: Partial<Issue> = {}): Issue => ({
 	category: CATEGORIES[more.status ?? ""] ?? "active",
 	parent: null,
 	blockers: [],
+	human: false,
 	ready: false,
 	gate: null,
+	created: "",
 	updated: "",
 	started: "",
+	closed: "",
 	...more,
 });
 

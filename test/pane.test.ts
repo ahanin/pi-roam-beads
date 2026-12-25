@@ -14,6 +14,8 @@ import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { BROWSER_SKIP, DESKTOP, ids, type OpenedPage, openPage, owner } from "@earendil-works/pi-roam/v1/testing";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
+/** A screenshot of the Now page goes here, when asked for. */
+const shots = process.env.BEADS_SHOTS;
 const skip = BROWSER_SKIP || (spawnSync("bd", ["version"]).status === 0 ? false : "bd is not installed");
 
 /** The files the plugin ships, apart from `node_modules`: Pi Roam's own plugins lie in it, and none may lie in another. */
@@ -71,6 +73,21 @@ it("shows what is in progress, the tree, and an issue alone", { skip, timeout: 3
 	const has = (selector: string) =>
 		browser.evaluate<boolean>(`document.querySelector(${JSON.stringify(selector)}) !== null`);
 	await browser.settled(`[data-beads-working="${child}"]`);
+	// Now: the gate needs a person, the epic worked on holds its work, the other one is among the other streams.
+	assert.match(await browser.text("[data-beads-need]"), /Release approval.*Waits for a person.*1 issue waits/s);
+	assert.ok(await has(`[data-beads-stream="${epic}"] [data-beads-working="${child}"]`));
+	assert.match(
+		await browser.text(`[data-beads-stream="${epic}"]`),
+		/1\/2.*A child.*1 finished, 1 new since yesterday/s,
+	);
+	assert.ok(await has(`[data-beads-others] [data-beads-stream="${other}"]`));
+	await browser.wait(
+		`[...document.querySelectorAll("[role=tab], button, a, span")].some((e) => e.textContent === "Beads · 1")`,
+	);
+	if (shots !== undefined) await browser.screenshot(join(shots, "now.png"));
+
+	await browser.click("[data-beads-all-open]");
+	await browser.settled(row(epic));
 	// The epic of what is in progress is open, the other one closed until its chevron is pressed.
 	assert.ok(await has(row(child)));
 	assert.equal(await has(row(hidden)), false);
@@ -81,8 +98,9 @@ it("shows what is in progress, the tree, and an issue alone", { skip, timeout: 3
 	await browser.click(`${row(other)} [aria-expanded]`);
 	await browser.settled(row(hidden));
 
-	await browser.click(`[data-beads-working="${child}"]`);
+	await browser.click(`${row(child)} button`);
 	await browser.settled(`[data-beads-detail="${child}"] em`);
+	assert.match(await browser.text("[data-beads-detail] [data-beads-back]"), /All issues/);
 	assert.ok((await browser.evaluate<string>("location.pathname")).endsWith(`/~side/roamer.beads.issues/${child}`));
 	await browser.back();
 	await browser.settled(row(hidden));
@@ -97,6 +115,8 @@ it("shows what is in progress, the tree, and an issue alone", { skip, timeout: 3
 	await browser.settled(row(hidden));
 
 	// A change from elsewhere shows by itself.
+	await browser.click("[data-beads-back]");
+	await browser.settled("[data-beads-need]");
 	bd("update", hidden, "--status", "in_progress");
 	await browser.wait(`document.querySelector('[data-beads-working="${hidden}"]') !== null`);
 	assert.deepEqual(browser.errors, []);

@@ -6,9 +6,10 @@ import { BeadsPane } from "./beads-pane.tsx";
 import { SettingsKind } from "./contract.ts";
 import { BeadsPaneToken } from "./contract.web.ts";
 import { messages } from "./messages.ts";
+import { TabName } from "./now-view.tsx";
 import { SETTINGS_READ, SettingsPart } from "./settings-part.tsx";
 
-/** The pane's piece of the address: the issue it shows, sharing, or none (the lists). */
+/** The pane's piece of the address: the issue it shows, sharing, all issues, or none (Now). */
 const issueRoute: RouteShape<string | undefined> = {
 	parse: ([id, ...inner]) => ({ value: id, inner }),
 	format: (id) => (id === undefined ? [] : [id]),
@@ -22,6 +23,7 @@ export default defineFacet((_host, self) => {
 			icon: TaskAltIcon,
 			component: BeadsPane,
 			route: issueRoute,
+			tabName: TabName,
 			// Drawn anew it would read bd again and drop the search and what is open.
 			keepMounted: true,
 		}),

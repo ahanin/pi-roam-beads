@@ -84,7 +84,7 @@ export function SharingView({ beads, location, sharing, error, onBack, onChange 
 		<div className={styles.page} data-beads-sharing="">
 			<Button className={styles.start} hierarchy="tertiary" onClick={onBack}>
 				<ArrowBackIcon />
-				{t("back")}
+				{t("now")}
 			</Button>
 			<h2 className={styles.detailTitle}>{t("sharing")}</h2>
 			<ErrorLine text={error} />

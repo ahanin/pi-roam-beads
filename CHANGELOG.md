@@ -4,7 +4,8 @@
 
 ### Added
 
-- The Beads pane: what is in progress, the tree of issues, and an issue's details.
+- The Beads pane: a Now page (what needs you, the work under way by epic, the other epics), the tree of all issues, and an
+  issue's details.
 - Each issue's dot fills by how much of the work under it is closed.
 - Blocked and ready as `bd` says, for every relation that blocks; gates, with what they wait for; a project's own statuses.
 - Setting up issues in a project, or getting those its remote holds, without a terminal.

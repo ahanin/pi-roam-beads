@@ -63,8 +63,8 @@ export type Gate = Static<typeof Gate>;
 /**
  * An issue as the lists show it. `status` and `type` are bd's words (a project may add its own), `category` what the
  * status counts as; `parent`: its epic's or parent's id, `null` for none; `blockers`: what blocks it now, as bd says: ids,
- * among them a blocked parent's, or `external:<project>:<capability>`; `ready`: bd offers it as work to start; `gate`:
- * what it waits for, `null` for no gate; `updated` and `started`: ISO times, `""` where bd gives none.
+ * among them a blocked parent's, or `external:<project>:<capability>`; `human`: marked as needing a person; `ready`: bd offers it as work to start; `gate`:
+ * what it waits for, `null` for no gate; `created`, `updated`, `started` and `closed`: ISO times, `""` where bd gives none.
  */
 export const Issue = obj({
 	id: IssueId,
@@ -76,10 +76,13 @@ export const Issue = obj({
 	category: Category,
 	parent: union([IssueId, nul()]),
 	blockers: arr(str({ min: 1, max: 300 })),
+	human: bool(),
 	ready: bool(),
 	gate: union([Gate, nul()]),
+	created: str({ max: 60 }),
 	updated: str({ max: 60 }),
 	started: str({ max: 60 }),
+	closed: str({ max: 60 }),
 });
 
 /** An issue as the lists show it (see `Issue`). */
