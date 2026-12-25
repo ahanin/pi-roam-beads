@@ -1,0 +1,101 @@
+// The reader: when it reads the list again, and that panes on one database share a read.
+import assert from "node:assert/strict";
+import { beforeEach, it } from "node:test";
+import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
+import { FULL_MS, Reader, type Source } from "../reader.ts";
+
+let now = 0;
+let commit: string | undefined;
+let title = "";
+let lists = 0;
+let looks = 0;
+let reader: Reader;
+beforeEach(() => {
+	now = 1_000;
+	commit = "c1";
+	title = "One";
+	lists = 0;
+	looks = 0;
+	reader = new Reader(() => now);
+});
+
+const source = (folder = "/a", database: string | undefined = "/a/db"): Source => ({
+	machine: "m",
+	folder,
+	database: async () => database,
+	commit: async () => {
+		looks++;
+		return commit;
+	},
+	list: async () => {
+		lists++;
+		return {
+			issues: [
+				{
+					id: "x",
+					title,
+					status: "open",
+					category: "active",
+					priority: 2,
+					type: "task",
+					assignee: "",
+					parent: null,
+					blockers: [],
+					ready: true,
+					gate: null,
+					updated: "",
+					started: "",
+				},
+			],
+			cut: false,
+		};
+	},
+});
+
+const read = (from = source(), fresh = false) => {
+	now += 1_000;
+	return reader.read(from, fresh, context);
+};
+
+it("reads the list again only after a change, on a wish, or after a while", async () => {
+	const first = await read();
+	assert.equal((await read())?.version, first?.version);
+	assert.deepEqual([lists, looks], [1, 2], "no change: a look, no list");
+	commit = "c2";
+	title = "Two";
+	const second = await read();
+	assert.notEqual(second?.version, first?.version);
+	assert.equal(second?.issues[0]?.title, "Two");
+	await read(source(), true);
+	assert.equal(lists, 3, "a person's Refresh");
+	now += FULL_MS;
+	await read();
+	assert.equal(lists, 4, "a while later, for changes bd hasn't committed");
+});
+
+it("keeps the version while the issues are the same, and reads each time where bd names no commit", async () => {
+	const first = await read();
+	commit = "c2";
+	assert.equal((await read())?.version, first?.version);
+	commit = undefined;
+	await read();
+	await read();
+	assert.equal(lists, 4);
+});
+
+it("shares one read among panes that ask at once, from two folders of one database too", async () => {
+	const ask = (folder: string) => reader.read(source(folder), false, context);
+	const asked = [ask("/a"), ask("/a/sub"), ask("/worktree")];
+	const answers = await Promise.all(asked);
+	assert.equal(lists, 1);
+	assert.equal(new Set(answers.map((each) => each?.version)).size, 1);
+});
+
+it("goes on after a failed look, and finds a database made since", async () => {
+	const failing = { ...source(), list: () => Promise.reject(new Error("locked")) };
+	const [bad, good] = await Promise.allSettled([reader.read(failing, false, context), read()]);
+	assert.deepEqual([bad.status, good.status], ["rejected", "fulfilled"]);
+	const none = { ...source("/b"), database: async () => undefined };
+	assert.equal(await read(none), undefined);
+	assert.ok(await read(source("/b", "/b/db")));
+});

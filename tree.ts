@@ -28,11 +28,15 @@ const IDS = new Intl.Collator("en", { numeric: true });
 
 const NOT_STARTED: Progress = { closed: 0, total: 1 };
 
-const isClosed = (issue: Issue) => issue.status === "closed";
+/** Finished, as bd counts the status. */
+export const isClosed = (issue: Issue): boolean => issue.category === "done";
+
+/** Being worked on: bd counts a `blocked` status as that too, which is waiting. */
+const isWorking = (issue: Issue) => issue.category === "wip" && issue.status !== "blocked";
 
 /** In progress first, closed last, then by priority, then by id. */
 function compare(a: Issue, b: Issue): number {
-	const rank = (issue: Issue) => (issue.status === "in_progress" ? 0 : isClosed(issue) ? 2 : 1);
+	const rank = (issue: Issue) => (isWorking(issue) ? 0 : isClosed(issue) ? 2 : 1);
 	return rank(a) - rank(b) || a.priority - b.priority || IDS.compare(a.id, b.id);
 }
 
@@ -90,17 +94,19 @@ export function pathOf(index: Index, issue: Issue): Issue[] {
 
 /** The issues in progress, the one started last first. */
 export function inProgress(issues: readonly Issue[]): Issue[] {
-	return issues
-		.filter((issue) => issue.status === "in_progress")
-		.sort((a, b) => b.started.localeCompare(a.started) || compare(a, b));
+	return issues.filter(isWorking).sort((a, b) => b.started.localeCompare(a.started) || compare(a, b));
 }
 
-/** The issues blocking `issue` now: those listed and not closed. */
-export function openBlockers(index: Index, issue: Issue): Issue[] {
-	return issue.blockers.flatMap((id) => {
+/** What blocks `issue` now: the issues listed, and the names of what isn't (another project's work). */
+export function blockersOf(index: Index, issue: Issue): { readonly here: Issue[]; readonly elsewhere: string[] } {
+	const here: Issue[] = [];
+	const elsewhere: string[] = [];
+	for (const id of issue.blockers) {
 		const blocker = index.byId.get(id);
-		return blocker === undefined || isClosed(blocker) ? [] : [blocker];
-	});
+		if (blocker === undefined) elsewhere.push(id);
+		else here.push(blocker);
+	}
+	return { here, elsewhere };
 }
 
 /** The tree under `scope` and `search` (words in the id or title); a parent stays while a descendant of it does. */

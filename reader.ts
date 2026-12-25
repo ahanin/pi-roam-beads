@@ -1,0 +1,105 @@
+// The one reader of each database, however many panes show it. A look costs one small command (the last commit) and the
+// list is read again only when that changed, when a person asks (`fresh`), or after `FULL_MS`: a project may have bd commit
+// later than it writes, and time alone makes a deferred issue ready. Looks at one database wait for each other, and one
+// that waited takes what the look before it found.
+import { type Context, uuidv7 } from "@earendil-works/pi-roam/v1";
+import type { Issue } from "./contract.ts";
+
+/** How long a list stands without a change bd reports. */
+export const FULL_MS = 5 * 60_000;
+
+/** The databases, and the folders in them, remembered; past it the one used longest ago is forgotten. */
+const REMEMBERED = 50;
+
+/** What the reader reads with, for one folder on one machine. */
+export type Source = {
+	/** Where: a machine and a folder on it. */
+	readonly machine: string;
+	readonly folder: string;
+	readonly database: (context: Context) => Promise<string | undefined>;
+	readonly commit: (context: Context) => Promise<string | undefined>;
+	readonly list: (context: Context) => Promise<Listed>;
+};
+
+type Listed = { readonly issues: Issue[]; readonly cut: boolean };
+
+/** The issues in one state; `version` names it, another one after any change. */
+export type Snapshot = Listed & { readonly version: string };
+
+/** One database: its last snapshot, when it was read and looked at (the look's start), and the last look in line. */
+type Entry = {
+	snapshot: Snapshot | undefined;
+	commit: string | undefined;
+	readAt: number;
+	lookedAt: number;
+	line: Promise<unknown>;
+};
+
+export class Reader {
+	readonly #now: () => number;
+	readonly #entries = new Map<string, Entry>();
+	readonly #databases = new Map<string, { readonly database: string; readonly at: number }>();
+
+	constructor(now: () => number = Date.now) {
+		this.#now = now;
+	}
+
+	/** The issues of the database `source`'s folder belongs to; none where it belongs to none. */
+	async read(source: Source, fresh: boolean, context: Context): Promise<Snapshot | undefined> {
+		const asked = this.#now();
+		const database = await this.#databaseOf(source, fresh, context);
+		if (database === undefined) return undefined;
+		const entry = remember(this.#entries, `${source.machine}\n${database}`, () => ({
+			snapshot: undefined,
+			commit: undefined,
+			readAt: 0,
+			lookedAt: 0,
+			line: Promise.resolve(),
+		}));
+		// The look before may have failed, or its caller left: the next one looks for itself.
+		const look = entry.line.catch(() => {}).then(() => this.#look(entry, source, fresh, asked, context));
+		entry.line = look;
+		return look;
+	}
+
+	async #look(entry: Entry, source: Source, fresh: boolean, asked: number, context: Context): Promise<Snapshot> {
+		context.abortSignal?.throwIfAborted();
+		// Another caller's look began after this one was asked for.
+		if (entry.snapshot !== undefined && (fresh ? entry.readAt : entry.lookedAt) > asked) return entry.snapshot;
+		const started = this.#now();
+		// Before the list: a write while the list is read then shows as a change at the next look.
+		const commit = await source.commit(context);
+		const stands = commit !== undefined && commit === entry.commit && started - entry.readAt < FULL_MS;
+		if (entry.snapshot === undefined || fresh || !stands) {
+			const listed = await source.list(context);
+			// The same issues keep their version, so no page is sent them again.
+			if (entry.snapshot === undefined || JSON.stringify(listed.issues) !== JSON.stringify(entry.snapshot.issues))
+				entry.snapshot = { ...listed, version: uuidv7() };
+			entry.commit = commit;
+			entry.readAt = started;
+		}
+		entry.lookedAt = started;
+		return entry.snapshot;
+	}
+
+	/** The database of `source`'s folder; "none" is never remembered, as one may be set up at any time. */
+	async #databaseOf(source: Source, fresh: boolean, context: Context): Promise<string | undefined> {
+		const key = `${source.machine}\n${source.folder}`;
+		const known = this.#databases.get(key);
+		if (known !== undefined && !fresh && this.#now() - known.at < FULL_MS) return known.database;
+		const database = await source.database(context);
+		this.#databases.delete(key);
+		if (database !== undefined) remember(this.#databases, key, () => ({ database, at: this.#now() }));
+		return database;
+	}
+}
+
+/** `map`'s value for `key`, made where there is none, as the one used last; past `REMEMBERED` the first goes. */
+function remember<T>(map: Map<string, T>, key: string, make: () => T): T {
+	const value = map.get(key) ?? make();
+	map.delete(key);
+	map.set(key, value);
+	const [oldest] = map.keys();
+	if (map.size > REMEMBERED && oldest !== undefined) map.delete(oldest);
+	return value;
+}

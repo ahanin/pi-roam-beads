@@ -1,9 +1,11 @@
 // The tree's rules, and bd's JSON as issues.
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import type { Issue } from "../contract.ts";
-import { parseList, parseShow } from "../parse.ts";
-import { indexOf, inProgress, type Node, openAtFirst, openBlockers, pathOf, treeOf } from "../tree.ts";
+import type { Category, Issue } from "../contract.ts";
+import { parseBlocked, parseList, parseShow, parseStatuses, type Standing } from "../parse.ts";
+import { blockersOf, indexOf, inProgress, type Node, openAtFirst, pathOf, treeOf } from "../tree.ts";
+
+const CATEGORIES: Record<string, Category> = { closed: "done", in_progress: "wip", blocked: "wip", deferred: "frozen" };
 
 const issue = (id: string, more: Partial<Issue> = {}): Issue => ({
 	id,
@@ -12,8 +14,11 @@ const issue = (id: string, more: Partial<Issue> = {}): Issue => ({
 	priority: 2,
 	type: "task",
 	assignee: "",
+	category: CATEGORIES[more.status ?? ""] ?? "active",
 	parent: null,
 	blockers: [],
+	ready: false,
+	gate: null,
 	updated: "",
 	started: "",
 	...more,
@@ -30,7 +35,7 @@ const ISSUES = [
 	issue("a.3", { parent: "a", status: "closed" }),
 	issue("a.4", { parent: "a", status: "in_progress", started: "2026-01-01" }),
 	issue("b", { status: "closed" }),
-	issue("b.1", { parent: "b", priority: 0, blockers: ["a.2", "a.3", "gone"] }),
+	issue("b.1", { parent: "b", priority: 0, blockers: ["a.2", "external:shop:pay"] }),
 	issue("c", { status: "closed" }),
 	issue("d", { parent: "gone" }),
 ];
@@ -76,10 +81,21 @@ it("lists what is in progress, with its path opened, and what blocks an issue no
 		pathOf(index, index.byId.get("a.4")!).map((each) => each.id),
 		["a"],
 	);
+	const { here, elsewhere } = blockersOf(index, index.byId.get("b.1")!);
+	assert.deepEqual([here.map((each) => each.id), elsewhere], [["a.2"], ["external:shop:pay"]]);
+});
+
+it("goes by what a status counts as, a project's own too; a blocked status is not work under way", () => {
+	const issues = [
+		issue("r", { status: "review", category: "wip" }),
+		issue("s", { status: "shipped", category: "done" }),
+		issue("t", { status: "blocked" }),
+	];
 	assert.deepEqual(
-		openBlockers(index, index.byId.get("b.1")!).map((each) => each.id),
-		["a.2"],
+		inProgress(issues).map((each) => each.id),
+		["r"],
 	);
+	assert.equal(shape(treeOf(indexOf(issues), "open", "")), "r t");
 });
 
 it("draws every issue of a loop of parents once", () => {
@@ -88,7 +104,7 @@ it("draws every issue of a loop of parents once", () => {
 	assert.deepEqual(seen?.sort(), ["x", "y", "z"]);
 });
 
-it("reads both shapes of bd's answer", () => {
+it("reads both shapes of bd's answer, and how bd says each issue stands", () => {
 	const row = {
 		id: "a.1",
 		title: "One",
@@ -97,11 +113,19 @@ it("reads both shapes of bd's answer", () => {
 		issue_type: "bug",
 		dependencies: [
 			{ issue_id: "a.1", depends_on_id: "a", type: "parent-child" },
-			{ issue_id: "a.1", depends_on_id: "b", type: "blocks" },
-			{ issue_id: "a.1", depends_on_id: "c", type: "relates-to" },
+			{ issue_id: "a.1", depends_on_id: "c", type: "blocks" },
 		],
 	};
-	const expected = issue("a.1", {
+	const gate = { id: "g", issue_type: "gate", await_type: "timer", created_at: "2026-01-01T00:00:00Z", timeout: 60e9 };
+	const standing: Standing = {
+		blockers: parseBlocked('[{"id":"a.1","blocked_by":["b"]}]'),
+		ready: new Set(["g"]),
+		categories: parseStatuses(
+			'{"built_in_statuses":[{"name":"in_progress","category":"wip"}],"custom_statuses":[{"name":"odd","category":"new"}]}',
+		),
+	};
+	assert.equal(standing.categories.get("odd"), "active", "a category bd adds later");
+	const one = issue("a.1", {
 		title: "One",
 		status: "in_progress",
 		priority: 0,
@@ -109,10 +133,14 @@ it("reads both shapes of bd's answer", () => {
 		parent: "a",
 		blockers: ["b"],
 	});
-	for (const json of [JSON.stringify([row]), JSON.stringify({ issues: [row], schema_version: 1 })])
-		assert.deepEqual(parseList(json), { kind: "issues", issues: [expected], cut: false });
-	assert.deepEqual(parseList("null").issues, []);
-	assert.throws(() => parseList("nonsense"));
+	for (const json of [JSON.stringify([row, gate]), JSON.stringify({ issues: [row, gate], schema_version: 1 })]) {
+		const { issues, cut } = parseList(json, standing);
+		assert.deepEqual([issues[0], cut], [one, false]);
+		assert.equal(issues[1]?.ready, true);
+		assert.deepEqual(issues[1]?.gate, { type: "timer", target: "", until: Date.parse("2026-01-01T00:01:00Z") });
+	}
+	assert.deepEqual(parseList("null", standing).issues, []);
+	assert.throws(() => parseList("nonsense", standing));
 	assert.equal(parseShow("[]"), undefined);
 	assert.equal(parseShow('[{"id":"a","notes":"n"}]')?.notes, "n");
 });

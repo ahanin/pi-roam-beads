@@ -1,5 +1,8 @@
 // The beads plugin's texts people read: the pane's and the server's refusals.
+import { formatTime } from "@earendil-works/pi-roam/v1";
 import { beadsPlugin } from "./plugin.ts";
+
+const WHEN: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
 
 export const messages = beadsPlugin.messages({
 	en: {
@@ -30,6 +33,20 @@ export const messages = beadsPlugin.messages({
 		statusBlocked: "Blocked",
 		statusDeferred: "Deferred",
 		statusClosed: "Closed",
+		statusPinned: "Pinned",
+		statusHooked: "With an agent",
+		ready: "Ready to start",
+		/** What a gate waits for. */
+		waitsForPerson: "Waits for a person",
+		waitsUntil: (at: number) => `Waits until ${formatTime(at, WHEN)}`,
+		waitsForPullRequest: (id: string) =>
+			id === "" ? "Waits for a pull request to merge" : `Waits for pull request ${id} to merge`,
+		waitsForRun: (id: string) =>
+			id === "" ? "Waits for a GitHub run to pass" : `Waits for GitHub run ${id} to pass`,
+		waitsForIssue: (id: string) => (id === "" ? "Waits for another issue" : `Waits for ${id} to close`),
+		waitsForOther: (type: string) => (type === "" ? "Waits for something outside" : `Waits for ${type}`),
+		/** A blocker in another project: what it is to provide, and the project. */
+		blockedElsewhere: (what: string, project: string) => `${what}, from the project ${project}`,
 		priority: (priority: number) => `P${priority}`,
 		back: "All issues",
 		parents: "Part of",

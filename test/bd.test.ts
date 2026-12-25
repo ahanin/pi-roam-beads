@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { NodeExecutionEnv } from "@earendil-works/pi-roam/v1/server";
-import { listIssues, showIssue } from "../bd.ts";
+import { commitOf, databaseOf, listIssues, showIssue } from "../bd.ts";
 
 const installed = spawnSync("bd", ["version"]).status === 0;
 
@@ -32,8 +32,6 @@ describe("bd", { skip: !installed }, () => {
 		bd("update", child, "--status", "in_progress");
 		bd("close", done, "--reason", "Finished");
 		const read = await listIssues(env, folder, context);
-		assert.equal(read.kind, "issues");
-		if (read.kind !== "issues") return;
 		const byId = new Map(read.issues.map((issue) => [issue.id, issue]));
 		assert.equal(byId.get(epic)?.type, "epic");
 		assert.equal(byId.get(child)?.parent, epic);
@@ -44,8 +42,63 @@ describe("bd", { skip: !installed }, () => {
 	});
 
 	it("answers none outside a database, and refuses an unknown id or an option as one", async () => {
-		assert.deepEqual(await listIssues(env, root, context), { kind: "none" });
+		assert.equal(await databaseOf(env, root, context), undefined);
+		assert.ok(await databaseOf(env, folder, context));
 		await assert.rejects(showIssue(env, folder, "t-nothere", context));
 		await assert.rejects(showIssue(env, folder, "--help", context), /no issue/);
+	});
+
+	it("agrees with bd on what is blocked and ready, for every relation and gate that blocks", async () => {
+		const make = (title: string, ...more: string[]) => bd("create", title, "--silent", ...more);
+		const blocker = make("Blocker");
+		const epic = make("Blocked epic", "--type", "epic");
+		const child = make("Child of a blocked epic", "--parent", epic);
+		const conditional = make("Conditional");
+		const waits = make("Waits for the epic's children");
+		const outside = make("Outside");
+		bd("dep", "add", epic, blocker);
+		bd("dep", "add", conditional, blocker, "--type", "conditional-blocks");
+		bd("dep", "add", waits, epic, "--type", "waits-for");
+		bd("dep", "add", outside, "external:other:api");
+		const held = ["human", "timer", "gh:pr", "gh:run", "bead"].map((type) => {
+			const id = make(`Held by ${type}`);
+			bd("gate", "create", `--type=${type}`, "--blocks", id, "--await-id", blocker, "--timeout", "30m");
+			return id;
+		});
+		const { issues } = await listIssues(env, folder, context);
+		const byId = new Map(issues.map((issue) => [issue.id, issue]));
+		for (const id of [epic, child, conditional, waits, outside, ...held])
+			assert.ok(byId.get(id)!.blockers.length > 0, `${byId.get(id)!.title} is blocked`);
+		assert.equal(byId.get(blocker)?.ready, true);
+		assert.deepEqual(
+			held.map((id) => byId.get(byId.get(id)!.blockers[0]!)?.gate?.type),
+			["human", "timer", "gh:pr", "gh:run", "bead"],
+		);
+		const ids = (...args: string[]) =>
+			(JSON.parse(bd(...args, "--json")) as { id: string }[]).map((row) => row.id).sort();
+		const where = (test: (issue: (typeof issues)[number]) => boolean) =>
+			issues
+				.filter(test)
+				.map((issue) => issue.id)
+				.sort();
+		assert.deepEqual(
+			where((issue) => issue.blockers.length > 0),
+			ids("blocked"),
+		);
+		assert.deepEqual(
+			where((issue) => issue.ready),
+			ids("ready", "--limit", "0"),
+		);
+	});
+
+	it("has a commit that writes change and the pane's own reads don't", async () => {
+		const id = bd("create", "Watched", "--silent");
+		const before = await commitOf(env, folder, context);
+		assert.ok(before);
+		await listIssues(env, folder, context);
+		await showIssue(env, folder, id, context);
+		assert.equal(await commitOf(env, folder, context), before);
+		bd("label", "add", id, "x");
+		assert.notEqual(await commitOf(env, folder, context), before);
 	});
 });

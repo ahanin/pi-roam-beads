@@ -18,11 +18,14 @@ import type { LocationInput } from "@earendil-works/pi-roam/v1/harness";
 import { callerOfPrincipal, type ExecutionEnv, givesTo, placedFolder, Things } from "@earendil-works/pi-roam/v1/server";
 import { MachineConnections, type MachineHost, reachMachine } from "@earendil-works/pi-roam/v1/server/environments";
 import { placeReachNow } from "@earendil-works/pi-roam/v1/server/files";
-import { listIssues, showIssue } from "./bd.ts";
+import { commitOf, databaseOf, listIssues, showIssue } from "./bd.ts";
 import { Beads } from "./contract.ts";
 import { messages } from "./messages.ts";
+import { Reader } from "./reader.ts";
 
 export default defineFacet((host) => {
+	// Shared by every session: who may read is checked at each call, before it.
+	const reader = new Reader();
 	host.serve(
 		Beads,
 		({ session }, principal, _admitted, self) => {
@@ -52,9 +55,22 @@ export default defineFacet((host) => {
 				return { env: on.env, folder: full.value };
 			};
 			return {
-				list: async ({ at }, ctx) => {
+				list: async ({ at, known, fresh }, ctx) => {
 					const { env, folder } = await placed(at, ctx);
-					return listIssues(env, folder, ctx);
+					const snapshot = await reader.read(
+						{
+							machine: at.machine,
+							folder,
+							database: (context) => databaseOf(env, folder, context),
+							commit: (context) => commitOf(env, folder, context),
+							list: (context) => listIssues(env, folder, context),
+						},
+						fresh ?? false,
+						ctx,
+					);
+					if (snapshot === undefined) return { kind: "none" };
+					if (snapshot.version === known) return { kind: "same" };
+					return { kind: "issues", ...snapshot };
 				},
 				show: async ({ at, id }, ctx) => {
 					const { env, folder } = await placed(at, ctx);

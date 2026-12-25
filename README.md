@@ -17,7 +17,7 @@ Or use **Add plugin** on Pi Roam's Plugins page. Then open the **+** menu beside
 It needs:
 
 - Pi Roam 1.10 or newer 1.x.
-- `bd` on the session's machine, on the `PATH` Pi Roam runs with. Developed against bd 1.4.2.
+- `bd` on the session's machine, on the `PATH` Pi Roam runs with. Needs bd 1.4 or newer; developed against 1.4.2.
 - Use access to that machine, for each person who opens the pane.
 
 ## What it shows
@@ -34,7 +34,12 @@ Each issue's dot shows its status by color and its progress as a filled sector: 
 counting those without children of their own. `bd` keeps no percentage, so an issue without children is empty until it
 is closed, then full.
 
-It reads again every 15 seconds while in sight, at the end of each agent turn, and on Refresh.
+What is blocked and what is ready to start is `bd`'s own answer, so it covers every relation that blocks, a blocked parent and
+other projects' work. Gates show too, saying what they wait for: a person, a time, a pull request, a GitHub run or an issue.
+A project's own statuses are drawn by what `bd` counts them as.
+
+It looks for changes every 15 seconds while in sight and at the end of each agent turn. A look is one small `bd` command; the
+issues are read again only after a change, on Refresh, and every five minutes. Panes on one database share these reads.
 
 ## Limits
 
@@ -67,6 +72,7 @@ To run your checkout, `pi-roam plugin install <its folder>`, and **Apply** on th
 | --- | --- |
 | `contract.ts` | the issues and the server's methods |
 | `server.ts`, `bd.ts`, `parse.ts` | who may read, running `bd`, reading its JSON |
+| `reader.ts` | the one reader of each database: when to read again |
 | `tree.ts` | the tree, search and in-progress rules, with no I/O |
 | `web.tsx`, `beads-pane.tsx`, `use-issues.ts` | the pane, and when it reads |
 

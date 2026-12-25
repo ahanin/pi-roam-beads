@@ -1,6 +1,6 @@
 // What the pane reads and when: the issues as the pane opens, at each end of the agent's turn, on Refresh, and every
-// `POLL_MS` while it is in sight (bd changes from terminals and other sessions tell nobody). A failed read keeps the
-// last answer beside its error.
+// `POLL_MS` while it is in sight (bd changes from terminals and other sessions tell nobody). The server answers a look
+// that finds no change with `same`. A failed read keeps the last answer beside its error.
 import { type Context, type SessionId, withAbortSignal } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { useAction } from "@earendil-works/pi-roam/v1/web";
@@ -12,21 +12,25 @@ const POLL_MS = 15_000;
 /** What `useRead` has: the last answer and the last read's error, each if there is one. */
 export type Read<T> = { readonly value?: T; readonly error?: string };
 
-/** `load`'s answer, read again when `key` changes. */
-export function useRead<T>(key: string | number, load: (ctx: Context) => Promise<T>): Read<T> {
+/** `load`'s answer, read again when `key` changes; after a failure also when `retry` does. */
+export function useRead<T>(key: string | number, load: (ctx: Context) => Promise<T>, retry = 0): Read<T> {
 	const action = useAction();
 	const [read, setRead] = useState<Read<T>>({});
+	const answered = useRef<string | number>(undefined);
 	const ask = useEffectEvent((signal: AbortSignal) => action.overlap((ctx) => load(withAbortSignal(signal, ctx))));
-	// biome-ignore lint/correctness/useExhaustiveDependencies: `key` says when to read again.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `key` and `retry` say when to read again.
 	useEffect(() => {
+		if (answered.current === key) return;
 		const aborted = new AbortController();
 		void ask(aborted.signal).then((result) => {
 			if (aborted.signal.aborted) return;
-			if (result.kind === "done") setRead({ value: result.value });
-			else if (result.kind === "failed") setRead((last) => ({ ...last, error: result.error }));
+			if (result.kind === "done") {
+				answered.current = key;
+				setRead({ value: result.value });
+			} else if (result.kind === "failed") setRead((last) => ({ ...last, error: result.error }));
 		});
 		return () => aborted.abort();
-	}, [key]);
+	}, [key, retry]);
 	return read;
 }
 

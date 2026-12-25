@@ -32,7 +32,7 @@ after(async () => {
 	rmSync(plugin, { recursive: true, force: true });
 });
 
-it("shows what is in progress, the tree, and an issue alone", { skip }, async () => {
+it("shows what is in progress, the tree, and an issue alone", { skip, timeout: 300_000 }, async () => {
 	const bd = (...args: string[]) => execFileSync("bd", args, { cwd: folder, encoding: "utf8", stdio: "pipe" }).trim();
 	execFileSync("git", ["init", "-q"], { cwd: folder });
 	bd("init", "--prefix", "t", "--non-interactive");
@@ -42,6 +42,8 @@ it("shows what is in progress, the tree, and an issue alone", { skip }, async ()
 	const other = bd("create", "Another epic", "--type", "epic", "--silent");
 	const hidden = bd("create", "Under it", "--parent", other, "--silent");
 	bd("update", child, "--status", "in_progress");
+	const held = bd("create", "Ship it", "--silent");
+	bd("gate", "create", "--type=human", "--blocks", held, "--title", "Release approval");
 
 	page = await openPage({ plugins: [plugin], as: owner, viewport: DESKTOP }, context);
 	const { browser, server } = page;
@@ -82,6 +84,15 @@ it("shows what is in progress, the tree, and an issue alone", { skip }, async ()
 	await browser.click(`[data-beads-working="${child}"]`);
 	await browser.settled(`[data-beads-detail="${child}"] em`);
 	assert.ok((await browser.evaluate<string>("location.pathname")).endsWith(`/~side/roamer.beads.issues/${child}`));
+	await browser.back();
+	await browser.settled(row(hidden));
+
+	// A gate shows, and says what it waits for where it blocks.
+	assert.match(await browser.text(row(held)), /Blocked/);
+	await browser.click(`${row(held)} button`);
+	await browser.settled(`[data-beads-detail="${held}"] [aria-label="Blocked by"]`);
+	const blockers = await browser.text(`[data-beads-detail="${held}"] [aria-label="Blocked by"]`);
+	assert.match(blockers, /Release approval.*Waits for a person/s);
 	await browser.back();
 	await browser.settled(row(hidden));
 

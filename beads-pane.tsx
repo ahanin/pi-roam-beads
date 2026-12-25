@@ -20,15 +20,16 @@ import { useConversationLocation } from "@earendil-works/pi-roam/v1/web/sessions
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type CSSProperties, useCallback, useMemo, useRef, useState } from "react";
 import styles from "./beads.module.css";
-import { Beads, type Issue } from "./contract.ts";
+import { Beads, type Gate, type Issue, type IssuesRead } from "./contract.ts";
 import { messages } from "./messages.ts";
 import {
+	blockersOf,
 	type Index,
 	indexOf,
 	inProgress,
+	isClosed,
 	type Node,
 	openAtFirst,
-	openBlockers,
 	pathOf,
 	type Scope,
 	treeOf,
@@ -100,11 +101,24 @@ function Issues({
 }: FolderProps & { readonly beads: BeadsHeld }) {
 	const { t } = useMessages(messages);
 	const pane = useRef<HTMLDivElement>(null);
-	const [reads, setReads] = useState(0);
-	const refresh = useCallback(() => setReads((count) => count + 1), []);
-	usePoll(pane, refresh);
-	useTurnEnd(session, conversation, refresh);
-	const { value, error } = useRead(reads, (ctx) => beads.list({ at: location }, ctx));
+	// `fresh`: how many of the looks a person asked for, which read everything again.
+	const [looks, setLooks] = useState({ count: 0, fresh: 0 });
+	const look = useCallback(() => setLooks(({ count, fresh }) => ({ count: count + 1, fresh })), []);
+	const refresh = useCallback(() => setLooks(({ count, fresh }) => ({ count: count + 1, fresh: fresh + 1 })), []);
+	usePoll(pane, look);
+	useTurnEnd(session, conversation, look);
+	const last = useRef<{ readonly fresh: number; readonly value?: Exclude<IssuesRead, { kind: "same" }> }>({
+		fresh: 0,
+	});
+	const { value, error } = useRead(looks.count, async (ctx) => {
+		const { fresh, value: had } = last.current;
+		const known = had?.kind === "issues" ? had.version : undefined;
+		const read = await beads.list({ at: location, known, fresh: looks.fresh > fresh }, ctx);
+		// `same` answers only a version this pane has, so there is a last answer.
+		const now = read.kind === "same" ? had! : read;
+		last.current = { fresh: looks.fresh, value: now };
+		return now;
+	});
 	const issues = value?.kind === "issues" ? value.issues : undefined;
 	const index = useMemo(() => indexOf(issues ?? []), [issues]);
 	// The lists stay mounted under a shown issue, so Back finds the search, the open rows and the scroll as they were.
@@ -137,7 +151,8 @@ function Issues({
 							key={picked}
 							location={location}
 							onPick={onPick}
-							reads={reads}
+							retry={looks.count}
+							version={value?.kind === "issues" ? value.version : ""}
 						/>
 					)}
 				</>
@@ -200,7 +215,7 @@ function Lists({
 									<span>{issue.title}</span>
 								</span>
 								<span className={styles.meta}>
-									<Facts index={index} issue={issue} />
+									<Facts issue={issue} />
 									{issue.assignee === "" ? null : <span>{issue.assignee}</span>}
 								</span>
 							</button>
@@ -266,7 +281,7 @@ function Tree(props: TreeProps) {
 				const open = children.length > 0 && isOpen(issue.id);
 				return (
 					<li key={issue.id}>
-						<div className={styles.row} data-beads-row={issue.id} data-status={issue.status} style={indent}>
+						<div className={styles.row} data-beads-row={issue.id} data-category={issue.category} style={indent}>
 							{children.length === 0 ? (
 								<span className={styles.chevron} />
 							) : (
@@ -310,20 +325,26 @@ function IssueButton({
 			<StatusDot index={index} issue={issue} />
 			<span className={styles.title}>{issue.title}</span>
 			<span className={styles.meta}>
-				<Facts index={index} issue={issue} />
+				<Facts issue={issue} />
 			</span>
 		</button>
 	);
 }
 
-/** An issue's id, type and priority, and whether something open blocks it. */
-function Facts({ issue, index }: { readonly issue: Issue; readonly index: Index }) {
+/** An issue's id, type (for a gate, what it waits for) and priority, and whether bd counts it as blocked. */
+function Facts({ issue }: { readonly issue: Issue }) {
 	const { t } = useMessages(messages);
-	const blocked = issue.status !== "closed" && openBlockers(index, issue).length > 0;
+	const waits = useGateWords(issue.gate);
 	return (
 		<>
-			{blocked ? <span className={styles.blocked}>{t("blocked")}</span> : null}
-			{issue.type === "" || issue.type === "task" ? null : <span>{issue.type}</span>}
+			{issue.blockers.length > 0 && issue.status !== "blocked" ? (
+				<span className={styles.blocked}>{t("blocked")}</span>
+			) : null}
+			{waits !== undefined ? (
+				<span>{waits}</span>
+			) : issue.type === "" || issue.type === "task" ? null : (
+				<span>{issue.type}</span>
+			)}
 			<span>{t("priority", issue.priority)}</span>
 			<span className={styles.id}>{issue.id}</span>
 		</>
@@ -344,8 +365,32 @@ function useStatusName(status: string): string {
 			return t("statusDeferred");
 		case "closed":
 			return t("statusClosed");
+		case "pinned":
+			return t("statusPinned");
+		case "hooked":
+			return t("statusHooked");
 		default:
-			return status;
+			return status.replaceAll("_", " ");
+	}
+}
+
+/** What a gate waits for, in the page's words; none for an issue that is no gate. */
+function useGateWords(gate: Gate | null): string | undefined {
+	const { t } = useMessages(messages);
+	if (gate === null) return undefined;
+	switch (gate.type) {
+		case "human":
+			return t("waitsForPerson");
+		case "timer":
+			return gate.until === null ? t("waitsForOther", "") : t("waitsUntil", gate.until);
+		case "gh:pr":
+			return t("waitsForPullRequest", gate.target);
+		case "gh:run":
+			return t("waitsForRun", gate.target);
+		case "bead":
+			return t("waitsForIssue", gate.target);
+		default:
+			return t("waitsForOther", gate.type);
 	}
 }
 
@@ -355,11 +400,18 @@ function StatusDot({ issue, index }: { readonly issue: Issue; readonly index: In
 	const status = useStatusName(issue.status);
 	const { closed, total } = index.progressOf(issue);
 	const done = (closed / total) * 100;
-	const name =
-		index.children.has(issue.id) && issue.status !== "closed" ? t("statusDone", status, Math.floor(done)) : status;
+	const name = index.children.has(issue.id) && !isClosed(issue) ? t("statusDone", status, Math.floor(done)) : status;
 	const fill: CSSProperties & { readonly "--beads-done": string } = { "--beads-done": `${done}%` };
 	return (
-		<span aria-label={name} className={styles.dot} data-status={issue.status} role="img" style={fill} title={name} />
+		<span
+			aria-label={name}
+			className={styles.dot}
+			data-category={issue.category}
+			data-status={issue.status}
+			role="img"
+			style={fill}
+			title={name}
+		/>
 	);
 }
 
@@ -377,19 +429,22 @@ function Detail({
 	index,
 	location,
 	beads,
-	reads,
+	version,
+	retry,
 	onPick,
 }: {
 	readonly id: string;
 	readonly index: Index;
 	readonly location: Location;
 	readonly beads: BeadsHeld;
-	readonly reads: number;
+	/** The issues' version: another one reads the texts again; `retry`: a look, which reads them after a failure. */
+	readonly version: string;
+	readonly retry: number;
 	readonly onPick: Pick;
 }) {
 	const { t } = useMessages(messages);
 	const issue = index.byId.get(id);
-	const { value: texts, error } = useRead(reads, (ctx) => beads.show({ at: location, id }, ctx));
+	const { value: texts, error } = useRead(version, (ctx) => beads.show({ at: location, id }, ctx), retry);
 	const status = useStatusName(issue?.status ?? "");
 	const progress = issue === undefined ? { closed: 0, total: 0 } : index.progressOf(issue);
 	return (
@@ -404,14 +459,15 @@ function Detail({
 					<div className={styles.meta}>
 						<StatusDot index={index} issue={issue} />
 						<span>{status}</span>
+						{issue.ready ? <span>{t("ready")}</span> : null}
 						{index.children.has(issue.id) ? (
 							<span>{t("issuesClosed", progress.closed, progress.total)}</span>
 						) : null}
-						<Facts index={index} issue={issue} />
+						<Facts issue={issue} />
 						{issue.assignee === "" ? null : <span>{issue.assignee}</span>}
 					</div>
 					<Related index={index} issues={pathOf(index, issue)} onPick={onPick} title={t("parents")} />
-					<Related index={index} issues={openBlockers(index, issue)} onPick={onPick} title={t("blockedBy")} />
+					<Blockers index={index} issue={issue} onPick={onPick} />
 				</>
 			)}
 			<ErrorLine text={error} />
@@ -434,19 +490,34 @@ function Detail({
 	);
 }
 
-/** Issues related to the shown one, under `title`; nothing where there are none. */
+/** What blocks the shown issue, as bd says; another project's work by its name. */
+function Blockers({ issue, index, onPick }: { readonly issue: Issue; readonly index: Index; readonly onPick: Pick }) {
+	const { t } = useMessages(messages);
+	const { here, elsewhere } = blockersOf(index, issue);
+	const names = elsewhere.map((id) => {
+		const [, project, what] = /^external:([^:]+):(.+)$/.exec(id) ?? [];
+		return project === undefined || what === undefined ? id : t("blockedElsewhere", what, project);
+	});
+	return <Related index={index} issues={here} names={names} onPick={onPick} title={t("blockedBy")} />;
+}
+
+const NO_NAMES: readonly string[] = [];
+
+/** Issues related to the shown one, and `names` of what isn't listed here, under `title`; nothing where there are none. */
 function Related({
 	title,
 	issues,
+	names = NO_NAMES,
 	index,
 	onPick,
 }: {
 	readonly title: string;
+	readonly names?: readonly string[];
 	readonly issues: readonly Issue[];
 	readonly index: Index;
 	readonly onPick: Pick;
 }) {
-	if (issues.length === 0) return null;
+	if (issues.length + names.length === 0) return null;
 	return (
 		<section aria-label={title}>
 			<h3 className={styles.heading}>{title}</h3>
@@ -454,6 +525,11 @@ function Related({
 				{issues.map((issue) => (
 					<li className={styles.row} key={issue.id}>
 						<IssueButton index={index} issue={issue} onPick={onPick} />
+					</li>
+				))}
+				{names.map((name) => (
+					<li className={styles.row} key={name}>
+						{name}
 					</li>
 				))}
 			</ul>

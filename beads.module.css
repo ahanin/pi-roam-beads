@@ -150,7 +150,7 @@ button.chevron {
 	background: var(--semantic-color-background-fill-secondary-hover);
 }
 
-.row[data-status="closed"] {
+.row[data-category="done"] {
 	opacity: 0.6;
 }
 
@@ -208,20 +208,21 @@ button.chevron {
 }
 
 /* Tinted, so work under way with nothing closed yet still stands out from open issues. */
-.dot[data-status="in_progress"] {
+.dot[data-category="wip"] {
 	--beads-status: var(--semantic-color-text-on-secondary-fill-information);
 	--beads-tint: color-mix(in srgb, var(--beads-status) 25%, transparent);
 }
 
 .dot[data-status="blocked"] {
 	--beads-status: var(--semantic-color-text-negative);
+	--beads-tint: transparent;
 }
 
-.dot[data-status="deferred"] {
+.dot[data-category="frozen"] {
 	border-style: dotted;
 }
 
-.dot[data-status="closed"] {
+.dot[data-category="done"] {
 	--beads-status: var(--semantic-color-text-positive);
 }
 
