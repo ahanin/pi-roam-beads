@@ -1,9 +1,11 @@
 // The beads plugin's contract: an issue as the pane lists it, one issue's texts, and `Beads { session }`, which reads
 // them with `bd` on the machine and in the folder a conversation works in. Read only. Data only: every facet imports it.
 import {
+	admin,
 	arr,
 	bool,
 	EpochMs,
+	FolderPath,
 	int,
 	lit,
 	method,
@@ -16,9 +18,23 @@ import {
 	type Static,
 	str,
 	union,
+	viewer,
 } from "@earendil-works/pi-roam/v1";
 import { LocationInput } from "@earendil-works/pi-roam/v1/harness";
+import { messages } from "./messages.ts";
 import { beadsPlugin } from "./plugin.ts";
+
+/** Whether people may change issues, setup and sharing from the pane: one switch in Pi, on at first. */
+export const SettingsKind = beadsPlugin.thing("settings", {
+	version: 1,
+	state: { changes: bool() },
+	methods: { setChanges: method(obj({ on: bool() })) },
+	ticks: {
+		read: { label: messages.message("tickRead"), gives: ["changes"], atLeast: viewer },
+		edit: { label: messages.message("tickEdit"), for: "people", gives: ["read", "setChanges"], atLeast: admin },
+	},
+	seed: { name: "Beads", input: {} },
+});
 
 /** The most issues one read answers; past it the oldest closed ones are left out (`cut`). */
 export const ISSUES_MAX = 5_000;
@@ -72,8 +88,12 @@ export type Issue = Static<typeof Issue>;
 /** Names one state of the issues: another one means that something may differ. */
 const Version = str({ min: 1, max: 200 });
 
-/** What a folder holds: no beads database, its issues, or (`same`) those of the version the caller has. */
+/**
+ * What a folder holds: no beads database, its issues, or (`same`) those of the version the caller has; `missing`: bd isn't
+ * installed on the machine.
+ */
 export const IssuesRead = union([
+	obj({ kind: lit("missing") }),
 	obj({ kind: lit("none") }),
 	obj({ kind: lit("same") }),
 	obj({ kind: lit("issues"), version: Version, issues: arr(Issue, { max: ISSUES_MAX }), cut: bool() }),
@@ -94,7 +114,110 @@ export const IssueTexts = obj({
 /** One issue's texts (see `IssueTexts`). */
 export type IssueTexts = Static<typeof IssueTexts>;
 
-/** A session's issues, for a person or an agent present in it who may use the machine named. */
+/** Why a git repository didn't answer: none there (or none this machine may see), no access, no connection, or else. */
+export const Unreachable = oneOf("notFound", "noAccess", "offline", "other");
+
+/** Why a git repository didn't answer (see `Unreachable`). */
+export type Unreachable = Static<typeof Unreachable>;
+
+/**
+ * What setting up issues in a folder would meet. `root`: where they would go, the git repository's top or the folder
+ * itself; `git`: whether that is a repository; `place`: `home` and `worktree` are no place for them; `swept`: the
+ * person's own uncommitted files that bd's commit would take along; `configured`: bd's settings are there and only the issues are missing;
+ * `remote`: the project's git remote as shown (`""`: none) and what it `holds`: issues, none, or not known (`why`);
+ * `present`: the files there that agents' instructions would be added to; `name`: a short name for ids.
+ */
+export const Start = obj({
+	root: FolderPath,
+	git: bool(),
+	place: oneOf("ok", "home", "worktree"),
+	swept: arr(str({ max: 1_000 }), { max: 50 }),
+	configured: bool(),
+	remote: str({ max: 1_000 }),
+	holds: oneOf("issues", "nothing", "unknown"),
+	why: union([Unreachable, nul()]),
+	present: arr(str({ max: 200 })),
+	name: str({ max: 60 }),
+	mayChange: bool(),
+});
+
+/** What setting up issues in a folder would meet (see `Start`). */
+export type Start = Static<typeof Start>;
+
+/** A short name for ids: `shop` makes `shop-a3f`. */
+export const IdName = str({ min: 1, max: 40, pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" });
+
+/**
+ * With whom a database is shared: nobody (`suggestion`: the project's own git remote, `""` for none), or a remote, as
+ * shown. `first`: it holds no issues yet, so nothing was ever sent; `send` and `get`: changes waiting each way; `why`: it
+ * didn't answer.
+ */
+export const Sharing = union([
+	obj({ kind: lit("none"), suggestion: str({ max: 1_000 }), mayChange: bool() }),
+	obj({
+		kind: lit("remote"),
+		address: str({ max: 1_000 }),
+		first: bool(),
+		send: int({ min: 0 }),
+		get: int({ min: 0 }),
+		why: union([Unreachable, nul()]),
+		mayChange: bool(),
+	}),
+]);
+
+/** With whom a database is shared (see `Sharing`). */
+export type Sharing = Static<typeof Sharing>;
+
+/** The fields bd compares between two states of an issue. */
+export const Field = oneOf("title", "description", "status", "priority");
+
+/** A field bd compares (see `Field`). */
+export type Field = Static<typeof Field>;
+
+/** An issue by its id and title. */
+export const Named = obj({ id: IssueId, title: str({ max: 1_000 }) });
+
+/** An issue by its id and title (see `Named`). */
+export type Named = Static<typeof Named>;
+
+/** A change of this side that a later one from the other side replaced: what it was, and what stands now. */
+export const Replaced = obj({
+	id: IssueId,
+	title: str({ max: 1_000 }),
+	field: Field,
+	mine: str({ max: TEXT_MAX }),
+	now: str({ max: TEXT_MAX }),
+});
+
+/** A replaced change (see `Replaced`). */
+export type Replaced = Static<typeof Replaced>;
+
+/** The most issues each list of a sync names. */
+export const NAMED_MAX = 100;
+
+const Names = arr(Named, { max: NAMED_MAX });
+
+/**
+ * What a sync did: what came in (`added`, `changed`, `removed`) and what it `replaced`; or a conflict bd won't settle, with
+ * nothing sent and nothing changed: the issues only here, only there, and those that differ.
+ */
+export const Synced = union([
+	obj({
+		kind: lit("done"),
+		added: Names,
+		changed: Names,
+		removed: Names,
+		replaced: arr(Replaced, { max: NAMED_MAX }),
+	}),
+	obj({ kind: lit("conflict"), here: Names, there: Names, different: Names }),
+]);
+
+/** What a sync did (see `Synced`). */
+export type Synced = Static<typeof Synced>;
+
+const Address = str({ min: 1, max: 1_000 });
+
+/** A session's issues, for a person or an agent present in it who may use the machine named; only people change them. */
 export const Beads = beadsPlugin.remote("issues", {
 	version: 1,
 	params: { session: SessionId },
@@ -109,5 +232,46 @@ export const Beads = beadsPlugin.remote("issues", {
 		list: method(obj({ at: LocationInput, known: opt(Version), fresh: opt(bool()) }), IssuesRead),
 		/** Issue `id`'s texts, read now. */
 		show: method(obj({ at: LocationInput, id: IssueId }), IssueTexts),
+		/** What setting up issues for `at`'s folder would meet; it changes nothing. */
+		start: method(obj({ at: LocationInput }), Start),
+		/**
+		 * Sets up issues, or gets those the project's remote holds. `everyone`: bd's settings go into the project, in a git
+		 * commit; `me`: git sees nothing. `agents`: instructions for agents go in too. `unseen`: also where the remote didn't
+		 * answer. Answers the files of the commit it made. Refused where a database is there already.
+		 */
+		setUp: method(
+			obj({
+				at: LocationInput,
+				audience: oneOf("everyone", "me"),
+				agents: bool(),
+				name: IdName,
+				unseen: opt(bool()),
+			}),
+			obj({ files: arr(str({ max: 1_000 }), { max: 200 }) }),
+		),
+		/** With whom the issues are shared and what waits, read from the remote now. */
+		sharing: method(obj({ at: LocationInput }), Sharing),
+		/**
+		 * Shares the issues through the git repository `address` and sends them there at once: whoever can read it reads all
+		 * of them, with their history. Refused, and left unshared, where it can't be reached or holds other issues.
+		 */
+		connect: method(obj({ at: LocationInput, address: Address }), Synced),
+		/** Stops sharing; what the remote holds stays there. */
+		disconnect: method(obj({ at: LocationInput })),
+		/**
+		 * Gets and sends (`how`: only one of them). `publish`: the person agreed to the first send, refused without. `keep`:
+		 * after a conflict, whose side stands wherever both changed the same.
+		 */
+		sync: method(
+			obj({
+				at: LocationInput,
+				how: oneOf("both", "get", "send"),
+				publish: opt(bool()),
+				keep: opt(oneOf("mine", "theirs")),
+			}),
+			Synced,
+		),
+		/** Writes a replaced change back, while the field is still what the caller saw (`change.now`). */
+		putBack: method(obj({ at: LocationInput, change: Replaced })),
 	},
 });

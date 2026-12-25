@@ -2,7 +2,7 @@
 
 A [Pi Roam](https://www.npmjs.com/package/@earendil-works/pi-roam) plugin that shows a project's
 [beads](https://github.com/gastownhall/beads) (`bd`) issues beside the conversation: what is in progress now, and every
-issue as a tree. Read only.
+issue as a tree. It also sets up issues in a project and shares them, without a terminal.
 
 ![The Beads pane: two issues in progress over the tree of epics and their children](docs/screenshot.png)
 
@@ -41,9 +41,31 @@ A project's own statuses are drawn by what `bd` counts them as.
 It looks for changes every 15 seconds while in sight and at the end of each agent turn. A look is one small `bd` command; the
 issues are read again only after a change, on Refresh, and every five minutes. Panes on one database share these reads.
 
+## Setting up and sharing
+
+**Where a folder has no issues yet**, the pane sets them up:
+
+- **Everyone on this project** adds a small `.beads` folder in a git commit, and, if you like, instructions for agents.
+  **Just me** leaves git untouched.
+- It never installs git hooks, and refuses where its commit would take along files you haven't committed.
+- If the project's git remote holds issues already, it gets those instead of starting new ones.
+
+**Sharing** (the cloud button) sends and gets issues through a git repository, with the machine's own git access:
+
+- Before the first send it says who will be able to read the issues; nothing is sent by itself.
+- After a sync it lists what came in. Where a later change replaced yours (title, description, status or priority), it says so
+  and can put yours back; `bd` keeps the later one silently.
+- If one side deleted an issue the other changed, the sync stops with nothing lost, and you choose whose version stands, for
+  all such issues of that sync.
+
+An admin can turn changes from the pane off in Pi Roam's Settings, under **Beads**.
+
+**Agents under a name of their own:** changes from the pane carry your Pi Roam name. Set `BEADS_ACTOR` in the environment
+your agents run in, or `bd` puts your git name on their work.
+
 ## Limits
 
-- It changes and syncs nothing: every `bd` call runs with `--readonly --sandbox`.
+- Issues themselves can't be edited here yet; reading runs `bd` with `--readonly --sandbox`.
 - At most 5,000 issues are listed; past that, the closed ones changed longest ago are left out.
 
 ## Develop
@@ -72,9 +94,12 @@ To run your checkout, `pi-roam plugin install <its folder>`, and **Apply** on th
 | --- | --- |
 | `contract.ts` | the issues and the server's methods |
 | `server.ts`, `bd.ts`, `parse.ts` | who may read, running `bd`, reading its JSON |
+| `sharing.ts`, `git.ts`, `address.ts` | setting up, sharing and syncing: the rules, git, addresses |
+| `settings.ts` | the switch that turns changes off |
 | `reader.ts` | the one reader of each database: when to read again |
 | `tree.ts` | the tree, search and in-progress rules, with no I/O |
 | `web.tsx`, `beads-pane.tsx`, `use-issues.ts` | the pane, and when it reads |
+| `start-view.tsx`, `sharing-view.tsx` | setting up, and sharing |
 
 ## Release
 

@@ -9,6 +9,7 @@ import type { ConversationKey, Location } from "@earendil-works/pi-roam/v1/harne
 import {
 	ArrowBackIcon,
 	ChevronRightIcon,
+	CloudSyncIcon,
 	ErrorLine,
 	ExpandMoreIcon,
 	NotAvailable,
@@ -21,7 +22,10 @@ import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type CSSProperties, useCallback, useMemo, useRef, useState } from "react";
 import styles from "./beads.module.css";
 import { Beads, type Gate, type Issue, type IssuesRead } from "./contract.ts";
+import { type BeadsHeld, NOTHING } from "./held.ts";
 import { messages } from "./messages.ts";
+import { SHARING, SharingView, useSharing, Waiting } from "./sharing-view.tsx";
+import { Missing, StartHere } from "./start-view.tsx";
 import {
 	blockersOf,
 	type Index,
@@ -63,8 +67,6 @@ export function BeadsPane({ session, conversation, route }: SidePartProps<string
 	}
 }
 
-const NOTHING = [] as const;
-
 type FolderProps = {
 	readonly session: SessionId;
 	readonly conversation: ConversationKey;
@@ -88,8 +90,6 @@ function FolderIssues(props: FolderProps) {
 			return <Issues {...props} beads={hold.held.plain} />;
 	}
 }
-
-type BeadsHeld = Extract<ReturnType<typeof useHeld<typeof Beads, typeof NOTHING>>, { kind: "ready" }>["held"]["plain"];
 
 function Issues({
 	session,
@@ -121,6 +121,7 @@ function Issues({
 	});
 	const issues = value?.kind === "issues" ? value.issues : undefined;
 	const index = useMemo(() => indexOf(issues ?? []), [issues]);
+	const { sharing, ask } = useSharing(beads, location, pane, issues !== undefined);
 	// The lists stay mounted under a shown issue, so Back finds the search, the open rows and the scroll as they were.
 	return (
 		<div className={styles.pane} data-beads-pane="" ref={pane}>
@@ -131,10 +132,12 @@ function Issues({
 					{t("refresh")}
 				</Button>
 			) : null}
-			{value?.kind === "none" ? <Text className={styles.note}>{t("none", location.folder)}</Text> : null}
+			{value?.kind === "missing" ? <Missing onRetry={refresh} /> : null}
+			{value?.kind === "none" ? <StartHere beads={beads} location={location} onDone={refresh} /> : null}
 			{issues === undefined ? null : (
 				<>
 					<div className={styles.lists} hidden={picked !== undefined}>
+						<Waiting onOpen={() => onPick(SHARING)} sharing={sharing.value} />
 						<Lists
 							cut={value?.kind === "issues" && value.cut}
 							index={index}
@@ -143,7 +146,20 @@ function Issues({
 							onRefresh={refresh}
 						/>
 					</div>
-					{picked === undefined ? null : (
+					{picked === SHARING ? (
+						<SharingView
+							beads={beads}
+							error={sharing.error}
+							location={location}
+							onBack={() => onPick(undefined)}
+							onChange={() => {
+								refresh();
+								ask();
+							}}
+							sharing={sharing.value}
+						/>
+					) : null}
+					{picked === undefined || picked === SHARING ? null : (
 						<Detail
 							beads={beads}
 							id={picked}
@@ -195,9 +211,20 @@ function Lists({
 					<h3 className={styles.heading}>
 						{t("inProgress")} <span className={styles.count}>{working.length}</span>
 					</h3>
-					<IconButton aria-label={t("refresh")} hierarchy="tertiary" onClick={onRefresh}>
-						<RefreshIcon />
-					</IconButton>
+					<div className={styles.tools}>
+						<IconButton
+							aria-label={t("sharing")}
+							data-beads-sharing-open=""
+							hierarchy="tertiary"
+							onClick={() => onPick(SHARING)}
+							title={t("sharing")}
+						>
+							<CloudSyncIcon />
+						</IconButton>
+						<IconButton aria-label={t("refresh")} hierarchy="tertiary" onClick={onRefresh} title={t("refresh")}>
+							<RefreshIcon />
+						</IconButton>
+					</div>
 				</div>
 				{working.length === 0 ? <Text className={styles.note}>{t("nothingInProgress")}</Text> : null}
 				<ul className={styles.list}>

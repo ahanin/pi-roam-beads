@@ -1,12 +1,14 @@
 // The beads plugin on the page: the Beads pane, a side entry of a session view, and its texts.
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { type RouteShape, TaskAltIcon } from "@earendil-works/pi-roam/v1/web";
+import { type RouteShape, TaskAltIcon, thingPage } from "@earendil-works/pi-roam/v1/web";
 import { SessionParts, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
 import { BeadsPane } from "./beads-pane.tsx";
+import { SettingsKind } from "./contract.ts";
 import { BeadsPaneToken } from "./contract.web.ts";
 import { messages } from "./messages.ts";
+import { SETTINGS_READ, SettingsPart } from "./settings-part.tsx";
 
-/** The pane's piece of the address: the issue it shows, or none (the lists). */
+/** The pane's piece of the address: the issue it shows, sharing, or none (the lists). */
 const issueRoute: RouteShape<string | undefined> = {
 	parse: ([id, ...inner]) => ({ value: id, inner }),
 	format: (id) => (id === undefined ? [] : [id]),
@@ -24,5 +26,11 @@ export default defineFacet((_host, self) => {
 			keepMounted: true,
 		}),
 	]);
+	thingPage(self, SettingsKind, {
+		title: messages.message("settingsTitle"),
+		icon: TaskAltIcon,
+		views: [],
+		settings: { component: SettingsPart, read: SETTINGS_READ },
+	});
 	self.contribute(Translations, messages.translations);
 });

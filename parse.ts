@@ -1,7 +1,7 @@
 // bd's JSON as the contract's issues. bd answers a bare array or `{ issues: [...] }` depending on its version and
 // flags; both are read, and fields it leaves out take their empty values.
 import type { EpochMs } from "@earendil-works/pi-roam/v1";
-import { type Category, type Gate, ISSUES_MAX, type Issue, type IssueTexts, TEXT_MAX } from "./contract.ts";
+import { type Category, type Field, type Gate, ISSUES_MAX, type Issue, type IssueTexts, TEXT_MAX } from "./contract.ts";
 
 /** What is read of an issue as bd writes it, unchecked. */
 type Row = {
@@ -34,7 +34,20 @@ type Row = {
 		| "built_in_statuses"
 		| "custom_statuses"
 		| "commit"
-		| "database_path"]?: unknown;
+		| "database_path"
+		| "branch"
+		| "url"
+		| "revision"
+		| "peers"
+		| "Peer"
+		| "Status"
+		| "LocalAhead"
+		| "LocalBehind"
+		| "ReachError"
+		| "IssueID"
+		| "DiffType"
+		| "OldValue"
+		| "NewValue"]?: unknown;
 };
 
 const isRow = (value: unknown): value is Row => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -136,7 +149,7 @@ export function parseStatuses(json: string): Map<string, Category> {
 }
 
 /** One text field of an answer that is a single object; `undefined` where it isn't there. */
-export function parseField(json: string, field: "commit" | "database_path"): string | undefined {
+export function parseField(json: string, field: "commit" | "database_path" | "branch"): string | undefined {
 	const value: unknown = JSON.parse(json);
 	return (isRow(value) && text(value[field], 4_000)) || undefined;
 }
@@ -152,4 +165,73 @@ export function parseShow(json: string): IssueTexts | undefined {
 		notes: text(row.notes, TEXT_MAX),
 		closeReason: text(row.close_reason, TEXT_MAX),
 	};
+}
+
+/** `bd dolt remote list --json`'s answer. */
+export function parseRemotes(json: string): { name: string; url: string }[] {
+	const rows: unknown = JSON.parse(json);
+	return (Array.isArray(rows) ? rows.filter(isRow) : [])
+		.map((row) => ({ name: text(row.name, 200), url: text(row.url, 1_000) }))
+		.filter(({ name, url }) => name !== "" && url !== "");
+}
+
+/** `bd federation status --json`'s answer on remote `name`: the changes waiting each way, and why it didn't answer. */
+export function parseStanding(
+	json: string,
+	name: string,
+): { readonly waiting: { readonly send: number; readonly get: number }; readonly error: string } | undefined {
+	const value: unknown = JSON.parse(json);
+	const peers = isRow(value) && Array.isArray(value.peers) ? value.peers.filter(isRow) : [];
+	for (const peer of peers) {
+		if (!isRow(peer.Status) || peer.Status.Peer !== name) continue;
+		// -1 where bd couldn't tell.
+		const count = (each: unknown) => (typeof each === "number" && each > 0 ? Math.floor(each) : 0);
+		return {
+			waiting: { send: count(peer.Status.LocalAhead), get: count(peer.Status.LocalBehind) },
+			error: text(peer.ReachError, 4_000),
+		};
+	}
+	return undefined;
+}
+
+/** The fields bd compares, as text. */
+export type Values = { readonly [Name in Field]: string };
+
+/** One issue's difference between two states: its values in each, none where it isn't in it. */
+export type Difference = {
+	readonly id: string;
+	readonly title: string;
+	readonly kind: "added" | "modified" | "removed";
+	readonly from: Values | undefined;
+	readonly to: Values | undefined;
+};
+
+/** bd leaves out what is empty, and a priority of 0 counts as that. */
+const valuesOf = (row: Row): Values => ({
+	title: text(row.title, 1_000),
+	description: text(row.description, TEXT_MAX),
+	status: text(row.status, 60),
+	priority: String(typeof row.priority === "number" ? row.priority : 0),
+});
+
+/** `bd diff --json`'s answer; without a difference bd writes a sentence instead of JSON. */
+export function parseDiff(json: string): Difference[] {
+	if (/^\s*(No changes\b|$)/.test(json)) return [];
+	const rows: unknown = JSON.parse(json);
+	return (Array.isArray(rows) ? rows.filter(isRow) : []).flatMap((row): Difference[] => {
+		const id = text(row.IssueID, 200);
+		const from = isRow(row.OldValue) ? valuesOf(row.OldValue) : undefined;
+		const to = isRow(row.NewValue) ? valuesOf(row.NewValue) : undefined;
+		if (id === "" || (from === undefined && to === undefined)) return [];
+		const kind = from === undefined ? "added" : to === undefined ? "removed" : "modified";
+		return [{ id, title: (to ?? from)?.title ?? "", kind, from, to }];
+	});
+}
+
+/** `bd show <id> --json`'s answer as a write needs it: its revision and the fields bd compares. */
+export function parseRevision(json: string): { readonly revision: string; readonly values: Values } | undefined {
+	const [row] = rowsOf(json);
+	// A decimal in a string: too large for a number.
+	const revision = row === undefined ? "" : text(row.revision, 40);
+	return row === undefined || !/^-?\d+$/.test(revision) ? undefined : { revision, values: valuesOf(row) };
 }

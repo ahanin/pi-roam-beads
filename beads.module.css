@@ -9,7 +9,8 @@
 }
 
 .lists,
-.detail {
+.detail,
+.page {
 	display: flex;
 	flex: 1 1 0;
 	flex-direction: column;
@@ -23,7 +24,8 @@
 }
 
 .lists > *,
-.detail > * {
+.detail > *,
+.page > * {
 	flex: none;
 }
 
@@ -39,6 +41,14 @@
 
 .start {
 	align-self: flex-start;
+}
+
+.tools,
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
 }
 
 .head {
@@ -261,4 +271,55 @@ button.chevron {
 	.chevron {
 		inline-size: 2rem;
 	}
+}
+
+/* A form's part: its label over its control and what it does. */
+.part {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	min-inline-size: 0;
+	margin: 0;
+	padding: 0;
+	border: none;
+}
+
+.line {
+	display: block;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	overflow-wrap: anywhere;
+}
+
+.address {
+	font: var(--semantic-typography-code-secondary);
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+/* Something to know before going on, or a question that waits. */
+.notice {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-fill-secondary-warning);
+	color: var(--semantic-color-text-on-secondary-fill-warning);
+	overflow-wrap: anywhere;
+}
+
+/* What waits to be sent or got: one quiet line that opens sharing. */
+.waiting {
+	align-self: flex-start;
+	padding: 0;
+	border: none;
+	background: transparent;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	text-align: start;
+	text-decoration: underline;
+	cursor: pointer;
+	min-block-size: var(--semantic-dimension-size-small);
 }

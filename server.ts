@@ -18,14 +18,19 @@ import type { LocationInput } from "@earendil-works/pi-roam/v1/harness";
 import { callerOfPrincipal, type ExecutionEnv, givesTo, placedFolder, Things } from "@earendil-works/pi-roam/v1/server";
 import { MachineConnections, type MachineHost, reachMachine } from "@earendil-works/pi-roam/v1/server/environments";
 import { placeReachNow } from "@earendil-works/pi-roam/v1/server/files";
-import { commitOf, databaseOf, listIssues, showIssue } from "./bd.ts";
+import { commitOf, databaseOf, installed, listIssues, showIssue } from "./bd.ts";
 import { Beads } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { Reader } from "./reader.ts";
+import { SettingsStore, serveSettings } from "./settings.ts";
+import { connect, disconnect, putBack, type Site, setUp, sharingOf, startOf, sync } from "./sharing.ts";
 
 export default defineFacet((host) => {
 	// Shared by every session: who may read is checked at each call, before it.
 	const reader = new Reader();
+	/** The folders where a setup or a sync runs: a second one waits for no one, it is refused. */
+	const busy = new Set<string>();
+	serveSettings(host);
 	host.serve(
 		Beads,
 		({ session }, principal, _admitted, self) => {
@@ -36,7 +41,7 @@ export default defineFacet((host) => {
 			const placed = async (
 				{ machine, folder }: LocationInput,
 				ctx: Ctx,
-			): Promise<{ readonly env: ExecutionEnv; readonly folder: FolderPath }> => {
+			): Promise<{ readonly env: ExecutionEnv; readonly folder: FolderPath; readonly home: FolderPath }> => {
 				const reach = await placeReachNow(things, { workspace: session, machine }, caller, ctx);
 				if (reach.kind === "none") throw forbidden(reach.denial.text, { message: reach.denial.message });
 				if (reach.kind === "read")
@@ -52,11 +57,33 @@ export default defineFacet((host) => {
 				const full = await placedFolder(on.env, folder, ctx);
 				if (!full.ok)
 					throw invalid("args", `beads: no folder ${folder}`, { message: messages.message("noFolder", folder) });
-				return { env: on.env, folder: full.value };
+				return { env: on.env, folder: full.value, home: on.home };
+			};
+			const settings = self.get(SettingsStore, {});
+			/** Whether the caller may change anything: a person, while the switch in Settings is on. */
+			const mayChange = async (ctx: Ctx) => principal.kind === "person" && (await settings.changes({}, ctx));
+			/** Runs a change at `at`, one at a time in a folder, for a caller who may make it. */
+			const changing = async <T>(
+				at: LocationInput,
+				change: (site: Site, home: FolderPath) => Promise<T>,
+				ctx: Ctx,
+			): Promise<T> => {
+				if (principal.kind !== "person" || !(await mayChange(ctx)))
+					throw forbidden("beads: changes are off", { message: messages.message("changesOff") });
+				const { env, folder, home } = await placed(at, ctx);
+				const key = `${at.machine}\n${folder}`;
+				if (busy.has(key)) throw invalid("args", "beads: busy", { message: messages.message("busy") });
+				busy.add(key);
+				try {
+					return await change({ env, folder, actor: principal.name }, home);
+				} finally {
+					busy.delete(key);
+				}
 			};
 			return {
 				list: async ({ at, known, fresh }, ctx) => {
 					const { env, folder } = await placed(at, ctx);
+					if (known === undefined && !(await installed(env, folder, ctx))) return { kind: "missing" };
 					const snapshot = await reader.read(
 						{
 							machine: at.machine,
@@ -75,6 +102,37 @@ export default defineFacet((host) => {
 				show: async ({ at, id }, ctx) => {
 					const { env, folder } = await placed(at, ctx);
 					return showIssue(env, folder, id, ctx);
+				},
+				start: async ({ at }, ctx) => {
+					const { env, folder, home } = await placed(at, ctx);
+					const { origin: _origin, root, ...start } = await startOf(env, folder, home, ctx);
+					return { ...start, root: root as FolderPath, mayChange: await mayChange(ctx) };
+				},
+				setUp: async ({ at, audience, agents, name, unseen }, ctx) =>
+					changing(
+						at,
+						async (site, home) => {
+							if ((await databaseOf(site.env, site.folder, ctx)) !== undefined)
+								throw invalid("args", "beads: set up already", { message: messages.message("alreadySetUp") });
+							const files = await setUp(site, home, { audience, agents, name, unseen: unseen ?? false }, ctx);
+							return { files: files.slice(0, 200) };
+						},
+						ctx,
+					),
+				sharing: async ({ at }, ctx) => {
+					const { env, folder } = await placed(at, ctx);
+					return sharingOf(env, folder, await mayChange(ctx), ctx);
+				},
+				connect: async ({ at, address }, ctx) => changing(at, (site) => connect(site, address, ctx), ctx),
+				disconnect: async ({ at }, ctx) => {
+					await changing(at, (site) => disconnect(site, ctx), ctx);
+					return null;
+				},
+				sync: async ({ at, how, publish, keep }, ctx) =>
+					changing(at, (site) => sync(site, { how, publish: publish ?? false, keep }, ctx), ctx),
+				putBack: async ({ at, change }, ctx) => {
+					await changing(at, (site) => putBack(site, change, ctx), ctx);
+					return null;
 				},
 			};
 		},
