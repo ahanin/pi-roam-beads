@@ -1,6 +1,6 @@
 {
 	"name": "pi-roam-beads",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "Beads (bd) issues beside the conversation in Pi Roam: what is in progress, and every issue as a tree.",
 	"keywords": [
 		"pi-roam",
