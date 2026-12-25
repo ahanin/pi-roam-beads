@@ -60,7 +60,7 @@ it("sets up a project, shares it, and gets another's change", { skip, timeout: 4
 			{ workspace: home.workspace, name: "Errands", input: {}, by },
 			ctx,
 		);
-		return `/w/${pi}/${home.workspace}/${session.workspace}/-/~side/roamer.beads.issues?app=pi.coding.app`;
+		return `/w/${pi}/${home.workspace}/${session.workspace}/-/~side/ahanin.beads.issues?app=pi.coding.app`;
 	}, context);
 	const shot = async (name: string) => {
 		if (shots !== undefined) await browser.screenshot(join(shots, `${name}.png`));

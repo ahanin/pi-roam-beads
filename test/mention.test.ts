@@ -69,7 +69,7 @@ it("hands a mentioned and a pasted issue to the agent", { skip, timeout: 400_000
 		const place = { workspace: made.home, name: "Errands", input: { model }, by };
 		return sessionOf((await makeWorkspace(things, SessionWorkspace, place, ctx)).workspace);
 	}, context);
-	await page.open(`/w/${made.pi}/${made.home}/${session}/-/~side/roamer.beads.issues/${glue}?app=pi.coding.app`);
+	await page.open(`/w/${made.pi}/${made.home}/${session}/-/~side/ahanin.beads.issues/${glue}?app=pi.coding.app`);
 
 	const composer = '[contenteditable="true"]';
 	const detail = `[data-beads-detail="${glue}"]`;

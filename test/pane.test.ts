@@ -65,7 +65,7 @@ it("shows what is in progress, the tree, and an issue alone", { skip, timeout: 6
 			{ workspace: home.workspace, name: "Errands", input: {}, by },
 			ctx,
 		);
-		return `/w/${pi}/${home.workspace}/${session.workspace}/-/~side/roamer.beads.issues?app=pi.coding.app`;
+		return `/w/${pi}/${home.workspace}/${session.workspace}/-/~side/ahanin.beads.issues?app=pi.coding.app`;
 	}, context);
 	await page.open(path);
 
@@ -101,7 +101,7 @@ it("shows what is in progress, the tree, and an issue alone", { skip, timeout: 6
 	await browser.click(`${row(child)} button`);
 	await browser.settled(`[data-beads-detail="${child}"] em`);
 	assert.match(await browser.text("[data-beads-detail] [data-beads-back]"), /All issues/);
-	assert.ok((await browser.evaluate<string>("location.pathname")).endsWith(`/~side/roamer.beads.issues/${child}`));
+	assert.ok((await browser.evaluate<string>("location.pathname")).endsWith(`/~side/ahanin.beads.issues/${child}`));
 	await browser.back();
 	await browser.settled(row(hidden));
 

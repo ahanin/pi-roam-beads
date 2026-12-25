@@ -1,6 +1,6 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
-	"name": "roamer.beads",
+	"name": "ahanin.beads",
 	"version": "0.1.0",
 	"title": "Beads",
 	"description": "A session's beads (bd) issues beside the conversation: what is in progress, and every issue as a tree with its details. Sets up issues in a project and shares them through its git repository.",
