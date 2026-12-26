@@ -86,9 +86,11 @@ function Searching({ beads, at, ...props }: Props & { readonly beads: BeadsHeld;
 			if (read.kind !== "issues") return [];
 			last.current = read;
 			const listed = new Set(read.issues.map((issue) => issue.id));
-			// History is searched by bd, from three letters.
+			// History is searched by bd, for words from three letters. Without its answer the list's matches still show.
+			const words = query.slice(0, 200);
+			const none = { issues: [] };
 			const found =
-				wordsInTexts(query).length === 0 ? [] : (await beads.find({ at, words: query.slice(0, 200) }, ctx)).issues;
+				wordsInTexts(words).length === 0 ? [] : (await beads.find({ at, words }, ctx).catch(() => none)).issues;
 			return [...read.issues, ...found.filter((issue) => !listed.has(issue.id))]
 				.flatMap((issue) => itemOf(issue, at, query))
 				.sort((a, b) => b.score - a.score || a.label.localeCompare(b.label))

@@ -208,6 +208,22 @@ it("asks again after a failure, by itself", options, async () => {
 	);
 });
 
+it("offers the list's issues for @ while the search of history fails", options, async () => {
+	const { open } = await project([row("t-open", { title: "Buy stamps" }), closed("t-old", { title: "Old stamps" })]);
+	await open("");
+	await until("the list", there("[data-beads-pane] [data-beads-issue]"));
+	const offered = (words: string) =>
+		`[...document.querySelectorAll('[role="option"]')].some((each) => each.textContent.includes("${words}"))`;
+	writeFileSync(failing, "stamps");
+	try {
+		await page.browser.click('[contenteditable="true"]');
+		await page.browser.type('[contenteditable="true"]', "@stamps");
+		await until("the open issue offered", offered("Buy stamps"));
+	} finally {
+		writeFileSync(failing, "");
+	}
+});
+
 it("follows changes of a database without files to watch", options, async () => {
 	const { bd, open } = await project([row("t-open"), closed("t-old")]);
 	writeFileSync(served, "");

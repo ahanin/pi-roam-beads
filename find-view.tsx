@@ -259,7 +259,8 @@ export function FindPage({
 			<div className={styles.actions}>
 				<output className={styles.line} data-beads-count={count}>
 					{partial ? t("atLeast", t("foundCount", count)) : t("foundCount", count)}
-					{inTexts.looking || history.loading ? ` ${t("lookingInTexts")}` : null}
+					{inTexts.looking ? ` ${t("lookingInTexts")}` : null}
+					{history.loading ? ` ${t("loadingClosed")}` : null}
 				</output>
 				<KeepView filter={filter} kept={kept} narrowed={narrowed} views={views} />
 			</div>

@@ -140,6 +140,16 @@ it("rests between its reads while somebody writes all the time, and reads only w
 	assert.deepEqual(page.browser.errors, []);
 });
 
+it("says that closed issues load, not that it looks in texts", options, async () => {
+	await open("/all");
+	await choose("closed");
+	await until(
+		"the words",
+		`document.querySelector("output[data-beads-count]").innerText.includes("loading closed issues")`,
+	);
+	assert.doesNotMatch(await page.browser.text("[data-beads-all]"), /looking in texts/);
+});
+
 it("reads everything that shows again after Refresh", options, async () => {
 	await open("/all");
 	await choose("closed");
