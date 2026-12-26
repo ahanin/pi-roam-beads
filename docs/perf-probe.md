@@ -1,0 +1,45 @@
+# Can bd page the pane's data? An exploratory probe
+
+**Recommendation:** page a shared, rebuildable view, not repeated `bd list` calls. On embedded bd 1.4.2 a limit bounds the number of returned rows but does not give a stable continuation. A commit is useful for invalidation but is neither a complete working-set revision nor a stream of changes.
+
+This is preliminary evidence for prb-nvf.2, not its version matrix or the prb-nvf.1 release benchmark. Tested 1.4.2 (581c4b783), local embedded Dolt, Linux x86_64, Xeon E3-1245 v5. No proxy, remote machine, older 1.4 release, large store or controlled load tested. All observations below are from a disposable repository.
+
+## Small control and cost
+
+In an empty temporary folder: `git init -q`, `bd init --non-interactive -p probe -q`, `bd import -i rows.jsonl`. Six priority-2 tasks, `probe-001` through `probe-006`, imported in order 3,2,6,4,5,1. Title `Issue N`, created at UTC midnight on January N 2026, all updated January 6 at midnight. In ID order: open, closed, in_progress, deferred, blocked, open. Only 1's description (`first needle`) and 3's notes (`second needle`) nonempty. Reads used `bd --readonly --sandbox --json`. Timed five consecutive fresh subprocesses per command with Python monotonic wall time through stdout capture, before parsing, after import; nearest-rank p95 is the maximum. Warm filesystem, not five cold starts.
+
+| Command | p50 ms | p95 ms | stdout bytes |
+| --- | ---: | ---: | ---: |
+| `where` | 131 | 147 | 149 |
+| `vc status` | 139 | 153 | 94 |
+| `statuses` | 138 | 144 | 999 |
+| `blocked` | 146 | 158 | 3 |
+| `ready --limit 0 --brief` | 215 | 233 | 569 |
+| `list --flat --brief --include-gates --all --limit 0` | 241 | 245 | 1758 |
+| same without `--all` | 227 | 237 | 1432 |
+| same without `--all`, limit 2 | 226 | 324 | 572 |
+| `count --by-status` | 145 | 164 | 339 |
+| `query '(title="needle" OR description="needle" OR notes="needle")' --all --limit 0` | 139 | 151 | 641 |
+| all-row list above without `--brief` | 212 | 236 | 1823 |
+
+The current `reader.ts` / `bd.ts` cold path uses the first six commands sequentially (six calls, 3,572 stdout bytes here); unchanged warm reads within the cache interval need just `vc status`. The full list is read **before** `parse.ts` truncates. Limiting rows cut transfer here, not reliably latency. The control cannot establish scan complexity. After the deletion and metadata tests below, five `bd --sandbox update probe-001 --title ...` calls on four rows took p50/p95 1065/1354 ms alone, 1002/1327 when started 50 ms after launching `vc status`, 1521/1564 after launching `list --flat --brief --limit 2`. No failures; too noisy to attribute differences solely to locking.
+
+## What the CLI actually returned
+
+- `list --flat --brief --limit 0` omitted only closed on this fixture. With `--sort id --limit 2` it returned 1 and 3. Adding `--offset 1` failed: sorting requires fetching the full result set. Without sorting, both list and query rejected offset as proxy-only. `query 'id>"probe-003"'` rejected the operator. Quoted `id="probe-00*"` matched, but is a prefix filter, not a range cursor. `list --max-rows 2 --limit 0` failed with exit 2, not a page. `bd sql` rejected a SELECT as unsupported in embedded mode. Do not assume proxy capabilities or read Dolt internals.
+- `--created-before` and `--created-after` both excluded a row exactly at the given timestamp. A timestamp alone loses ties; the initial six rows also shared `updated_at`. `--id probe-001,probe-006` after deleting 6 returned just 1. Useful for hydrating a bounded group, not discovering changes.
+- `count --by-status` returned total 6 and all five **stored** status groups. `blocked` returned `[]` even with one stored blocked issue. In a later test adding a gate and making 1 depend on 3, `list --include-gates` included the gate while default list omitted it; 1 remained open with its edge in brief JSON and appeared in `blocked`. Do not substitute stored counts for derived standing, filtered totals or progress. `ready` has a limit, `blocked` advertises no limit. Check custom categories, deferred time transitions and gate scope separately.
+- The table's query found 1 and 3, returning issue bodies, not just IDs. `search` help describes title/ID matching by default; it is not equivalent. Keep the pane's AND across words and OR across title/description/notes; check parity including escaping and case before indexing text.
+
+## Changes and omissions
+
+- `--dolt-auto-commit off update probe-001 --status in_progress` moved open/in_progress counts from 2/1 to 1/2 with **identical** branch and commit in `vc status`. A normal update back to open advanced HEAD.
+- After `delete --force probe-006`, `diff <old-hash> <new-hash>` reported `DiffType: removed` and `NewValue: null`. `list --all --updated-after 2026-01-07` showed 1, no deletion. `diff HEAD~1 HEAD` rejected that ref. Adding a comment then a label to 1 advanced HEAD twice but each hash-pair diff printed “No changes” even with `--json`. Brief list showed both changes and the same issue update timestamp. Diff alone cannot maintain a replica.
+- `events tail --since 0` warned the journal was disabled and returned no records. Deleting 5 with `BD_EVENTS_JOURNAL=1` on the writer produced seq 1, `op: delete`, `issue: null`. Per `bd events --help`, retention, branch/replica scope, merges/pulls and raw DML prevent relying on this alone. Do not enable it on behalf of users. `list --watch` is documented as a pretty display, not a replay contract.
+
+## Proposed read contract and costs
+
+1. Keep one serialized reader per machine and resolved database, isolating branches and permission scopes. Use only authorized `bd` calls for data and writes. `page({scope, filter, order, cursor?, limit})` returns `{revision, rows, next?, counts, complete, stale}`. Counts carry exact/partial provenance. Use a server-issued cursor bound to query, revision and last total-order key (ID as final tie-breaker). Reject stale cursors with an explicit restart. Resolve missing parents/links in bounded ID batches, distinguishing unavailable from known deleted. Serve search and relations against the same generation.
+2. Cold: bounded active brief list first, with gates, no `--all`; present a provisional subset, not a claim about global ordering or totals. Build active order, reverse edges and derived counts privately; page the published generation. Read closed history/text only on demand. Avoid persisting full bodies by default. A backing index costs O(rows + edges + indexed text) space and at least linear input for a full rebuild. Evict inactive generations; measure rebuild, peak memory and disk separately. A bounded result does not bound bd's own work.
+3. **Open feasibility gate:** test partitioned active reads with capped creation windows, overlapping boundaries and deduplication, splitting overflowing windows. For equal timestamps, investigate disjoint quoted ID-prefix partitions plus exact IDs (prove alphabet, completeness, query scope and byte limits first). Such splitting may repeatedly scan the store; do not ship it based on this probe. Neither unlimited JSON then slicing nor growing `--limit` is bounded paging. If exhaustive partitioning or bounded derived standing cannot be verified, report partial coverage and require a supported upstream iterator or separately evaluated streaming rebuild before claiming complete navigation. Never enumerate all history on ordinary active reads.
+4. Invalidate on local writes, external hints and branch/HEAD changes; coalesce bursts, prioritize writers, and share probes across panes. Journal/diff may narrow work, not certify completeness. Compare signals before and after a build, discard/retry on drift with bounded retries, and publish rows and counts atomically under a new local revision. A missing commit is **unknown**, not equality. Keep last good data marked stale on failure. Revalidate visible IDs and counts on resume and a bounded schedule even without a signal; reconcile membership, edges, removals and deferred readiness in rotating partitions. Only infer removal from a successful complete check of the relevant scope. Never claim transactional isolation across CLI calls. Measure missed-signal latency separately; idle polling alone at two calls per 20 seconds cannot guarantee five-second detection.
