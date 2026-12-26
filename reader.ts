@@ -17,6 +17,9 @@ const REST_MS = 100;
 /** What follows a read begins this long after it: a change is often followed by another, and by looks people wait for. */
 const SETTLE_MS = 1_500;
 
+/** The longest rest between two rounds. */
+const LASTED_MS = 30_000;
+
 /** What follows a look is given up this long after the last one: nobody shows it. */
 const UNWATCHED_MS = 3 * 60_000;
 
@@ -189,8 +192,11 @@ export class Reader {
 			told = this.#now();
 			for (const source of entry.sources.values()) source.published?.(entry.snapshot!.version);
 		};
+		// Another round rests as long as the one before took, so steady writes leave bd to the writers half the time.
+		let lasted = 0;
 		do {
-			await this.#rest(SETTLE_MS);
+			await this.#rest(Math.max(SETTLE_MS, Math.min(lasted, LASTED_MS)));
+			const began = this.#now();
 			entry.again = false;
 			entry.touched.clear();
 			const steps = complete(() => entry.snapshot!, entry.touched, BACKGROUND_CONTEXT);
@@ -210,6 +216,7 @@ export class Reader {
 				commit(entry, value(entry.snapshot!));
 				if (this.#now() - told >= TOLD_MS) tell();
 			}
+			lasted = this.#now() - began;
 			if (entry.snapshot?.version !== before) tell();
 		} while (entry.again);
 	}

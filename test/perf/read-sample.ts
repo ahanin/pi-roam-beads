@@ -7,13 +7,14 @@ import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { NodeExecutionEnv } from "@earendil-works/pi-roam/v1/server";
 import { listIssues } from "../../active.ts";
 import { commitOf, databaseOf } from "../../bd.ts";
+import { completion } from "../../complete.ts";
 import { answerOf } from "../../delta.ts";
 import { findIssues } from "../../pages.ts";
 import { Reader, type Source } from "../../reader.ts";
-import type { Metric } from "./budgets.ts";
+import type { Metric, Reported } from "./budgets.ts";
 import { type Fixture, needle } from "./fixtures.ts";
 export async function measure(fixture: Fixture, folder: string, rep: number) {
-	const emit = (metric: Metric, value: number) => console.log(JSON.stringify({ fixture, metric, value }));
+	const emit = (metric: Metric | Reported, value: number) => console.log(JSON.stringify({ fixture, metric, value }));
 	const env = new NodeExecutionEnv({ cwd: folder });
 	const exec = env.exec.bind(env);
 	const rss = join(folder, `rss-${rep}`);
@@ -50,6 +51,7 @@ export async function measure(fixture: Fixture, folder: string, rep: number) {
 		database: (c) => databaseOf(env, folder, c),
 		state: (c) => commitOf(env, folder, c),
 		list: (c, had) => listIssues(env, folder, c, had),
+		complete: (held, touched, c) => completion(env, folder, held, touched, c),
 	};
 
 	const reader = new Reader();
@@ -66,11 +68,50 @@ export async function measure(fixture: Fixture, folder: string, rep: number) {
 	};
 	const cold = await look("cold");
 	assert.equal((await look("warm")).version, cold.version);
+	/** What follows the last look, until it is done; only a large store's is reported. */
+	const behind = async (phase: "cold" | "edit") => {
+		commands = bytes = enumerated = 0;
+		const start = performance.now();
+		await reader.idle();
+		if (cold.large !== true) return;
+		emit(`${phase}BackgroundMs`, performance.now() - start);
+		emit(`${phase}BackgroundCommands`, commands);
+		emit(`${phase}BackgroundRows`, enumerated);
+		emit(`${phase}BackgroundBytes`, bytes);
+	};
+	const current = async () => (await reader.read(source, false, context))!.snapshot;
+	await behind("cold");
+	const whole = await current();
 	const title = `Edited ${rep}`;
 	execFileSync("bd", ["update", "perf-00001", "--title", title], { cwd: folder, stdio: "pipe" });
 	const changed = await look("refresh");
 	assert.equal(changed.issues.find((i) => i.id === "perf-00001")?.title, title);
-	emit("editBytes", Buffer.byteLength(JSON.stringify(answerOf(changed, cold.version))));
+	emit("editBytes", Buffer.byteLength(JSON.stringify(answerOf(changed, whole.version))));
+	await behind("edit");
+	// An open issue the first look didn't have.
+	const first = new Set(cold.issues.map((issue) => issue.id));
+	const outside = (await current()).issues.find((issue) => issue.category !== "done" && !first.has(issue.id));
+	/** Milliseconds from a write's success until the reader has it, the wait for a pane's signal left out. */
+	const visible = async (metric: Reported, args: string[], shows: (labels: string[], title: string) => boolean) => {
+		execFileSync("bd", args, { cwd: folder, stdio: "pipe" });
+		const written = performance.now();
+		const has = (issues: readonly { id: string; labels: string[]; title: string }[]) => {
+			const issue = issues.find((each) => each.id === outside!.id);
+			return issue !== undefined && shows(issue.labels, issue.title);
+		};
+		if (!has((await current()).issues)) {
+			await reader.idle();
+			assert.ok(has((await current()).issues), `${metric}: not read`);
+		}
+		emit(metric, performance.now() - written);
+		await reader.idle();
+	};
+	if (outside !== undefined) {
+		const name = `Outside ${rep}`;
+		await visible("outsideVisibleMs", ["update", outside.id, "--title", name], (_, title) => title === name);
+		const label = `seen-${rep}`;
+		await visible("outsideLabelVisibleMs", ["label", "add", outside.id, label], (labels) => labels.includes(label));
+	}
 	const start = performance.now();
 	commands = bytes = enumerated = 0;
 	const found = await findIssues(env, folder, ["needle"], context, undefined, changed.statuses);
