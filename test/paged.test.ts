@@ -12,6 +12,8 @@ import { ACTIVE_PAGE, listIssues } from "../active.ts";
 import { PAGE_BYTES } from "../bd.ts";
 import type { Issue } from "../contract.ts";
 import { activePage } from "../pages.ts";
+import { indexOf, pathOf } from "../tree.ts";
+import { rows } from "./perf/fixtures.ts";
 
 const installed = spawnSync("bd", ["version"]).status === 0;
 
@@ -33,7 +35,7 @@ const links = (id: string, ...to: (readonly [string, string])[]) => ({
 	dependencies: to.map(([on, type]) => ({ issue_id: id, depends_on_id: on, type, created_at: time(0) })),
 });
 
-function store(rows: object[], extra: (bd: (...args: string[]) => string) => void = () => {}) {
+function store(imported: object[], extra: (bd: (...args: string[]) => string) => void = () => {}) {
 	const folder = mkdtempSync(join(tmpdir(), "pi-beads-paged-"));
 	const bd = (...args: string[]) => execFileSync("bd", args, { cwd: folder, encoding: "utf8", stdio: "pipe" }).trim();
 	execFileSync("git", ["init", "-q"], { cwd: folder });
@@ -41,7 +43,7 @@ function store(rows: object[], extra: (bd: (...args: string[]) => string) => voi
 	bd("config", "set", "status.custom", "a1:active,w1:wip,f1:frozen,d1:done");
 	execFileSync("bd", ["import", "-"], {
 		cwd: folder,
-		input: `${rows.map((each) => JSON.stringify(each)).join("\n")}\n`,
+		input: `${imported.map((each) => JSON.stringify(each)).join("\n")}\n`,
 		stdio: "pipe",
 		maxBuffer: 32 * 1024 * 1024,
 	});
@@ -62,7 +64,7 @@ async function everything({ env, folder }: Store) {
 		assert.ok(page.issues.length <= 2 * 100, `${page.issues.length} on one page`);
 		for (const issue of page.issues) all.set(issue.id, issue);
 		next = page.next;
-		assert.ok(++pages < 30, "pages that end");
+		assert.ok(++pages < 80, "pages that end");
 	}
 	return { first, all };
 }
@@ -213,6 +215,42 @@ describe("a store larger than a page", { skip: !installed }, () => {
 			assert.ok(most <= PAGE_BYTES, `${most} bytes from one command`);
 		} finally {
 			rmSync(dense.folder, { recursive: true, force: true });
+		}
+	});
+
+	it("reaches all of more than 5,000 active issues", async () => {
+		const active = store(rows("active"));
+		try {
+			const { first, all } = await everything(active);
+			assert.deepEqual([first.total, all.size], [5200, 5200]);
+		} finally {
+			rmSync(active.folder, { recursive: true, force: true });
+		}
+	});
+
+	it("resolves the parent of a wide tree, and the parents above a deep one, outside the page", async () => {
+		// One old epic over 300 issues, and a chain of 150 of which only the lowest are new.
+		const chain = Array.from({ length: 150 }, (_, at) => `t-c${String(at).padStart(3, "0")}`);
+		const tree = store([
+			row("t-wide", 1, { issue_type: "epic" }),
+			...Array.from({ length: 300 }, (_, at) => {
+				const id = `t-w${String(at).padStart(3, "0")}`;
+				return row(id, 100 + at, links(id, ["t-wide", "parent-child"]));
+			}),
+			...chain.map((id, at) => row(id, 1000 + at, at === 0 ? {} : links(id, [chain[at - 1]!, "parent-child"]))),
+		]);
+		try {
+			const { first, all } = await everything(tree);
+			assert.equal(all.size, 451);
+			const by = new Map(first.issues.map((issue) => [issue.id, issue]));
+			assert.deepEqual([by.get("t-wide")?.childCount, by.get("t-wide")?.childDone], [300, 0]);
+			const partial = indexOf(first.issues);
+			const progress = partial.progressOf(partial.byId.get("t-wide")!);
+			assert.deepEqual([progress.closed, progress.total, progress.partial], [0, 300, true]);
+			const whole = indexOf([...all.values()]);
+			assert.equal(pathOf(whole, whole.byId.get(chain.at(-1)!)!).length, 149);
+		} finally {
+			rmSync(tree.folder, { recursive: true, force: true });
 		}
 	});
 });
