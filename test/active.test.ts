@@ -284,6 +284,29 @@ describe("a large active set", { skip: !installed }, () => {
 		}
 	});
 
+	it("reads closed parents above closed parents again without a command for each level", async () => {
+		const closed = { status: "closed", closed_at: "2024-01-01T00:00:00Z" };
+		const deep = store([
+			row("t-a", 1, { issue_type: "epic", ...closed }),
+			row("t-b", 2, { issue_type: "epic", ...closed, ...links("t-b", ["t-a", "parent-child"]) }),
+			row("t-c", 3, { issue_type: "epic", ...closed, ...links("t-c", ["t-b", "parent-child"]) }),
+			row("t-d", 4, { issue_type: "epic", ...links("t-d", ["t-c", "parent-child"]) }),
+		]);
+		try {
+			const reader = readerOf(deep);
+			await reader.look();
+			execFileSync("bd", ["update", "t-d", "--title", "Changed"], { cwd: deep.folder, stdio: "pipe" });
+			const { snapshot, commands } = await reader.look();
+			assert.deepEqual(
+				snapshot.issues.map((issue) => issue.id),
+				["t-a", "t-b", "t-c", "t-d"],
+			);
+			assert.ok(commands <= 5, `${commands} commands`);
+		} finally {
+			rmSync(deep.folder, { recursive: true, force: true });
+		}
+	});
+
 	it("resolves the parent of a wide tree, and the parents above a deep one, however old", async () => {
 		// One old epic over 300 issues, and a chain of 150 of which only the lowest are new.
 		const chain = Array.from({ length: 150 }, (_, at) => `t-c${String(at).padStart(3, "0")}`);

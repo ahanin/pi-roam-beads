@@ -370,10 +370,3 @@ export function parseDoomed(json: string): string[] {
 	if (!Array.isArray(ids)) throw new Error("no preview");
 	return ids.map((each) => text(each, 200)).filter((each) => each !== "");
 }
-
-/** The ids of the issues bd answers with. */
-export function parseIds(json: string): string[] {
-	return rowsOf(json)
-		.map((row) => text(row.id, 200))
-		.filter((id) => id !== "");
-}

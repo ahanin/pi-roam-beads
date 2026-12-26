@@ -7,13 +7,11 @@ import { ask } from "./bd.ts";
 import type { Category, Issue } from "./contract.ts";
 import { RECENT_MS } from "./now.ts";
 import { parseBlocked, parseEpics, parseStatuses } from "./parse.ts";
-import { bare, issuesById, ROWS, standing, statusesOf } from "./rows.ts";
+import { bare, issuesById, PARENT_STEPS, ROWS, standing, statusesOf } from "./rows.ts";
+import { isClosed } from "./tree.ts";
 
 /** The ids one command is asked for beside what was closed lately; more are asked for by themselves. */
 const IDS_BESIDE = 200;
-
-/** How far up done parents are read. */
-const PARENT_STEPS = 8;
 
 /** What a read of the issues left: the issues, by id, and what the next one needs of it. */
 export type Listed = {
@@ -24,8 +22,6 @@ export type Listed = {
 };
 
 const byId = (a: Issue, b: Issue) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-
-const isDone = (issue: Issue) => issue.category === "done";
 
 /** The parents and blockers `issues` name that aren't among those `held`. */
 const namedBy = (issues: readonly Issue[], held: ReadonlySet<string>) => [
@@ -38,7 +34,7 @@ const namedBy = (issues: readonly Issue[], held: ReadonlySet<string>) => [
 
 /**
  * The issues the pane works with, gates included, without their long texts, and how bd says each stands. `had`: what the
- * read before left, for the statuses; none to ask for them again.
+ * read before left, for the statuses and the done parents; none to ask for them again.
  */
 export async function listIssues(
 	env: ExecutionEnv,
@@ -58,6 +54,12 @@ export async function listIssues(
 	// What was closed lately and the done issues the open ones name, in one command.
 	const held = new Set(active.map((issue) => issue.id));
 	const named = namedBy(active, held).filter((id) => !id.startsWith("external:"));
+	// And the parents above these, as far as the read before knows them, so no level takes a command of its own.
+	const known = new Map(had?.issues.map((issue) => [issue.id, issue.parent]));
+	for (const id of named) {
+		const parent = known.get(id) ?? null;
+		if (parent !== null && !held.has(parent) && !named.includes(parent)) named.push(parent);
+	}
 	const beside = named.slice(0, IDS_BESIDE);
 	const since = new Date(Date.now() - RECENT_MS).toISOString().replace(/\.\d+Z$/, "Z");
 	const lately = `(status=closed AND closed>"${since}")`;
@@ -75,7 +77,7 @@ export async function listIssues(
 	}
 
 	// What left and isn't closed was deleted, or has a status the project got since it was asked.
-	const before = had?.issues.filter((issue) => !isDone(issue)) ?? [];
+	const before = had?.issues.filter((issue) => !isClosed(issue)) ?? [];
 	const gone = before.filter((issue) => !held.has(issue.id));
 	if (gone.length > 0 && statusesOf(await readStatuses(), false).join(",") !== open)
 		return listIssues(env, folder, context);

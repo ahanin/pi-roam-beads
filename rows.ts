@@ -10,6 +10,9 @@ export const ROWS = ["--flat", "--brief", "--include-gates"] as const;
 /** The issues one command is asked for by id. */
 const IDS_BATCH = 200;
 
+/** How far up done parents are read. */
+export const PARENT_STEPS = 8;
+
 /** Without its statuses, bd's own done one. */
 export const DONE_ALONE: ReadonlyMap<string, Category> = new Map([["closed", "done"]]);
 

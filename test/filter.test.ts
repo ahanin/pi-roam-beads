@@ -60,6 +60,7 @@ it("narrows by every field and word given, and counts what matches, not the pare
 	assert.deepEqual(find({ type: "bug", words: "title E.2" }), [1, "e e.2"]);
 	assert.deepEqual(find({ words: "heron" }), [0, ""]);
 	assert.deepEqual(find({ words: "heron" }, ["e.1", "old"]), [1, "e e.1"], "in its texts, as bd says");
+	assert.deepEqual(find({ words: "heron .1" }, ["e.1", "e.2"]), [1, "e e.1"], "a short word in the title or id alone");
 	assert.equal(narrows({ ...EVERYTHING_OPEN, view: "ready", words: " " }), false);
 	assert.deepEqual(choicesOf(ISSUES).label, ["ui"]);
 	assert.deepEqual(choicesOf(ISSUES).assignee, ["Ann"]);
@@ -67,7 +68,8 @@ it("narrows by every field and word given, and counts what matches, not the pare
 
 it("asks bd only for words long enough, and quotes them", () => {
 	assert.deepEqual(wordsInTexts("  the heron "), ["the", "heron"]);
-	assert.deepEqual(wordsInTexts("a heron"), []);
+	assert.deepEqual(wordsInTexts("a heron"), ["heron"]);
+	assert.deepEqual(wordsInTexts("a"), []);
 	assert.equal(queryOf(['a"\\']), String.raw`(title="a\"\\" OR description="a\"\\" OR notes="a\"\\")`);
 });
 

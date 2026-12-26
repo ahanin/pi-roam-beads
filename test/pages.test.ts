@@ -143,6 +143,34 @@ describe("reading a store with history", { skip: !installed }, () => {
 		assert.deepEqual((await history({ parent: "t-epic" })).ids.sort(), ["t-done1", "t-done2"]);
 	});
 
+	it("goes on past an instant with more issues than a command can name, whatever the length of their ids", async () => {
+		const many = Array.from({ length: 1_000 }, (_, at) => `t-${"long".repeat(35)}${String(at).padStart(4, "0")}`);
+		const at = "2022-06-01T12:00:00Z";
+		load([
+			...many.map((id) => closed(id, at, { title: "Crowded", created_at: at, labels: ["crowd"] })),
+			closed("t-before", "2021-01-01T00:00:00Z", {
+				title: "Crowded",
+				created_at: "2021-01-01T00:00:00Z",
+				labels: ["crowd"],
+			}),
+		]);
+		const { statuses } = await listIssues(env, folder, context);
+		const fitting = async (page: ReturnType<typeof findIssues>) => {
+			const read = await page;
+			assert.ok((read.next ?? "").length <= 100_000, `a cursor of ${read.next?.length} characters`);
+			return read;
+		};
+		for (const { ids } of [
+			await walk((after) =>
+				fitting(closedIssues(env, folder, { ...ANY, label: "crowd" }, after, statuses, context)),
+			),
+			await walk((after) => fitting(findIssues(env, folder, ["crowded"], context, after))),
+		]) {
+			assert.ok(ids.length > 500, `${ids.length} reached`);
+			assert.equal(ids.at(-1), "t-before");
+		}
+	});
+
 	it("finds words in old closed issues too, in bounded pages", async () => {
 		const found = (words: string[]) => walk((after) => findIssues(env, folder, words, context, after));
 		assert.deepEqual((await found(["HERON"])).ids, ["t-ancient"]);

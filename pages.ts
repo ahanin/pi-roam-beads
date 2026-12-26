@@ -1,12 +1,13 @@
-// What is read on demand, a page at a time: history, a search, and what one issue relates to. bd takes no offset for a local database and orders by no id, so a page begins at the instant the last one ended,
-// without the issues of that instant already held.
+// What is read on demand, a page at a time: history, a search, and what one issue relates to. bd takes no offset for a
+// local database and orders by no id, so a page begins at the instant the last one ended, without the issues of that
+// instant already held.
 import type { Context } from "@earendil-works/pi-roam/v1";
 import type { ExecutionEnv } from "@earendil-works/pi-roam/v1/server";
 import { ask, bd, failed, ID, noIssue, parsed, READING, wordsOf } from "./bd.ts";
 import { type Category, type Issue, PAGE, RELATED_MAX } from "./contract.ts";
-import { queryOf } from "./filter.ts";
+import { queryOf, quoted } from "./filter.ts";
 import { parseBlocked, parseCounts, parseRelated } from "./parse.ts";
-import { bare, DONE_ALONE, issuesById, ROWS, standing, statusesOf } from "./rows.ts";
+import { bare, DONE_ALONE, issuesById, PARENT_STEPS, ROWS, standing, statusesOf } from "./rows.ts";
 
 /** One page: its issues, and where the next begins, none at the end; `total`: how many there are, on the first page. */
 export type Page = { issues: Issue[]; next?: string; total?: number };
@@ -17,8 +18,17 @@ export type Page = { issues: Issue[]; next?: string; total?: number };
  */
 type After = { readonly part: number; readonly at: string; readonly ids: readonly string[]; readonly past?: boolean };
 
-/** The most issues of one instant a page's beginning can leave out: the command line that names them has an end. */
-const TIES_MAX = 5_000;
+const without = (ids: readonly string[]) => `NOT (${ids.map((id) => `id="${id}"`).join(" OR ")})`;
+
+/**
+ * The most bytes the held issues of one instant take in a question: Linux ends one argument at 131,072 and a cursor, which
+ * names them in fewer, ends at 100,000 characters.
+ */
+const NAMED_MAX = 100_000;
+
+/** The page after those of the instant `at`; with more of them held than can be named, the rest of it is passed over. */
+const afterThose = (part: number, at: string, ids: readonly string[]): After =>
+	Buffer.byteLength(without(ids)) <= NAMED_MAX ? { part, at, ids } : { part, at, ids: [], past: true };
 
 function afterOf(cursor: string | undefined): After {
 	if (cursor === undefined) return { part: 0, at: "", ids: [] };
@@ -62,20 +72,19 @@ async function pageAfter(
 	const more = rows.length >= asked.limit;
 	if (tie) {
 		const ids = [...after.ids, ...issues.map((issue) => issue.id)];
-		const next = more && ids.length < TIES_MAX ? { part, at, ids } : { part, at, ids: [], past: true };
-		return { issues, next };
+		return { issues, next: more ? afterThose(part, at, ids) : { part, at, ids: [], past: true } };
 	}
 	const last = issues.reduce((least, issue) => (least === "" || timeOf(issue) < least ? timeOf(issue) : least), "");
 	if (!more || last === "") return { issues, next: undefined };
 	const same = issues.filter((issue) => timeOf(issue) === last).map((issue) => issue.id);
-	return { issues, next: { part, at: last, ids: last === at && !after.past ? [...after.ids, ...same] : same } };
+	return { issues, next: afterThose(part, last, last === at && !after.past ? [...after.ids, ...same] : same) };
 }
 
 /** The query that holds the instant `at` of `field`, without the ids held. */
 const tieOf = (field: "created" | "closed", { at, ids }: After) => [
 	`${field}>"${shifted(at, -1_000)}"`,
 	`${field}<"${shifted(at, 1_000)}"`,
-	`NOT (${ids.map((id) => `id="${id}"`).join(" OR ")})`,
+	without(ids),
 ];
 
 const some = (statuses: readonly string[]) => `(${statuses.map((status) => `status=${status}`).join(" OR ")})`;
@@ -96,8 +105,6 @@ const flagsOf = (narrow: Narrow): string[] =>
 		const value = narrow[field] ?? "";
 		return value === "" ? [] : [`--${field}=${value}`];
 	});
-
-const quoted = (value: string) => `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
 
 /**
  * A page of the done issues, the last closed first, and after them those of the project's own done statuses, which bd
@@ -186,9 +193,7 @@ export async function findIssues(
 				queryOf(words),
 				...(open ? ["status!=closed"] : []),
 				...(before === undefined ? [] : [`created<"${before}"`]),
-				...(before === undefined || after.past || after.ids.length === 0
-					? []
-					: [`NOT (${after.ids.map((id) => `id="${id}"`).join(" OR ")})`]),
+				...(before === undefined || after.past || after.ids.length === 0 ? [] : [without(after.ids)]),
 			].join(" AND ");
 			const args = ["query", query, "--all", "--sort", "created", "--limit", String(limit)];
 			return ask(env, folder, args, (json) => bare(json, categories).issues, context);
@@ -197,9 +202,6 @@ export async function findIssues(
 	);
 	return { issues, ...(next === undefined ? {} : { next: JSON.stringify(next) }) };
 }
-
-/** How far up the parents of what relates to an issue are read. */
-const PARENT_STEPS = 8;
 
 /**
  * Issue `id` with what it relates to, what relates to it and the parents of these, as bd says each stands; `partial`: too

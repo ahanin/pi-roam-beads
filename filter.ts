@@ -24,14 +24,15 @@ export type Found =
 /** The issues `filter` leaves; `inTexts`: the ids whose texts hold the words, which bd finds and the lists don't have. */
 export function findIn(index: Index, issues: readonly Issue[], filter: Filter, inTexts: ReadonlySet<string>): Found {
 	const words = filter.words.toLowerCase().split(/\s+/).filter(Boolean);
+	// Those bd wasn't asked for count in the title and id alone.
+	const asked = new Set(wordsInTexts(filter.words.toLowerCase()));
 	const matches = (issue: Issue) => {
 		if (filter.type !== "" && issue.type !== filter.type) return false;
 		if (filter.priority !== "" && String(issue.priority) !== filter.priority) return false;
 		if (filter.label !== "" && !issue.labels.includes(filter.label)) return false;
 		if (filter.assignee !== "" && issue.assignee !== filter.assignee) return false;
-		if (words.length === 0 || inTexts.has(issue.id)) return true;
 		const text = `${issue.id} ${issue.title}`.toLowerCase();
-		return words.every((word) => text.includes(word));
+		return words.every((word) => text.includes(word) || (inTexts.has(issue.id) && asked.has(word)));
 	};
 	const { view } = filter;
 	if (view === "open" || view === "all") {
@@ -89,20 +90,24 @@ export function choicesOf(issues: readonly Issue[]): { readonly [Field in (typeo
 const WORD_MIN = 3;
 const WORDS_MAX = 8;
 
-/** The words worth looking for in texts; none where one is too short to tell anything apart yet. */
+/** The words worth looking for in texts: those long enough to tell anything apart. */
 export function wordsInTexts(words: string): string[] {
-	const all = words.trim().split(/\s+/).filter(Boolean).slice(0, WORDS_MAX);
-	return all.length > 0 && all.every((word) => word.length >= WORD_MIN) ? all : [];
+	return words
+		.split(/\s+/)
+		.filter((word) => word.length >= WORD_MIN)
+		.slice(0, WORDS_MAX);
 }
 
 /** A word that may begin an id: bd then finds the issue by it too, as it can't inside one. */
 const ID_LIKE = /^[\p{L}\p{N}]+-[\p{L}\p{N}._-]*$/u;
 
+export const quoted = (value: string) => `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
+
 /** `words` as a question in bd's query language: each in the title, the description or the notes, or beginning the id. */
 export function queryOf(words: readonly string[]): string {
 	return words
 		.map((word) => {
-			const value = `"${word.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
+			const value = quoted(word);
 			const id = ID_LIKE.test(word) ? ` OR id="${word}*"` : "";
 			return `(title=${value} OR description=${value} OR notes=${value}${id})`;
 		})
