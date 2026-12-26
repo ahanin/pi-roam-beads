@@ -47,7 +47,6 @@ type Row = {
 		| "commit"
 		| "epic"
 		| "total_children"
-		| "is_blocked"
 		| "dependents"
 		| "dependent_count"
 		| "groups"
@@ -150,7 +149,6 @@ function issueOf(row: Row, standing: Standing): Issue | undefined {
 		due: text(row.due_at, 10),
 		comments: typeof row.comment_count === "number" ? Math.max(0, Math.floor(row.comment_count)) : 0,
 		childCount: 0,
-		childDone: 0,
 	};
 }
 
@@ -173,15 +171,6 @@ export function parseEpics(json: string): Map<string, number> {
 				? [[text(row.epic.id, 200), Math.max(0, Math.floor(row.total_children))]]
 				: [],
 		),
-	);
-}
-
-/** `bd blocked --flags --json`'s answer: the ids bd counts as blocked. */
-export function parseFlags(json: string): Set<string> {
-	return new Set(
-		rowsOf(json)
-			.filter((row) => row.is_blocked === true)
-			.map((row) => text(row.id, 200)),
 	);
 }
 

@@ -38,8 +38,8 @@ export const SettingsKind = beadsPlugin.thing("settings", {
 	seed: { name: "Beads", input: {} },
 });
 
-/** The most issues one answer of the list holds: all that aren't done that are read, and the done ones beside them. */
-export const LIST_MAX = 25_000;
+/** The most issues one answer of the list holds: all that aren't done, and the done ones beside them. */
+export const ISSUES_MAX = 100_000;
 
 /** The most characters of one of an issue's texts. */
 export const TEXT_MAX = 50_000;
@@ -74,8 +74,7 @@ export type Link = Static<typeof Link>;
  * among them a blocked parent's, or `external:<project>:<capability>`; `links`: its other relations, open or
  * not; `human`: marked as needing a person; `ready`: bd offers it as work to start; `gate`:
  * what it waits for, `null` for no gate; `created`, `updated`, `started` and `closed`: ISO times, `""` where bd gives none; `due`: a day; `comments`: how many it
- * has, as a comment changes nothing else of it; `childCount`: how many children an open epic has, done ones too, and `childDone`: how
- * many of those are done.
+ * has, as a comment changes nothing else of it; `childCount`: how many children an open epic has, done ones too.
  */
 export const Issue = obj({
 	id: IssueId,
@@ -99,7 +98,6 @@ export const Issue = obj({
 	due: str({ max: 10 }),
 	comments: int({ min: 0 }),
 	childCount: int({ min: 0 }),
-	childDone: int({ min: 0 }),
 });
 
 /** An issue as the lists show it (see `Issue`). */
@@ -114,34 +112,22 @@ export type Named = Static<typeof Named>;
 /** Names one state of the issues: another one means that something may differ. */
 const Version = str({ min: 1, max: 200 });
 
-/** What of the active set a list holds. */
-const Coverage = {
-	/** How many issues aren't done, listed or not. */
-	total: int({ min: 0 }),
-	/** More was closed lately than is listed. */
-	recentCut: bool(),
-	/** More is under way or waits for a person than is listed. */
-	attentionCut: bool(),
-};
-
 /**
  * What a folder holds: no beads database, its issues, or (`same`) those of the version the caller has, or (`changes`) what
  * differs from that version, `base`; `missing`: bd isn't installed on the machine. The issues are the ones not done, those
- * closed lately and their done parents. Of a large store the server reads a first page at once and the rest by itself, so
- * fewer than `total` are listed until it has. History comes from `history`.
+ * closed lately and the done parents and blockers of these. History comes from `history`.
  */
 export const IssuesRead = union([
 	obj({ kind: lit("missing") }),
 	obj({ kind: lit("none") }),
 	obj({ kind: lit("same") }),
-	obj({ kind: lit("issues"), version: Version, issues: arr(Issue, { max: LIST_MAX }), ...Coverage }),
+	obj({ kind: lit("issues"), version: Version, issues: arr(Issue, { max: ISSUES_MAX }) }),
 	obj({
 		kind: lit("changes"),
 		version: Version,
 		base: Version,
-		changed: arr(Issue, { max: LIST_MAX }),
-		removed: arr(IssueId, { max: LIST_MAX }),
-		...Coverage,
+		changed: arr(Issue, { max: ISSUES_MAX }),
+		removed: arr(IssueId, { max: ISSUES_MAX }),
 	}),
 ]);
 

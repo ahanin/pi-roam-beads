@@ -22,7 +22,7 @@ import { callerOfPrincipal, type ExecutionEnv, givesTo, placedFolder, Things } f
 import { MachineConnections, type MachineHost, reachMachine } from "@earendil-works/pi-roam/v1/server/environments";
 import { placeReachNow } from "@earendil-works/pi-roam/v1/server/files";
 import { actOn, undoOn } from "./acting.ts";
-import { completeRead, listIssues } from "./active.ts";
+import { listIssues } from "./active.ts";
 import { commitOf, databaseOf, installed, showIssue } from "./bd.ts";
 import { Beads, type Running, type Synced } from "./contract.ts";
 import { answerOf } from "./delta.ts";
@@ -194,10 +194,7 @@ export default defineFacet((host) => {
 				list: async ({ at, known, fresh }, ctx) => {
 					const { env, folder } = await placed(at, ctx);
 					if (known === undefined && !(await installed(env, folder, ctx))) return { kind: "missing" };
-					const source = sourceOf(env, at.machine, folder, signals, (version) =>
-						projects.update({ machine: at.machine, folder }, { version }),
-					);
-					const looked = await reader.read(source, fresh ?? false, ctx);
+					const looked = await reader.read(sourceOf(env, at.machine, folder, signals), fresh ?? false, ctx);
 					if (looked === undefined) return { kind: "none" };
 					const { snapshot, database, state } = looked;
 					const place = { machine: at.machine, folder };
@@ -370,20 +367,12 @@ const parentOf = (path: string) => path.replace(/[/\\][^/\\]*$/, "");
  * What the reader reads the issues of `folder` with. What it compares holds the files' signal beside bd's last commit, so a
  * write bd commits later is read too.
  */
-const sourceOf = (
-	env: ExecutionEnv,
-	machine: string,
-	folder: string,
-	signals: Signals,
-	published?: (version: string) => void,
-): Source => ({
+const sourceOf = (env: ExecutionEnv, machine: string, folder: string, signals: Signals): Source => ({
 	machine,
 	folder,
 	database: (context) => databaseOf(env, folder, context),
 	state: (context, database) => signals.state(env, machine, database, () => commitOf(env, folder, context), context),
 	list: (context, had) => listIssues(env, folder, context, had),
-	complete: (held, between, context) => completeRead(env, folder, held, between, context),
-	published,
 });
 
 function unreachable(why: string) {

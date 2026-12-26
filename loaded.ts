@@ -1,6 +1,5 @@
-// What a pane reads beside the list, on demand: pages of history and of a search, and
-// what one issue relates to. What these bring is kept, so it shows like the rest; the list, where it has one, says how it
-// stands.
+// What a pane reads beside the list, on demand: pages of history and of a search, and what one issue relates to. The done
+// issues these bring are kept, so they show like the others; the list, where it has one, says how it stands.
 import type { Context } from "@earendil-works/pi-roam/v1";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { Issue, IssuePage } from "./contract.ts";
@@ -17,14 +16,14 @@ export type Loaded = {
 
 export const LoadedIssues = createContext<Loaded>({ load: () => {}, stamp: "" });
 
-/** The issues kept, and keeping more. */
+/** The done issues kept, and keeping more. */
 export function useKept(): { readonly kept: ReadonlyMap<string, Issue>; readonly load: Load } {
 	const [kept, setKept] = useState<ReadonlyMap<string, Issue>>(new Map());
 	const [load] = useState<Load>(() => (rows: readonly Issue[], asked: readonly string[] = []) => {
 		setKept((before) => {
 			const next = new Map(before);
 			for (const id of asked) next.delete(id);
-			for (const issue of rows) next.set(issue.id, issue);
+			for (const issue of rows) if (issue.category === "done") next.set(issue.id, issue);
 			return next;
 		});
 	});
@@ -48,7 +47,8 @@ export type Pages = {
  */
 export function usePages(what: string, ask: (cursor: string | undefined, ctx: Context) => Promise<IssuePage>): Pages {
 	const { load, stamp } = useContext(LoadedIssues);
-	const [wanted, setWanted] = useState({ what, pages: 1 });
+	// `asked` counts the asks for more: one after a failure reads the same page again.
+	const [wanted, setWanted] = useState({ what, pages: 1, asked: 0 });
 	const pages = wanted.what === what ? wanted.pages : 1;
 	const have = useRef<{
 		base: string;
@@ -58,7 +58,7 @@ export function usePages(what: string, ask: (cursor: string | undefined, ctx: Co
 		pages: number;
 	}>(undefined);
 	const base = `${what}\n${stamp}`;
-	const { value, error } = useRead(what === "" ? "" : `${base}\n${pages}`, async (ctx) => {
+	const readOn = async (ctx: Context) => {
 		if (what === "") return undefined;
 		let read = have.current?.base === base ? have.current : undefined;
 		while (read === undefined || (read.pages < pages && read.next !== undefined)) {
@@ -77,7 +77,8 @@ export function usePages(what: string, ask: (cursor: string | undefined, ctx: Co
 			: undefined;
 		have.current = read;
 		return { what, pages, read, before };
-	});
+	};
+	const { value, error } = useRead(what === "" ? "" : `${base}\n${pages}`, readOn, wanted.asked);
 	useEffect(() => {
 		if (value !== undefined) load(value.read.issues, value.before);
 	}, [value, load]);
@@ -86,7 +87,7 @@ export function usePages(what: string, ask: (cursor: string | undefined, ctx: Co
 		issues: shown?.issues,
 		total: shown?.total,
 		further: shown?.next !== undefined,
-		more: () => setWanted({ what, pages: (shown?.pages ?? 0) + 1 }),
+		more: () => setWanted(({ asked }) => ({ what, pages: (shown?.pages ?? 0) + 1, asked: asked + 1 })),
 		loading: what !== "" && error === undefined && (value?.what !== what || value.pages < pages),
 		error,
 	};

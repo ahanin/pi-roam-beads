@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
-import { budgets, check, summarize } from "./perf/budgets.ts";
+import { budgets, check, reported, summarize } from "./perf/budgets.ts";
 import { names, rows } from "./perf/fixtures.ts";
 
 it("exercises both sides of the old read cap and old closed text search", () => {
@@ -17,7 +17,7 @@ it("exercises both sides of the old read cap and old closed text search", () => 
 
 it("rejects missing, invalid and regressed samples even within absolute limits", () => {
 	const samples = names.flatMap((fixture) =>
-		Object.keys(budgets).flatMap((metric) => {
+		[...Object.keys(budgets), ...reported].flatMap((metric) => {
 			if (
 				["freshMs", "contendedWriteMs", "idleCommands20s"].includes(metric) &&
 				fixture !== "small" &&
@@ -33,6 +33,9 @@ it("rejects missing, invalid and regressed samples even within absolute limits",
 	);
 	const baseline = summarize(samples);
 	assert.deepEqual(check(baseline, baseline), []);
+	// Rows and bytes of a look are shown, and hold nothing back however they grow.
+	const grown = samples.map((s) => (reported.some((metric) => metric === s.metric) ? { ...s, value: 1e9 } : s));
+	assert.deepEqual(check(summarize(grown), baseline), []);
 	assert.throws(() => summarize(samples.slice(1)));
 	assert.throws(() => summarize([...samples, { fixture: "small", metric: "searchMs", value: NaN }]));
 	const target = samples.find((s) => s.metric === "editBytes")!;

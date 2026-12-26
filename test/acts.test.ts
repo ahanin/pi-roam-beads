@@ -27,7 +27,6 @@ const issue = (more: Partial<Issue> = {}): Issue => ({
 	due: "",
 	comments: 0,
 	childCount: 0,
-	childDone: 0,
 	...more,
 });
 const first = (more: Partial<Issue>, ...others: Issue[]) => {

@@ -15,7 +15,7 @@ import { LongList } from "./long-list.tsx";
 import { useDragIssue } from "./mention-view.tsx";
 import { messages } from "./messages.ts";
 import { type Need, nowOf, quietFor, type Stream } from "./now.ts";
-import { blockersOf, hasChildren, type Index, isClosed } from "./tree.ts";
+import { blockersOf, hasChildren, type Index } from "./tree.ts";
 import { useNow } from "./use-issues.ts";
 
 /** How many other streams show before "more": fewer beside work under way, which they are the background of. */
@@ -35,9 +35,6 @@ export function NowPage({
 	issues,
 	index,
 	waiting,
-	recentCut,
-	attentionCut,
-	total,
 	acting,
 	adding,
 	onAdding,
@@ -49,12 +46,6 @@ export function NowPage({
 	readonly index: Index;
 	/** The line about sharing, while something waits. */
 	readonly waiting: ReactNode;
-	/** More was closed since yesterday than is listed. */
-	readonly recentCut: boolean;
-	/** More is under way or waits for a person than is listed. */
-	readonly attentionCut: boolean;
-	/** How many issues aren't done; more than are listed in a large store. */
-	readonly total: number;
 	readonly acting: Acting;
 	/** Whether the form for a new issue is open. */
 	readonly adding: boolean;
@@ -69,7 +60,6 @@ export function NowPage({
 		[index, issues, now],
 	);
 	useEffect(() => tellNeeds(session, needs.length), [session, needs.length]);
-	const loaded = issues.filter((issue) => !isClosed(issue)).length;
 	// The streams whose news shows; kept here, as a stream far from what shows is not in the page.
 	const [recents, setRecents] = useState<ReadonlySet<string>>(new Set());
 	const toggleRecent = (key: string) =>
@@ -209,13 +199,6 @@ export function NowPage({
 					</ul>
 				</section>
 			)}
-			{total > loaded ? (
-				<Text className={styles.note} data-beads-partial="">
-					{t("openLoaded", loaded, total)}
-				</Text>
-			) : null}
-			{attentionCut ? <Text className={styles.note}>{t("attentionCut")}</Text> : null}
-			{recentCut ? <Text className={styles.note}>{t("recentCut")}</Text> : null}
 			<button className={styles.waiting} onClick={() => onPick(ALL)} type="button">
 				{t("allIssues")}
 			</button>

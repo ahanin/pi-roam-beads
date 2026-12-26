@@ -20,14 +20,12 @@ Capture runs serially, refuses to overwrite results, and records the environment
   on the main thread, falls into some samples of every fixture, `small` too. With two quiet seconds before the letter
   (an uncommitted variant, December 26, 2026, a busy host) `inputMs` was 22-31 ms at p50 and 26-57 ms at p95.
 - `test/perf/fresh.ts`: independent external CLI toggles an issue in and out of progress, racing a revision probe. `contendedWriteMs` includes the entire CLI write. `freshMs` starts at successful exit and ends when both the working row and section count agree in the independent Now pane, sampled every 40 ms. No refresh or local patch. A counting wrapper measures only Pi's idle commands.
-- `test/perf/fixtures.ts`: 32 open controls, 5,200 open, 200 open plus 50,000 closed, a 1,500-node star, a 128-node chain, and 300 tasks with up to ten incoming prerequisites each. All timestamps, IDs and relations are deterministic. Since prb-nvf.3 a look reads no history and, of more than 125
-active issues, one page with its standing, so on `active`, `history`, `wide`, `deep` and `dense` the read rows and bytes
-are a page's; the browser measure still hands the pane every row of a fixture at once.
+- `test/perf/fixtures.ts`: 32 open controls, 5,200 open, 200 open plus 50,000 closed, a 1,500-node star, a 128-node chain, and 300 tasks with up to ten incoming prerequisites each. All timestamps, IDs and relations are deterministic. Since prb-nvf.3 a look reads all that isn't done and no other history;
+the browser measure hands the pane every row of a fixture at once.
 
-Where a fixture is larger than a page, `reader.ts` also reports, with no ceiling: what the read behind the first look and
-behind one edit cost (`coldBackground*`, `editBackground*`: time, the 3 s wait for changes to settle with it, commands,
-rows, bytes), and how long an edit of an issue outside the first page takes to be read (`outsideVisibleMs`: a title, which
-`bd` dates; `outsideLabelVisibleMs`: a label, which it doesn't), the wait for a pane's signal left out.
+`coldRows`, `refreshRows`, `coldBytes` and `refreshBytes` are measured and shown but have no ceiling (owner's decision,
+prb-nvf.3): a look reads the whole active set, and bd's time hardly depends on the rows asked for (5,200 active: a limit of
+125 took 0.36 s, of 1,000 0.39 s, no limit 0.42 s and 1.5 MB). Every other budget stands.
 
 ## Freshness matrix (prb-nvf.7)
 

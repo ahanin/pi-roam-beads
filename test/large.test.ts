@@ -23,9 +23,24 @@ const controlled = {
 	askRemote: async () => {},
 	views: async () => [],
 	find: async () => ({ issues: [] }),
-	history: async () => ({ issues: [] }),
-	related: async () => ({ issues: [], partial: false }),
-	show: async () => ({ description: "Its words", acceptance: "", design: "", notes: "", closeReason: "", comments: [] }),
+	history: async ({ cursor = "0" }) => {
+		if (window.failing) throw Error("bd is busy");
+		const all = window.doneIssues ?? [];
+		const end = Number(cursor) + 100;
+		return {
+			issues: all.slice(Number(cursor), end),
+			...(cursor === "0" ? { total: all.length } : {}),
+			...(end < all.length ? { next: String(end) } : {}),
+		};
+	},
+	related: async ({ id }) => ({
+		issues: (window.doneIssues ?? []).filter((issue) => issue.id === id),
+		partial: window.doneIssues !== undefined,
+	}),
+	show: async () => ({
+		description: "Its words", acceptance: "", design: "", notes: "", closeReason: "", comments: [],
+		due: "", estimate: "", spec: "", external: "", whole: true,
+	}),
 };
 `;
 
@@ -86,7 +101,7 @@ function answerOf(rows: readonly Row[], version: string, ready = false) {
 		ready: new Set(ready ? rows.map((row) => row.id) : []),
 		blockers: new Map(),
 	});
-	return JSON.stringify({ kind: "issues", version, ...list });
+	return JSON.stringify({ kind: "issues", version, issues: list.issues });
 }
 
 const js = <T>(code: string) => page.browser.evaluate<T>(code);
@@ -216,6 +231,11 @@ it("moves by keys to every row, and Back returns to the row, the focus and the s
 	assert.deepEqual(page.browser.errors, []);
 });
 
+const choose = (view: string) =>
+	js(`(() => { const select = document.querySelector("[data-beads-view]");
+		Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(select, ${JSON.stringify(view)});
+		select.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+
 /** Has the pane read again, as after a change, and waits for the read to be asked. */
 async function readAgain() {
 	await js(`window.signal = String(Math.random())`);
@@ -292,9 +312,7 @@ it("holds few rows of a wide issue shown alone, a long view, and a Now page with
 	await until(shown(`[data-beads-detail] [data-beads-issue="${idOf(5_200)}"]`));
 	await page.browser.back();
 	await until(shown(row(idOf(0))));
-	await js(`(() => { const select = document.querySelector("[data-beads-view]");
-		Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(select, "ready");
-		select.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+	await choose("ready");
 	for (let more = 0; more < 9; more++) {
 		await until(`document.querySelector("[data-beads-more-listed]")`);
 		await js(`document.querySelector("[data-beads-more-listed]").click()`);
@@ -302,5 +320,70 @@ it("holds few rows of a wide issue shown alone, a long view, and a Now page with
 	await scroll("each.scrollHeight");
 	await until(shown(row(idOf(500))));
 	await bounded("in a long view");
+	assert.deepEqual(page.browser.errors, []);
+});
+
+it("scrolls through history read a page at a time, in its view and under a shown issue", options, async () => {
+	const closedAt = (at: number) => new Date(Date.parse(TIME) - at * 60_000).toISOString();
+	const closed = JSON.parse(
+		answerOf(
+			issues(450, (at) => ({ parent: idOf(0), status: "closed", closed_at: closedAt(at) })),
+			"",
+		),
+	).issues;
+	const end = `[data-beads-detail] [data-beads-issue="${idOf(450)}"]`;
+	await open("/all", answerOf([{ id: idOf(0), title: "The parent" }], "1"));
+	await js(`window.doneIssues = ${JSON.stringify(closed)}`);
+	await choose("closed");
+	const COUNT = `document.querySelector("[data-beads-count]").dataset.beadsCount`;
+	await until(`${COUNT} === "450"`, COUNT);
+	await until(shown(row(idOf(1))));
+	const MORE = `document.querySelector("[data-beads-more-listed]")`;
+	for (let listed = 50; listed < 450; listed += 50) {
+		await scroll("each.scrollHeight");
+		await until(shown(row(idOf(listed))));
+		await bounded(`with ${listed} listed`);
+		const TOP = `document.querySelector('${row(idOf(listed))}').getBoundingClientRect().top`;
+		const top = await js<number>(TOP);
+		// The last page fails once: it is still offered, and asked for again.
+		if (listed === 400) {
+			await js("window.failing = true");
+			await js(`${MORE}.click()`);
+			await until(`/bd is busy/.test(document.querySelector("[data-beads-all]").innerText)`);
+			await js("window.failing = false");
+			await until(MORE, `${SCROLLER}.innerText.slice(-300)`);
+		}
+		await js(`${MORE}.click()`);
+		await until(`document.querySelector('${row(idOf(listed))} ~ [data-beads-row]')`);
+		const moved = Math.abs((await js<number>(TOP)) - top);
+		assert.ok(moved <= 2, `more comes below what shows, which moved ${moved} pixels at ${listed}`);
+	}
+	await scroll("each.scrollHeight");
+	await until(shown(row(idOf(450))));
+	await bounded("at the end of history");
+	assert.equal(await js(`${MORE} === null`), true);
+	assert.equal(await js(`document.querySelector('${row(idOf(450))}').ariaSetSize`), "450");
+	await page.browser.click(`${row(idOf(450))} [data-beads-issue]`);
+	await until(`document.querySelector('[data-beads-detail="${idOf(450)}"]')`);
+	await page.browser.back();
+	await until(shown(row(idOf(450))));
+	await until(`${FOCUSED} === "${idOf(450)}"`, FOCUSED);
+
+	// Alone, an issue too much relates to says so, and reads its closed children the same way.
+	await open("/all", answerOf([{ id: idOf(0), title: "The parent" }], "1"));
+	await js(`window.doneIssues = ${JSON.stringify(closed)}`);
+	await page.browser.click(`${row(idOf(0))} [data-beads-issue]`);
+	const LOAD = `document.querySelector("[data-beads-detail] [data-beads-load-closed]")`;
+	await until(`document.querySelector("[data-beads-detail] [data-beads-related-cut]")`);
+	for (const left of [350, 250, 150, 50]) {
+		await until(
+			`document.querySelector("[data-beads-detail]").innerText.includes("${left} closed issues aren't loaded")`,
+		);
+		await js(`${LOAD}.click()`);
+	}
+	await until(`${LOAD} === null`);
+	await js(`document.querySelector('[data-beads-detail] [aria-label="Children"]').scrollIntoView({ block: "end" })`);
+	await until(shown(end));
+	await bounded("under the shown issue");
 	assert.deepEqual(page.browser.errors, []);
 });

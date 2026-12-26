@@ -23,8 +23,6 @@ export type Output = { readonly exitCode: number; readonly stdout: string; reado
 export type Ran =
 	| ({ readonly kind: "ran" } & Output)
 	| { readonly kind: "missing" }
-	/** Its answer passed the most asked for, and it was ended there. */
-	| { readonly kind: "large" }
 	| { readonly kind: "failed"; readonly why: string };
 
 export async function run(
@@ -35,8 +33,6 @@ export async function run(
 	context: Context,
 	/** Told each line of its answer as it comes. */
 	onLine?: (line: string) => void,
-	/** The most bytes of answer wanted: at more the program is ended. */
-	max = STDOUT_MAX,
 ): Promise<Ran> {
 	const bounded = withCancel(context);
 	const chunks: string[] = [];
@@ -54,19 +50,19 @@ export async function run(
 					if (stderr.length < STDERR_MAX) stderr += text;
 					return;
 				}
-				size += Buffer.byteLength(text);
+				size += text.length;
 				if (onLine !== undefined) {
 					const lines = (rest + text).split("\n");
 					rest = lines.pop() ?? "";
 					for (const line of lines) onLine(line);
 				}
-				if (size > max) bounded.cancel(new Error("output bound reached"));
+				if (size > STDOUT_MAX) bounded.cancel(new Error("output bound reached"));
 				else chunks.push(text);
 			},
 		},
 		bounded.context,
 	);
-	if (size > max) return max < STDOUT_MAX ? { kind: "large" } : { kind: "failed", why: "its answer is too large" };
+	if (size > STDOUT_MAX) return { kind: "failed", why: "its answer is too large" };
 	if (result.ok) return { kind: "ran", exitCode: result.value.exitCode, stdout: chunks.join(""), stderr };
 	context.abortSignal?.throwIfAborted();
 	if (result.error.code === "spawn_error") return { kind: "missing" };

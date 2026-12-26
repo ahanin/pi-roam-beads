@@ -1,11 +1,9 @@
-// What the reads of issues share: rows as `bd list` gives them, what bd counts as blocked among some of them, and how
-// each then stands.
+// What the reads of issues share: rows as `bd list` gives them, and how each stands.
 import type { Context } from "@earendil-works/pi-roam/v1";
 import type { ExecutionEnv } from "@earendil-works/pi-roam/v1/server";
-import { ask, failed, ID, parsed, READING, wordsOf } from "./bd.ts";
+import { ask, ID } from "./bd.ts";
 import type { Category, Issue } from "./contract.ts";
-import { parseBlocked, parseFlags, parseList } from "./parse.ts";
-import { run } from "./run.ts";
+import { parseList } from "./parse.ts";
 
 export const ROWS = ["--flat", "--brief", "--include-gates"] as const;
 
@@ -43,53 +41,26 @@ export async function issuesById(
 	return { issues, deferred: new Set(deferred) };
 }
 
-/**
- * Passes the ids on to `bd blocked --flags`, which reads them from its input, and a command is given none: a shell that
- * splits its argument does. Ids hold nothing a shell would read another way (`ID`).
- */
-const PIPE = 'ids=$1; shift; printf "%s\\n" $ids | "$@"';
-
-/** Which of `ids` bd counts as blocked. Where there is no shell, from the list of all that is blocked. */
-export async function blockedAmong(
-	env: ExecutionEnv,
-	folder: string,
-	ids: readonly string[],
-	context: Context,
-): Promise<ReadonlySet<string>> {
-	const wanted = ids.filter((id) => ID.test(id));
-	if (wanted.length === 0) return new Set();
-	const argv = ["sh", "-c", PIPE, "sh", wanted.join(" "), "bd", ...READING, "blocked", "--flags", "--json"];
-	const out = await run(env, folder, argv, 20_000, context);
-	if (out.kind === "missing") return new Set((await ask(env, folder, ["blocked"], parseBlocked, context)).keys());
-	if (out.kind !== "ran") throw failed(out.kind === "failed" ? out.why : "its answer is too large");
-	if (out.exitCode !== 0) throw failed(wordsOf(out));
-	return parsed(() => parseFlags(out.stdout));
-}
-
-const BLOCKS = new Set(["blocks", "conditional-blocks", "waits-for"]);
-
 /** Types bd never offers as work to start. */
 const NOT_WORK = new Set(["gate", "molecule", "message", "merge-request", "convoy"]);
 
 /**
- * `issues` standing as bd says of each whether it is blocked (`blocked`), without its lists of what blocks and what is
- * ready, which have no bound: what blocks one are its own blocking relations, but to what `closed` holds, and else its
- * parent, as bd says of a child of a blocked issue; it is ready where it is open, not blocked, not put off and work.
+ * `issues` standing with what blocks each (`blockers`, as `bd blocked` says), and ready as `bd ready` has it, without
+ * asking it for its list too: open, not blocked, work, and neither it nor its parent put off past now (`deferred`).
  */
 export function standing(
 	issues: readonly Issue[],
-	blocked: ReadonlySet<string>,
+	blockers: ReadonlyMap<string, readonly string[]>,
 	deferred: ReadonlySet<string>,
-	closed: ReadonlySet<string>,
 ): Issue[] {
 	return issues.map((issue) => {
 		if (issue.category === "done") return issue;
-		const own = blocked.has(issue.id)
-			? issue.links.filter((link) => BLOCKS.has(link.type) && !closed.has(link.to)).map((link) => link.to)
-			: [];
-		const blockers = own.length === 0 && blocked.has(issue.id) && issue.parent !== null ? [issue.parent] : own;
 		const ready =
-			issue.category === "active" && !blocked.has(issue.id) && !deferred.has(issue.id) && !NOT_WORK.has(issue.type);
-		return { ...issue, blockers, ready };
+			issue.category === "active" &&
+			!blockers.has(issue.id) &&
+			!NOT_WORK.has(issue.type) &&
+			!deferred.has(issue.id) &&
+			!deferred.has(issue.parent ?? "");
+		return { ...issue, blockers: [...(blockers.get(issue.id) ?? [])], ready };
 	});
 }
