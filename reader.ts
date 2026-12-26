@@ -1,30 +1,23 @@
 // The one reader of each database, however many panes show it. A look costs one small command (the database's state) and
 // the list is read again only when that changed, when a person asks (`fresh`), or after `FULL_MS`: a project may have bd commit
 // later than it writes, and time alone makes a deferred issue ready. Looks at one database wait for each other, and one
-// that waited takes what the look before it found. After a read, what completes it follows (`Source.complete`), a command
-// at a time with a rest between, behind the looks; changes meanwhile make one more round of it, however many they are.
+// that waited takes what the look before it found. A change also has the database read whole (`Source.complete`), once the
+// changes settle, behind the looks.
 import { BACKGROUND_CONTEXT, type Context, uuidv7 } from "@earendil-works/pi-roam/v1";
 import type { Listed } from "./active.ts";
-import type { Update } from "./complete.ts";
 import { HISTORY_MAX, type Step, stepFrom } from "./delta.ts";
 
 /** How long a list stands without a change bd reports. */
 export const FULL_MS = 5 * 60_000;
 
-/** The rest between two steps behind the looks, at least: writers get their turn. */
-const REST_MS = 100;
+/** How long no change is seen before the database is read whole. */
+const SETTLE_MS = 3_000;
 
-/** What follows a read begins this long after it: a change is often followed by another, and by looks people wait for. */
-const SETTLE_MS = 1_500;
-
-/** The longest rest between two rounds. */
-const LASTED_MS = 30_000;
-
-/** What follows a look is given up this long after the last one: nobody shows it. */
+/** The read behind the looks is given up this long after the last one: nobody shows it. */
 const UNWATCHED_MS = 3 * 60_000;
 
-/** A pane is told of what was read behind it no more often than this. */
-const TOLD_MS = 2_000;
+/** A read behind the looks that a change overtook. */
+const OVERTAKEN = Symbol("overtaken");
 
 /** The databases, and the folders in them, remembered; past it the one used longest ago is forgotten. */
 const REMEMBERED = 50;
@@ -40,16 +33,11 @@ export type Source = {
 	/** Reads the issues; `had`: what the last read left, to read on from; none for the first. */
 	readonly list: (context: Context, had?: Listed) => Promise<Listed>;
 	/**
-	 * The steps that complete what was last read, which `held` answers; `touched`: what looks read since they began. Looks
-	 * wait for the step under way, so a step must not wait for the reader, and ends by itself: each bd command has a
-	 * deadline.
+	 * Reads the database whole, from what is `held`. `between` is waited for before each command: looks go first, and it
+	 * throws where a change made what is read old.
 	 */
-	readonly complete?: (
-		held: () => Listed,
-		touched: ReadonlySet<string>,
-		context: Context,
-	) => AsyncGenerator<Update, void>;
-	/** Told the version that what followed a look came to, to tell the panes. */
+	readonly complete?: (held: Listed, between: () => Promise<void>, context: Context) => Promise<Listed>;
+	/** Told the version that the read behind the looks came to, to tell the panes. */
 	readonly published?: (version: string) => void;
 };
 
@@ -66,8 +54,9 @@ export type Snapshot = Listed & {
 export type Look = { readonly snapshot: Snapshot; readonly database: string; readonly state: string | undefined };
 
 /**
- * One database: its last snapshot, when it was read and looked at (the look's start), the last step in line, the looks
- * waiting, what follows a read and whether another round is owed, and who is told what it brings, by folder.
+ * One database: its last snapshot, when it was read and looked at (the look's start), the last look in line, the looks
+ * waiting, how many changes were seen, the read behind the looks and whether another is owed, and who is told of it, by
+ * folder.
  */
 type Entry = {
 	snapshot: Snapshot | undefined;
@@ -76,11 +65,10 @@ type Entry = {
 	lookedAt: number;
 	line: Promise<unknown>;
 	waiting: number;
+	changes: number;
 	following: Promise<void> | undefined;
 	again: boolean;
-	/** A look last found a change then: what follows rests after it. */
-	changedAt: number;
-	readonly touched: Set<string>;
+	failed: boolean;
 	readonly sources: Map<string, Source>;
 };
 
@@ -99,7 +87,7 @@ export class Reader {
 		this.#rest = rest;
 	}
 
-	/** Once what follows the reads so far is done. */
+	/** Once the reads behind the looks so far are done. */
 	async idle(): Promise<void> {
 		for (;;) {
 			const running = [...this.#entries.values()].flatMap((entry) => entry.following ?? []);
@@ -120,10 +108,10 @@ export class Reader {
 			lookedAt: 0,
 			line: Promise.resolve(),
 			waiting: 0,
+			changes: 0,
 			following: undefined,
 			again: false,
-			changedAt: 0,
-			touched: new Set<string>(),
+			failed: false,
 			sources: new Map(),
 		}));
 		entry.sources.set(`${source.machine}\n${source.folder}`, source);
@@ -158,66 +146,63 @@ export class Reader {
 			const had = entry.snapshot;
 			const listed = await source.list(context, had);
 			const changed = commit(entry, listed);
-			for (const id of changed) entry.touched.add(id);
-			// Not for each of writes that go on, or what follows would never end.
-			if (changed.length > 0 && started - entry.changedAt > 4 * SETTLE_MS) entry.changedAt = started;
+			// Only a change has the database read whole: never the same state again.
+			const another = had === undefined || fresh || changed || (state !== undefined && state !== entry.state);
 			entry.state = state;
 			entry.readAt = started;
-			this.#follow(entry, source);
-		} else if (!entry.snapshot.complete) this.#follow(entry, source);
+			if (another) {
+				entry.changes++;
+				this.#follow(entry, source);
+			}
+		}
+		// A read behind the looks that failed is tried again.
+		if (entry.failed) this.#follow(entry, source);
 		entry.lookedAt = started;
 		// Read above where there was none.
 		return entry.snapshot!;
 	}
 
-	/** Starts what completes the last read, or owes it another round. */
+	/** Starts the read behind the looks, or owes another. */
 	#follow(entry: Entry, source: Source): void {
+		entry.failed = false;
 		if (source.complete === undefined) return;
 		if (entry.following !== undefined) {
 			entry.again = true;
 			return;
 		}
-		const complete = source.complete;
-		// One that fails is tried again after the next read.
-		entry.following = this.#rounds(entry, complete)
-			.catch(() => {})
+		entry.following = this.#behind(entry, source.complete)
+			.catch(() => {
+				entry.failed = true;
+			})
 			.finally(() => {
 				entry.following = undefined;
 			});
 	}
 
-	async #rounds(entry: Entry, complete: NonNullable<Source["complete"]>): Promise<void> {
-		let told = this.#now();
-		const tell = () => {
-			told = this.#now();
-			for (const source of entry.sources.values()) source.published?.(entry.snapshot!.version);
-		};
-		// Another round rests as long as the one before took, so steady writes leave bd to the writers half the time.
-		let lasted = 0;
+	async #behind(entry: Entry, complete: NonNullable<Source["complete"]>): Promise<void> {
 		do {
-			await this.#rest(Math.max(SETTLE_MS, Math.min(lasted, LASTED_MS)));
-			const began = this.#now();
-			entry.again = false;
-			entry.touched.clear();
-			const steps = complete(() => entry.snapshot!, entry.touched, BACKGROUND_CONTEXT);
-			let took = 0;
-			const before = entry.snapshot?.version;
-			for (;;) {
-				const settling = entry.changedAt + SETTLE_MS - this.#now();
-				await this.#rest(Math.max(REST_MS, took / 2, settling));
-				while (entry.waiting > 0) await entry.line.catch(() => {});
-				if (this.#now() - entry.lookedAt > UNWATCHED_MS) return;
-				const started = this.#now();
-				const step = entry.line.catch(() => {}).then(() => steps.next());
-				entry.line = step;
-				const { done, value } = await step;
-				took = this.#now() - started;
-				if (done) break;
-				commit(entry, value(entry.snapshot!));
-				if (this.#now() - told >= TOLD_MS) tell();
+			// Once the changes settle.
+			for (let seen = -1; seen !== entry.changes; ) {
+				seen = entry.changes;
+				await this.#rest(SETTLE_MS);
 			}
-			lasted = this.#now() - began;
-			if (entry.snapshot?.version !== before) tell();
+			entry.again = false;
+			if (this.#now() - entry.lookedAt > UNWATCHED_MS) return;
+			const began = entry.changes;
+			const between = async () => {
+				while (entry.waiting > 0) await entry.line.catch(() => {});
+				// A first read whole is finished anyway, or writes without end would keep it from ever being.
+				if (entry.snapshot!.complete && entry.changes !== began) throw OVERTAKEN;
+			};
+			try {
+				const listed = await complete(entry.snapshot!, between, BACKGROUND_CONTEXT);
+				await between();
+				if (commit(entry, listed))
+					for (const source of entry.sources.values()) source.published?.(entry.snapshot!.version);
+			} catch (error) {
+				if (error !== OVERTAKEN) throw error;
+				entry.again = true;
+			}
 		} while (entry.again);
 	}
 
@@ -244,22 +229,19 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const shown = ({ issues, total, recentCut, attentionCut }: Listed) => [issues, total, recentCut, attentionCut];
 
 /**
- * Takes `listed` as what `entry` holds: the same issues keep their version, so no page is sent them again. The ids that
- * differ from before.
+ * Takes `listed` as what `entry` holds: the same issues keep their version, so no page is sent them again. Whether what a
+ * pane is sent differs from before.
  */
-function commit(entry: Entry, listed: Listed): readonly string[] {
+function commit(entry: Entry, listed: Listed): boolean {
 	const had = entry.snapshot;
 	if (had !== undefined && same(shown(had), shown(listed))) {
 		entry.snapshot = { ...had, ...listed };
-		return [];
+		return false;
 	}
-	if (had === undefined) {
-		entry.snapshot = { ...listed, version: uuidv7(), history: [] };
-		return [];
-	}
-	const step = stepFrom(had.version, had.issues, listed.issues);
-	entry.snapshot = { ...listed, version: uuidv7(), history: [...had.history, step].slice(-HISTORY_MAX) };
-	return [...step.changed, ...step.removed];
+	const history =
+		had === undefined ? [] : [...had.history, stepFrom(had.version, had.issues, listed.issues)].slice(-HISTORY_MAX);
+	entry.snapshot = { ...listed, version: uuidv7(), history };
+	return had !== undefined;
 }
 
 /** `map`'s value for `key`, made where there is none, as the one used last; past `REMEMBERED` the first goes. */

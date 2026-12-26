@@ -8,8 +8,7 @@ import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { NodeExecutionEnv } from "@earendil-works/pi-roam/v1/server";
-import { type Listed, listIssues } from "../active.ts";
-import { completed } from "../complete.ts";
+import { completeRead, type Listed, listIssues } from "../active.ts";
 
 import type { Issue } from "../contract.ts";
 import { closedIssues, findIssues, relatedOf } from "../pages.ts";
@@ -66,7 +65,8 @@ describe("reading a store with history", { skip: !installed }, () => {
 	after(() => rmSync(folder, { recursive: true, force: true }));
 
 	/** A look and what follows it. */
-	const readAll = async (had?: Listed) => completed(env, folder, await listIssues(env, folder, context, had), context);
+	const readAll = async (had?: Listed) =>
+		completeRead(env, folder, await listIssues(env, folder, context, had), async () => {}, context);
 
 	it("reads what isn't done, what was closed lately, the closed parents, and how many children an epic has", async () => {
 		const read = await readAll();

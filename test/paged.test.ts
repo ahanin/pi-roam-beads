@@ -8,9 +8,8 @@ import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { NodeExecutionEnv } from "@earendil-works/pi-roam/v1/server";
-import { ACTIVE_PAGE, ATTENTION_MAX, type Listed, listIssues } from "../active.ts";
+import { ACTIVE_PAGE, ATTENTION_MAX, completeRead, type Listed, listIssues } from "../active.ts";
 import { PAGE_BYTES } from "../bd.ts";
-import { completed, completion } from "../complete.ts";
 import type { Issue } from "../contract.ts";
 import { EVERYTHING_OPEN, findIn } from "../filter.ts";
 import { nowOf } from "../now.ts";
@@ -56,10 +55,14 @@ function store(imported: object[], extra: (bd: (...args: string[]) => string) =>
 
 type Store = ReturnType<typeof store>;
 
+/** The read behind a look, with nothing to wait for. */
+const completed = (env: NodeExecutionEnv, folder: string, listed: Listed, most?: number) =>
+	completeRead(env, folder, listed, async () => {}, context, most);
+
 /** The first look, and what completing it comes to. */
 async function everything({ env, folder }: Store) {
 	const first = await listIssues(env, folder, context);
-	const full = await completed(env, folder, first, context);
+	const full = await completed(env, folder, first);
 	return { first, full, all: new Map(full.issues.map((issue) => [issue.id, issue])) };
 }
 
@@ -195,15 +198,13 @@ describe("a store larger than a page", { skip: !installed }, () => {
 		const whole = unbounded(mixed);
 		assert.deepEqual(seen(full.issues), seen(whole));
 		// What a change leaves alone stays as it is when read again.
-		const again = await completed(mixed.env, mixed.folder, full, context);
+		const again = await completed(mixed.env, mixed.folder, full);
 		assert.deepEqual(seen(again.issues), seen(whole));
 	});
 
 	it("stops past the most it reads by itself, and says so", async () => {
 		const first = await listIssues(mixed.env, mixed.folder, context);
-		let held: Listed = first;
-		for await (const update of completion(mixed.env, mixed.folder, () => held, new Set(), context, 250))
-			held = update(held);
+		const held = await completed(mixed.env, mixed.folder, first, 250);
 		assert.equal(held.complete, false);
 		assert.ok(open(held.issues).length >= 250 && open(held.issues).length < held.total);
 	});
@@ -227,7 +228,7 @@ describe("a store larger than a page", { skip: !installed }, () => {
 		const looked = await listIssues(mixed.env, mixed.folder, context, full);
 		const by = (listed: Listed) => new Map(listed.issues.map((issue) => [issue.id, issue]));
 		assert.equal(by(looked).get("t-under-old")?.title, "Renamed");
-		const after = await completed(mixed.env, mixed.folder, looked, context);
+		const after = await completed(mixed.env, mixed.folder, looked);
 		assert.deepEqual(by(after).get("t-tie000")?.labels, ["quiet"]);
 		assert.equal(by(after).has("t-tie001"), false);
 		assert.deepEqual(seen(after.issues), seen(unbounded(mixed)));

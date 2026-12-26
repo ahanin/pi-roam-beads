@@ -38,8 +38,8 @@ export const SettingsKind = beadsPlugin.thing("settings", {
 	seed: { name: "Beads", input: {} },
 });
 
-/** The most issues one answer of the list holds; a longer list is sent in pages. */
-export const LIST_PAGE = 500;
+/** The most issues one answer of the list holds: all that aren't done that are read, and the done ones beside them. */
+export const LIST_MAX = 25_000;
 
 /** The most characters of one of an issue's texts. */
 export const TEXT_MAX = 50_000;
@@ -134,20 +134,13 @@ export const IssuesRead = union([
 	obj({ kind: lit("missing") }),
 	obj({ kind: lit("none") }),
 	obj({ kind: lit("same") }),
-	obj({
-		kind: lit("issues"),
-		version: Version,
-		issues: arr(Issue, { max: LIST_PAGE }),
-		...Coverage,
-		/** There is a further page of the list, after this id. */
-		next: opt(IssueId),
-	}),
+	obj({ kind: lit("issues"), version: Version, issues: arr(Issue, { max: LIST_MAX }), ...Coverage }),
 	obj({
 		kind: lit("changes"),
 		version: Version,
 		base: Version,
-		changed: arr(Issue, { max: LIST_PAGE }),
-		removed: arr(IssueId, { max: LIST_PAGE }),
+		changed: arr(Issue, { max: LIST_MAX }),
+		removed: arr(IssueId, { max: LIST_MAX }),
 		...Coverage,
 	}),
 ]);
@@ -504,12 +497,8 @@ export const Beads = beadsPlugin.remote("issues", {
 		/**
 		 * The issues of the database `at`'s folder belongs to (see `IssuesRead`); `none` where it has none. `known`: the
 		 * version the caller has, answered `same` while it stands. `fresh`: read all again, also where bd reports no change.
-		 * `after`: the next page, after that id.
 		 */
-		list: method(
-			obj({ at: LocationInput, known: opt(Version), fresh: opt(bool()), after: opt(IssueId) }),
-			IssuesRead,
-		),
+		list: method(obj({ at: LocationInput, known: opt(Version), fresh: opt(bool()) }), IssuesRead),
 		/**
 		 * A page of the done issues, the last closed first, narrowed by one value of each field (`""`: any) and by
 		 * `parent`; `cursor`: a page's `next`.

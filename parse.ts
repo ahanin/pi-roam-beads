@@ -47,7 +47,6 @@ type Row = {
 		| "commit"
 		| "epic"
 		| "total_children"
-		| "closed_children"
 		| "is_blocked"
 		| "dependents"
 		| "dependent_count"
@@ -166,13 +165,12 @@ export function parseList(
 	return { issues: rows.flatMap((row) => issueOf(row, standing) ?? []), deferred: new Set(deferred) };
 }
 
-/** `bd epic status --json`'s answer: how many children each open epic has, closed ones too, and how many are closed. */
-export function parseEpics(json: string): Map<string, { readonly children: number; readonly closed: number }> {
-	const count = (value: unknown) => (typeof value === "number" ? Math.max(0, Math.floor(value)) : 0);
+/** `bd epic status --json`'s answer: how many children each open epic has, closed ones too. */
+export function parseEpics(json: string): Map<string, number> {
 	return new Map(
-		rowsOf(json).flatMap((row): [string, { children: number; closed: number }][] =>
-			isRow(row.epic)
-				? [[text(row.epic.id, 200), { children: count(row.total_children), closed: count(row.closed_children) }]]
+		rowsOf(json).flatMap((row): [string, number][] =>
+			isRow(row.epic) && typeof row.total_children === "number"
+				? [[text(row.epic.id, 200), Math.max(0, Math.floor(row.total_children))]]
 				: [],
 		),
 	);

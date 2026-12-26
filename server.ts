@@ -22,9 +22,8 @@ import { callerOfPrincipal, type ExecutionEnv, givesTo, placedFolder, Things } f
 import { MachineConnections, type MachineHost, reachMachine } from "@earendil-works/pi-roam/v1/server/environments";
 import { placeReachNow } from "@earendil-works/pi-roam/v1/server/files";
 import { actOn, undoOn } from "./acting.ts";
-import { listIssues } from "./active.ts";
+import { completeRead, listIssues } from "./active.ts";
 import { commitOf, databaseOf, installed, showIssue } from "./bd.ts";
-import { completion } from "./complete.ts";
 import { Beads, type Running, type Synced } from "./contract.ts";
 import { answerOf } from "./delta.ts";
 import { create, doomedBy, editOn, relabelOn, relateOn, removeAll, uncreate } from "./editing.ts";
@@ -192,14 +191,8 @@ export default defineFacet((host) => {
 				return last?.statuses;
 			};
 			return {
-				list: async ({ at, known, fresh, after }, ctx) => {
+				list: async ({ at, known, fresh }, ctx) => {
 					const { env, folder } = await placed(at, ctx);
-					// A further page is of what the look for the first one read: no new look for each.
-					if (after !== undefined) {
-						const database = await reader.databaseOf(sourceOf(env, at.machine, folder, signals), false, ctx);
-						const held = database === undefined ? undefined : reader.lastOf(at.machine, database);
-						if (held !== undefined) return answerOf(held, known, after);
-					}
 					if (known === undefined && !(await installed(env, folder, ctx))) return { kind: "missing" };
 					const source = sourceOf(env, at.machine, folder, signals, (version) =>
 						projects.update({ machine: at.machine, folder }, { version }),
@@ -218,7 +211,7 @@ export default defineFacet((host) => {
 						await countWaiting(place, env, ctx);
 					}
 					projects.update(place, { version: snapshot.version });
-					return answerOf(snapshot, known, after);
+					return answerOf(snapshot, known);
 				},
 				changed: async ({ at }, ctx) => {
 					const { env, folder } = await placed(at, ctx);
@@ -389,7 +382,7 @@ const sourceOf = (
 	database: (context) => databaseOf(env, folder, context),
 	state: (context, database) => signals.state(env, machine, database, () => commitOf(env, folder, context), context),
 	list: (context, had) => listIssues(env, folder, context, had),
-	complete: (held, touched, context) => completion(env, folder, held, touched, context),
+	complete: (held, between, context) => completeRead(env, folder, held, between, context),
 	published,
 });
 

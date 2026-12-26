@@ -132,33 +132,39 @@ it("reads on from the list before, also on a wish and after a while", async () =
 	);
 });
 
-it("completes a read behind the looks, tells what it came to, and goes one more round after a change meanwhile", async () => {
+it("reads the database whole once after a change, never for the same state, and again if a change overtakes it", async () => {
 	reader = new Reader(
 		() => now,
 		async () => {},
 	);
-	let rounds = 0;
+	let reads = 0;
 	let meanwhile: Promise<unknown> | undefined;
 	const told: string[] = [];
 	const following: Source = {
 		...source(),
 		published: (version) => told.push(version),
-		complete: async function* () {
-			rounds++;
-			if (rounds === 1) {
-				// A change while the first round runs: its look waits for this step, so the step can't wait for it.
-				commit = "c2";
+		complete: async (held, between) => {
+			reads++;
+			if (reads === 2) {
+				// A change while the database is read: its look goes first, and what was read is given up.
+				commit = "c3";
 				meanwhile = read(following);
+				await between();
 			}
-			yield (held) => ({ ...held, total: 10 + rounds });
+			return { ...held, total: 10 + reads };
 		},
 	};
+	await read(following);
+	await reader.idle();
 	const first = await read(following);
+	await reader.idle();
+	assert.deepEqual([reads, first?.total], [1, 11], "the same state has nothing read again");
+	commit = "c2";
+	title = "Two";
+	await read(following);
 	await reader.idle();
 	await meanwhile;
 	const after = await read(following);
-	assert.equal(rounds, 2);
-	assert.equal(after?.total, 12);
-	assert.notEqual(after?.version, first?.version);
+	assert.deepEqual([reads, after?.total], [3, 13]);
 	assert.equal(told.at(-1), after?.version);
 });

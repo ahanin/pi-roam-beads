@@ -5,9 +5,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { NodeExecutionEnv } from "@earendil-works/pi-roam/v1/server";
-import { listIssues } from "../../active.ts";
+import { completeRead, listIssues } from "../../active.ts";
 import { commitOf, databaseOf } from "../../bd.ts";
-import { completion } from "../../complete.ts";
 import { answerOf } from "../../delta.ts";
 import { findIssues } from "../../pages.ts";
 import { Reader, type Source } from "../../reader.ts";
@@ -51,7 +50,7 @@ export async function measure(fixture: Fixture, folder: string, rep: number) {
 		database: (c) => databaseOf(env, folder, c),
 		state: (c) => commitOf(env, folder, c),
 		list: (c, had) => listIssues(env, folder, c, had),
-		complete: (held, touched, c) => completion(env, folder, held, touched, c),
+		complete: (held, between, c) => completeRead(env, folder, held, between, c),
 	};
 
 	const reader = new Reader();
@@ -68,7 +67,7 @@ export async function measure(fixture: Fixture, folder: string, rep: number) {
 	};
 	const cold = await look("cold");
 	assert.equal((await look("warm")).version, cold.version);
-	/** What follows the last look, until it is done; only a large store's is reported. */
+	/** The read behind the last look, the wait for changes to settle with it; only a large store's is reported. */
 	const behind = async (phase: "cold" | "edit") => {
 		commands = bytes = enumerated = 0;
 		const start = performance.now();

@@ -1,5 +1,4 @@
-// What is read on demand, a page at a time: the rest of a large active set, history, a search, and what one issue relates
-// to. bd takes no offset for a local database and orders by no id, so a page begins at the instant the last one ended,
+// What is read on demand, a page at a time: history, a search, and what one issue relates to. bd takes no offset for a local database and orders by no id, so a page begins at the instant the last one ended,
 // without the issues of that instant already held.
 import type { Context } from "@earendil-works/pi-roam/v1";
 import type { ExecutionEnv } from "@earendil-works/pi-roam/v1/server";
@@ -49,20 +48,19 @@ async function pageAfter(
 	timeOf: (issue: Issue) => string,
 	ask: (asked: Asked) => Promise<Answered>,
 	excludes: boolean,
-	size: number = PAGE,
 ): Promise<{ readonly issues: Issue[]; readonly next: After | undefined }> {
 	const { at, part } = after;
-	const tie = !excludes && !after.past && after.ids.length >= size;
+	const tie = !excludes && !after.past && after.ids.length >= PAGE;
 	const asked: Asked = tie
-		? { limit: size, tie: after }
+		? { limit: PAGE, tie: after }
 		: at === ""
-			? { limit: size }
+			? { limit: PAGE }
 			: after.past
-				? { limit: size, before: at }
-				: { limit: excludes ? size : size + after.ids.length, before: shifted(at, 1_000) };
+				? { limit: PAGE, before: at }
+				: { limit: excludes ? PAGE : PAGE + after.ids.length, before: shifted(at, 1_000) };
 	const rows = await ask(asked);
 	const held = new Set(after.past ? [] : after.ids);
-	const issues = rows.issues.filter((issue) => !held.has(issue.id)).slice(0, size);
+	const issues = rows.issues.filter((issue) => !held.has(issue.id)).slice(0, PAGE);
 	const more = rows.issues.length >= rows.limit;
 	if (tie) {
 		const ids = [...after.ids, ...issues.map((issue) => issue.id)];
@@ -83,58 +81,6 @@ const tieOf = (field: "created" | "closed", { at, ids }: After) => [
 ];
 
 const some = (statuses: readonly string[]) => `(${statuses.map((status) => `status=${status}`).join(" OR ")})`;
-
-/**
- * A page of the issues that aren't done, the last made first, as bd says each stands from its own relations and flags;
- * `off`: those put off past now; `oldest`: when its last one was made (`""`: it has none). One command for the rows, one
- * for the flags.
- */
-export async function activePage(
-	env: ExecutionEnv,
-	folder: string,
-	cursor: string | undefined,
-	categories: ReadonlyMap<string, Category>,
-	size: number,
-	context: Context,
-): Promise<{ readonly issues: Issue[]; readonly next?: string; readonly off: string[]; readonly oldest: string }> {
-	const open = statusesOf(categories, false);
-	const deferred = new Set<string>();
-	const parse = (json: string) => {
-		const read = bare(json, categories);
-		for (const id of read.deferred) deferred.add(id);
-		return read.issues;
-	};
-	const { issues, next } = await pageAfter(
-		afterOf(cursor),
-		(issue) => issue.created,
-		async ({ limit, before, tie }) => {
-			const args =
-				tie === undefined
-					? [
-							...["list", "--status", open.join(","), "--sort", "created", ...ROWS],
-							...(before === undefined ? [] : ["--created-before", before]),
-						]
-					: ["query", [some(open), ...tieOf("created", tie)].join(" AND "), "--all", "--sort", "id"];
-			const read = await askPage(env, folder, args, limit, parse, context);
-			return { issues: read.value, limit: read.limit };
-		},
-		false,
-		size,
-	);
-	const blocked = await blockedAmong(
-		env,
-		folder,
-		issues.map((issue) => issue.id),
-		context,
-	);
-	const shut = new Set(issues.filter((issue) => issue.status === "closed").map((issue) => issue.id));
-	return {
-		issues: standing(issues, blocked, deferred, shut),
-		...(next === undefined ? {} : { next: JSON.stringify(next) }),
-		off: [...deferred],
-		oldest: issues.reduce((least, issue) => (least === "" || issue.created < least ? issue.created : least), ""),
-	};
-}
 
 /** What narrows history: one value of each field (`""`: any), and the parent. */
 export type Narrow = {
