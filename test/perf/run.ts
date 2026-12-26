@@ -5,7 +5,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus, release, tmpdir, totalmem } from "node:os";
 import { join } from "node:path";
-import { check, REPS, type Report, type Sample, summarize, watched } from "./budgets.ts";
+import { check, groups, REPS, type Report, type Sample, summarize, watched } from "./budgets.ts";
 import { names } from "./fixtures.ts";
 import { inconclusive, preflight, type Ticks, watch } from "./quiet.ts";
 import { table } from "./table.ts";
@@ -86,7 +86,7 @@ async function run(part: string, samples: Sample[]) {
 	if (ended !== "0") throw Error(`ended with ${ended}`);
 }
 
-/** Records `parts` into `path`, what failed included; whether all went well. */
+/** Records `parts` into `path`, what failed included; what keeps it from being whole. */
 async function capture(path: string, parts: readonly string[] = PARTS) {
 	assert.ok(!existsSync(path), `${path} is there already`);
 	const revision = cleanRevision();
@@ -104,12 +104,20 @@ async function capture(path: string, parts: readonly string[] = PARTS) {
 		}
 	const load = stop();
 	assert.equal(cleanRevision(), revision, "Revision changed during capture");
-	const report = Object.fromEntries(summarize(samples).report);
+	const { report: whole, problems } = summarize(samples);
+	const report = Object.fromEntries(whole);
 	writeFileSync(path, JSON.stringify({ environment, revision, load, failures, samples, report }, null, "\t"), {
 		flag: "wx",
 	});
 	console.error(new Date().toISOString(), "Recorded", path);
-	return [...failures, ...summarize(samples).problems.values(), ...[inconclusive(load) ?? []].flat()];
+	const noisy = inconclusive(load);
+	return [
+		...failures,
+		...(problems.size
+			? [`${problems.size} of ${groups.size} measures are missing or invalid; compare names them`]
+			: []),
+		...(noisy === undefined ? [] : [noisy]),
+	];
 }
 
 function readCapture(path: string): Capture {
