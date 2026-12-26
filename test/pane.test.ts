@@ -126,6 +126,11 @@ it("shows what is in progress, the tree, and an issue alone", { skip, timeout: 6
 	await view("all");
 	await browser.type("[data-beads-search]", "pelican");
 	await browser.wait(`document.querySelector("[data-beads-count]")?.dataset.beadsCount === "1"`);
+	// Matches in texts follow changes of the issues (prb-7vr).
+	bd("update", hidden, "--description", "a pelican too");
+	await browser.wait(`document.querySelector("[data-beads-count]")?.dataset.beadsCount === "2"`);
+	bd("update", hidden, "--description", "");
+	await browser.wait(`document.querySelector("[data-beads-count]")?.dataset.beadsCount === "1"`);
 	await browser.click(`${row("t-ancient")} [data-beads-issue]`);
 	await browser.settled('[data-beads-detail="t-ancient"] [aria-label="Part of"]');
 	assert.match(await browser.text('[data-beads-detail="t-ancient"]'), /Another epic/);
