@@ -11,6 +11,10 @@
   the ones under way and those waiting for a person show at once, and all the rest a few seconds later.
 - Progress counts a closed child as one, whatever was under it, and marks with `+` where closed children may be missing.
 
+- Long lists stay quick: only the rows near what shows are in the page. The browser's own search in the page finds only
+  those; the pane's search finds every issue.
+- Back returns the focus to the issue it was opened from. In the tree the left and right arrows close and open a row.
+
 ### Fixed
 
 - Matches in descriptions and notes follow changes of the issues.

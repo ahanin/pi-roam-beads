@@ -161,6 +161,12 @@ it(
 		await until(shown(row(idOf(0))));
 		await page.browser.click(`${row(idOf(0))} [aria-expanded=true]`);
 		await until(`document.querySelectorAll("[data-beads-row]").length === 1`);
+		// The same by keys.
+		await js(`document.querySelector('${row(idOf(0))} [data-beads-issue]').focus()`);
+		await press("ArrowRight");
+		await until(shown(row(idOf(1))));
+		await press("ArrowLeft");
+		await until(`document.querySelectorAll("[data-beads-row]").length === 1`);
 		assert.deepEqual(page.browser.errors, []);
 	},
 );
@@ -225,15 +231,18 @@ it(
 		await until(shown(row(idOf(1))));
 		await scroll("each.scrollHeight / 2");
 		await until(`!${shown(row(idOf(1)))} && document.querySelectorAll("[data-beads-row]").length > 5`);
-		const TOP = `(() => { const { top } = ${SCROLLER}.getBoundingClientRect();
-		return [...document.querySelectorAll("[data-beads-row]")].find((each) => each.getBoundingClientRect().top >= top).dataset.beadsRow; })()`;
+		// The topmost row that shows; none in the moment between a scroll and the frame that follows it.
+		const TOP = `(() => { const { top, bottom } = ${SCROLLER}.getBoundingClientRect();
+		return [...document.querySelectorAll("[data-beads-row]")].find((each) => {
+			const at = each.getBoundingClientRect().top; return at >= top && at < bottom; })?.dataset.beadsRow; })()`;
+		await until(TOP);
 		const top = await js<string>(TOP);
 		assert.notEqual(top, idOf(0));
 
 		await readAgain();
 		assert.equal(await js(TOP), top, "while the read is slow");
 		await scroll("each.scrollTop + 4000");
-		await until(`${TOP} !== "${top}"`, TOP);
+		await until(`![undefined, "${top}"].includes(${TOP})`, TOP);
 		await bounded("while the read is slow");
 		const lower = await js<string>(TOP);
 		await js(`(() => { const { reject } = window.asked; window.asked = undefined; reject(Error("bd is busy")); })()`);

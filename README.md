@@ -88,7 +88,8 @@ is never given up for the next. Your own changes show at once. When what you see
   any of them by type, priority, label and assignee; what narrows the list always shows, with one **Clear**.
 - **Keep this view** stores what you are looking at under a name, for you, in this project.
 - **Order of work:** an issue with more than one step before it shows them on demand, the longest chain marked.
-- **Keys**, while the pane has the focus: `/` find, arrows or `J` `K` move, `N` new, `C` comment, `E` edit, `Esc` back. Pi
+- **Keys**, while the pane has the focus: `/` find, arrows or `J` `K` move, left and right close and open a row of
+  the tree, `N` new, `C` comment, `E` edit, `Esc` back. Pi
   Roam's command menu has Show issues, Find an issue and New issue.
 
 **In the chat**, `@` finds issues by id or title. You can also drag an issue from the pane into a message, or use **Copy for the
@@ -199,6 +200,7 @@ To run your checkout, `pi-roam plugin install <its folder>`, and **Apply** on th
 | `loaded.ts` | what a pane reads on demand, and the issues kept from it |
 | `live.ts`, `live-object.ts` | what runs in a project and how it stands with its remote, told to every page |
 | `looker.ts`, `patches.ts` | one look at a time, and your own changes shown before a read has them |
+| `long-list.tsx` | a list of any length, with only the rows near what shows in the page |
 | `tree.ts`, `now.ts`, `filter.ts`, `order.ts` | the tree, what the Now page shows, finding, and the order of work, with no I/O |
 | `views.ts` | the views people keep |
 | `mention.ts`, `mention-view.tsx`, `worker.ts`, `brief.ts` | issues in the chat, and what an agent reads of one |
