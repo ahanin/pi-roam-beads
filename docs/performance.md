@@ -19,27 +19,38 @@ Capture runs serially, refuses to overwrite results, and records the environment
 - `test/perf/fresh.ts`: independent external CLI toggles an issue in and out of progress, racing a revision probe. `contendedWriteMs` includes the entire CLI write. `freshMs` starts at successful exit and ends when both the working row and section count agree in the independent Now pane, sampled every 40 ms. No refresh or local patch. A counting wrapper measures only Pi's idle commands.
 - `test/perf/fixtures.ts`: 32 open controls, 5,200 open, 200 open plus 50,000 closed, a 1,500-node star, a 128-node chain, and 300 tasks with up to ten incoming prerequisites each. All timestamps, IDs and relations are deterministic.
 
-## Exploratory results — not a controlled baseline
+## Controlled baseline — b143f86
 
-Production revision `05816cf`, Xeon E3-1245 v5 (8 logical CPUs), Linux x86-64, Node 26.15.1, embedded bd 1.4.2 (581c4b783), Chrome for Testing 159.0.8154.6, 1280×900. Runs overlapped on this shared machine. These early runs measured only cold `list` rows and cold stdout bytes; memory figures were cumulative across repetitions and included seeding except on history. The revised harness isolates repetitions and measures all phases. The initial freshness probe waited for both commands before checking the DOM; the final harness checks immediately after write success. Do not use these figures as regression denominators. Values rounded, p50/p95 or one value if equal.
+Accepted December 26, 2026. `test/perf/evidence/before.json` contains 682 raw observations and 138 metric groups, including machine and binary versions. `test/perf/evidence/before.txt` records the control run; `test/perf/evidence/quiet.py` is the exact Linux wrapper used, pinned to this revision. To reproduce for another commit, copy the wrapper to an empty temporary directory, change the pinned revision in the copy, then run it from the clean checkout root. It writes `before.json` beside the wrapper. Use only a capture whose wrapper exits zero and prints `Capture complete`.
+
+Three consecutive 10-second preflight intervals each had to be at most 15% busy. During measurement, competing CPU averaged 4.57% (limit 15%) and peaked at 12.54% over 30 seconds (limit 25%). The monitor credits no benchmark CPU in intervals when descendant CPU counters decrease, and never credits more than total busy ticks.
+
+**This is a valid baseline, not a passing release.** Comparing it against itself exits 1 on absolute limits, including 5,000 mounted rows and a full snapshot for a single edit. The active fixture still loses 200 issues to the old cap. History cold reads returned 50,400 rows across commands (50,200 list and 200 ready). Values below are rounded p50/p95, collapsed if equal.
 
 | Metric | Small | Active | History | Wide | Deep | Dense |
 |---|---:|---:|---:|---:|---:|---:|
-| coldMs | 3489/4939 | 4533/5071 | 6186/12983 | 1692/1987 | 1117/1593 | 6158/7559 |
+| coldMs | 884/1648 | 1412/1558 | 3688/4218 | 1320/1618 | 950/961 | 1853/1892 |
+| warmMs | 128/132 | 152/188 | 187/237 | 163/169 | 140/156 | 189/192 |
+| refreshMs | 724/745 | 1260/1344 | 3394/3588 | 1184/1232 | 814/832 | 1680/1876 |
+| searchMs | 127/128 | 296/348 | 1622/1732 | 227/228 | 145/150 | 231/312 |
 | coldCommands | 6 | 6 | 6 | 6 | 6 | 6 |
-| listRows | 32 | 5200 | 50200 | 1500 | 128 | 300 |
-| readBytes | 19476 | 2983840 | 16654840 | 1720466 | 147152 | 906987 |
-| warmMs | 495/726 | 473/512 | 458/1240 | 259/445 | 172/269 | 617/852 |
 | warmCommands | 1 | 1 | 1 | 1 | 1 | 1 |
-| refreshMs | 2307/3100 | 4390/6838 | 5711/11383 | 1771/1969 | 1119/2233 | 5732/6306 |
 | refreshCommands | 5 | 5 | 5 | 5 | 5 | 5 |
+| coldRows | 64 | 10400 | 50400 | 3000 | 256 | 600 |
+| refreshRows | 64 | 10400 | 50400 | 3000 | 256 | 600 |
+| warmRows | 0 | 0 | 0 | 0 | 0 | 0 |
+| searchRows | 1 | 1 | 1 | 1 | 1 | 1 |
+| coldBytes | 19476 | 2983840 | 16654840 | 1720466 | 147152 | 906987 |
+| refreshBytes | 19326 | 2983690 | 16654690 | 1720316 | 147002 | 906837 |
+| warmBytes | 94 | 94 | 94 | 94 | 94 | 94 |
+| searchBytes | 317 | 319 | 363 | 606 | 605 | 2597 |
+| searchCommands | 1 | 1 | 1 | 1 | 1 | 1 |
 | editBytes | 10289 | 1603982 | 1704782 | 492475 | 41958 | 239988 |
-| searchMs | 452/478 | 1162/1217 | 2813/7737 | 310/345 | 223/560 | 666/978 |
-| readerKiB | 125436/127184 | 163736 | 330340/343108 | 141352/157264 | 125100/125868 | 128604 |
-| bdKiB | 154252/158144 | 184348 | 592968 | 160768 | 147680/152580 | 169852 |
-| firstRowMs | 34/133 | 2402/3173 | 136/161 | 33/35 | 29/123 | 168/256 |
-| inputMs | 124/195 | 1543/2078 | 189/203 | 621/792 | 180/220 | 129/250 |
+| readerKiB | 125628/126476 | 152292/153732 | 315048/316796 | 143044/143288 | 126160/126248 | 135436/136044 |
+| bdKiB | 141368/144636 | 178560/180188 | 512044/558668 | 155024/159904 | 145660/149472 | 158320/159736 |
+| firstRowMs | 74/91 | 1538/2687 | 69/76 | 79/94 | 72/76 | 106/165 |
+| inputMs | 82/100 | 852/861 | 79/123 | 441/503 | 108/139 | 128/135 |
 | domRows | 32 | 5000 | 200 | 1500 | 128 | 300 |
+| freshMs | 16607/16685 | 16608/16694 | — | — | — | — |
+| contendedWriteMs | 335/428 | 369/395 | — | — | — | — |
 | idleCommands20s | 1 | 1 | — | — | — | — |
-| contendedWriteMs | 946/1718 | 1414/1640 | — | — | — | — |
-| freshMs | 13752/19175 | 18644/22255 | — | — | — | — |
