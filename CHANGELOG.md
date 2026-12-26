@@ -7,8 +7,8 @@
 - Changes made anywhere show within a few seconds, not at the next look. On a local database, watching for them starts no
   `bd` command.
 - Large histories: only open issues and those closed in the last day are read. Closed issues are read when asked for, a
-  page at a time, so old ones are still found. No more limit of 5,000 issues. Of more than 125 open issues the newest,
-  the ones under way and those waiting for a person are read, and the rest when asked for.
+  page at a time, so old ones are still found. No more limit of 5,000 issues. Of more than 125 open issues the most urgent,
+  the ones under way and those waiting for a person show at once, and all the rest a few seconds later.
 - Progress counts a closed child as one, whatever was under it, and marks with `+` where closed children may be missing.
 
 ### Fixed

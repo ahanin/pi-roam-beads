@@ -67,7 +67,11 @@ Measured on 200 open and 50,000 closed issues (one run each, seconds): active `l
 
 Probed on stores of 5,200 to 8,174 active issues, with 2,535 of them made in one second, and 300 with ten `blocks` edges
 each (bd 1.4.2, embedded). The row and byte budgets can be met when a look is one page, its standing and totals, not every
-active issue. It is built so: `active.ts` (the one place that loads the active set), `pages.ts` (the rest), `rows.ts`.
+active issue. It is built so for the look people wait for. The whole active set is then read behind it (`completeRead` in
+`active.ts`) with one `list` without a limit, `blocked` and `ready`, as a read of everything does: bd's time hardly
+depends on the rows asked for (5,200 active: limit 125 0.36 s, limit 1,000 0.39 s, unlimited 0.42 s and 1.5 MB). Reading
+it in pages of 250 with their flags took about 40 commands for each change, and was dropped. The pages below are still
+how history and searches are read.
 
 What works:
 

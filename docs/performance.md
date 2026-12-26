@@ -21,6 +21,11 @@ Capture runs serially, refuses to overwrite results, and records the environment
 active issues, one page with its standing, so on `active`, `history`, `wide`, `deep` and `dense` the read rows and bytes
 are a page's; the browser measure still hands the pane every row of a fixture at once.
 
+Where a fixture is larger than a page, `reader.ts` also reports, with no ceiling: what the read behind the first look and
+behind one edit cost (`coldBackground*`, `editBackground*`: time, the 3 s wait for changes to settle with it, commands,
+rows, bytes), and how long an edit of an issue outside the first page takes to be read (`outsideVisibleMs`: a title, which
+`bd` dates; `outsideLabelVisibleMs`: a label, which it doesn't), the wait for a pane's signal left out.
+
 ## Freshness matrix (prb-nvf.7)
 
 ```sh
