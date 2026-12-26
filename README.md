@@ -62,6 +62,11 @@ costs with the active work and not with history. Closed issues are read when ask
 closed ones too, comes from `bd epic status`; under other parents closed children may not be counted, which a `+` says
 (`1/2+`).
 
+**More than 125 open issues** are not all read at once. A look reads the newest 125, up to 50 under way or waiting for a
+person however old, and what these name (parents, blockers, epics). The Now page says how many of the open issues it is
+about; in All issues, **Load more open issues** reads on, the newest first, and counts and views say "at least" until all
+are in. What that changes on such a project is under Limits.
+
 **How current it is:** a pane in sight asks every second whether the database's files changed, which starts no `bd`
 command, so a change by you, an agent or a terminal shows within a few seconds. It also looks every 15 seconds while in sight,
 each minute while it isn't (for the count on its tab), as it comes back into sight, and at the end of each agent turn: a
@@ -143,7 +148,18 @@ your agents run in, or `bd` puts your git name on their work.
   history, and don't count as finished since yesterday.
 - A closed issue changed from a terminal in the same moment as an open one may show as before for up to five minutes.
 - At most 200 issues closed since yesterday are counted; the Now page says when there were more.
-- Every open issue is loaded and drawn; very large sets of them make the pane slow.
+- Every loaded issue is drawn; very many of them make the pane slow.
+
+With more than 125 open issues:
+
+- The order by priority, the tree and the views (ready, blocked, due) cover what is loaded, newest first: an old urgent
+  issue shows only once its page is loaded, or by a search. So do "ready to start" and "next" on the Now page.
+- An open epic with nothing loaded under it may be missing from the Now page's other streams, and a parent beyond the 50
+  named ones is missing from the tree, so its children stand at the top.
+- How far an epic is counts an open child that isn't loaded as one, whatever is under it, and `+` says so.
+- An open issue a search finds beside the loaded ones doesn't say whether it is blocked or ready until it is opened.
+- What blocks an issue is taken from its own relations (and its parent): a relation to a closed issue outside what is loaded
+  can show among them.
 
 ## Develop
 
@@ -176,7 +192,8 @@ To run your checkout, `pi-roam plugin install <its folder>`, and **Apply** on th
 | `sharing.ts`, `git.ts`, `address.ts` | setting up, sharing and syncing: the rules, git, addresses |
 | `settings.ts` | the switch that turns changes off |
 | `reader.ts`, `signal.ts`, `delta.ts` | the one reader of each database: when to read again, and what a pane is sent |
-| `loaded.ts` | what a pane reads on demand: pages of history and of a search, and the issues kept from them |
+| `active.ts`, `pages.ts`, `rows.ts` | what a look reads, what is read a page at a time, and how rows stand |
+| `loaded.ts` | what a pane reads on demand, and the issues kept from it |
 | `live.ts`, `live-object.ts` | what runs in a project and how it stands with its remote, told to every page |
 | `looker.ts`, `patches.ts` | one look at a time, and your own changes shown before a read has them |
 | `tree.ts`, `now.ts`, `filter.ts`, `order.ts` | the tree, what the Now page shows, finding, and the order of work, with no I/O |
