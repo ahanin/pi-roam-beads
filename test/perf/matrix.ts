@@ -19,15 +19,9 @@ import {
 	TEST_MODEL_PROVIDER,
 	testModelProvider,
 } from "@earendil-works/pi-roam/v1/testing";
-import { budgets } from "./budgets.ts";
+import { exceeding, groups, percentiles, watched } from "./budgets.ts";
 import { type Fixture, seed } from "./fixtures.ts";
 import { copyPlugin, projectPath } from "./pane.ts";
-
-/**
- * How long a change whose signal was missed may take: a pane in sight looks again every 15 s without one, then has the
- * ordinary ceiling.
- */
-const MISSED_MS = 15_000 + budgets.freshMs[1];
 
 /** No wait lasts longer: a stale pane, or a step that never comes, fails the run with what the page showed. */
 const GIVES_UP_MS = 30_000;
@@ -383,20 +377,11 @@ export function judge(fixture: Fixture, samples: Samples) {
 	const errors: string[] = [];
 	const table: Record<string, { n: number; p50: number; p95: number }> = {};
 	for (const [name, values] of Object.entries(samples)) {
-		const sorted = [...values].sort((a, b) => a - b);
-		const p = (share: number) => Math.round(sorted[Math.ceil(sorted.length * share) - 1]!);
-		const row = { n: sorted.length, p50: p(0.5), p95: p(0.95) };
-		table[name] = row;
-		// Holds the edit's own write too: shown, not judged.
-		if (name === "paneFromPress") continue;
-		const [median, tail] =
-			name === "missedSignal"
-				? [MISSED_MS, MISSED_MS]
-				: name === "contendedWriteMs" || name === "idleCommands20s"
-					? budgets[name]
-					: budgets.freshMs;
-		if (row.p50 > median) errors.push(`${fixture}.${name} p50: ${row.p50} > ${median}`);
-		if (row.p95 > tail) errors.push(`${fixture}.${name} p95: ${row.p95} > ${tail}`);
+		const pair = percentiles(values.map(Math.round));
+		table[name] = { n: values.length, ...pair };
+		const group = groups.get(`${fixture}.matrix.${name}`);
+		if (group === undefined) errors.push(`${fixture}.${name}: no budget`);
+		if (group?.ceiling) errors.push(...exceeding(`${fixture}.${name}`, pair, group.ceiling));
 	}
 	return { table, errors };
 }
@@ -405,10 +390,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	const reps = Number(process.env.REPS ?? 5);
 	const parts = process.env.SCENARIOS?.split(",") ?? [...SCENARIOS];
 	if (parts.some((part) => !SCENARIOS.includes(part as never))) throw Error(`Scenarios: ${SCENARIOS.join(", ")}`);
+	// `record`: only observes, for a capture to be judged later.
+	const record = process.argv[2] === "record";
 	const errors: string[] = [];
-	for (const fixture of ["small", "active"] as const) {
-		if (process.env.FIXTURE && process.env.FIXTURE !== fixture) continue;
-		const judged = judge(fixture, await matrix(fixture, reps, parts));
+	const fixtures = watched.filter((name) => !process.env.FIXTURE || process.env.FIXTURE === name);
+	if (fixtures.length === 0) throw Error(`Fixtures: ${watched.join(", ")}`);
+	for (const fixture of fixtures) {
+		const samples = await matrix(fixture, reps, parts);
+		if (record) continue;
+		const judged = judge(fixture, samples);
 		console.error(fixture);
 		console.table(judged.table);
 		errors.push(...judged.errors);
@@ -418,6 +408,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 		console.error(errors.join("\n"));
 		process.exit(1);
 	}
-	console.error(parts.length === SCENARIOS.length ? "Freshness budgets passed" : `Passed: ${parts.join(", ")} only`);
+	if (!record)
+		console.error(
+			parts.length === SCENARIOS.length ? "Freshness budgets passed" : `Passed: ${parts.join(", ")} only`,
+		);
 	process.exit(0);
 }
