@@ -1,16 +1,42 @@
 import { execFileSync } from "node:child_process";
 import { readdirSync } from "node:fs";
-export const names = ["small", "active", "history", "wide", "deep", "dense"] as const;
+export const names = ["small", "active", "history", "wide", "deep", "dense", "epics"] as const;
 export type Fixture = (typeof names)[number];
-const sizes = { small: 32, active: 5200, history: 50200, wide: 1500, deep: 128, dense: 300 };
+const sizes = { small: 32, active: 5200, history: 50200, wide: 1500, deep: 128, dense: 300, epics: 1200 };
 const id = (n: number) => `perf-${String(n).padStart(5, "0")}`;
+
+/**
+ * `epics` is made of groups of this many: 14 open and 3 closed tasks, the open epic they belong to, and the closed epics
+ * above it, two levels. Only the first of those is named by an open issue, so a read has to look further up once.
+ */
+const GROUP = 20;
+const EPIC = 17;
+function inGroup(i: number) {
+	const place = i % GROUP;
+	return {
+		epic: place >= EPIC,
+		closed: place > EPIC || (place >= 14 && place < EPIC),
+		parent: place < EPIC ? i - place + EPIC : place < GROUP - 1 ? i + 1 : undefined,
+	};
+}
+
 export const needle = (fixture: Fixture) => id(sizes[fixture]);
 export function rows(name: Fixture) {
 	return Array.from({ length: sizes[name] }, (_, i) => {
 		const n = i + 1;
-		const closed = name === "history" && n > 200;
+		const group = name === "epics" ? inGroup(i) : undefined;
+		const closed = group?.closed ?? (name === "history" && n > 200);
 		const at = new Date(Date.UTC(2024, 0, 1, 0, 0, -n)).toISOString();
-		const links = name === "dense" ? Math.min(10, i) : name === "wide" || name === "deep" ? Math.min(1, i) : 0;
+		const named =
+			group !== undefined
+				? group.parent === undefined
+					? []
+					: [group.parent]
+				: name === "dense"
+					? Array.from({ length: Math.min(10, i) }, (_, j) => i - 1 - j)
+					: i > 0 && (name === "wide" || name === "deep")
+						? [name === "wide" ? 0 : i - 1]
+						: [];
 		return {
 			id: id(n),
 			title: `Issue ${n}`,
@@ -20,10 +46,10 @@ export function rows(name: Fixture) {
 			closed_at: closed ? at : undefined,
 			status: closed ? "closed" : "open",
 			priority: 2,
-			issue_type: "task",
-			dependencies: Array.from({ length: links }, (_, j) => ({
+			issue_type: group?.epic ? "epic" : "task",
+			dependencies: named.map((other) => ({
 				issue_id: id(n),
-				depends_on_id: id(name === "wide" ? 1 : i - j),
+				depends_on_id: id(other + 1),
 				type: name === "dense" ? "blocks" : "parent-child",
 				created_at: at,
 			})),
