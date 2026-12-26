@@ -1,0 +1,195 @@
+{"fixture":"active","metric":"comesIntoSight","value":1186}
+{"fixture":"active","metric":"comesIntoSight","value":1162}
+{"fixture":"active","metric":"comesIntoSight","value":1206}
+{"fixture":"active","metric":"comesIntoSight","value":1176}
+{"fixture":"active","metric":"comesIntoSight","value":1201}
+{"fixture":"active","metric":"idleCommands20s","value":1}
+active idle commands, 3 panes: [ '--readonly --sandbox vc status --json' ]
+{"fixture":"active","metric":"contendedWriteMs","value":284}
+{"fixture":"active","metric":"externalStatus","value":1807}
+{"fixture":"active","metric":"contendedWriteMs","value":343}
+{"fixture":"active","metric":"externalClose","value":1657}
+{"fixture":"active","metric":"contendedWriteMs","value":396}
+{"fixture":"active","metric":"externalReopen","value":1590}
+{"fixture":"active","metric":"contendedWriteMs","value":470}
+{"fixture":"active","metric":"externalCreate","value":1506}
+{"fixture":"active","metric":"contendedWriteMs","value":285}
+{"fixture":"active","metric":"threePanes","value":1536}
+{"fixture":"active","metric":"contendedWriteMs","value":280}
+{"fixture":"active","metric":"threePanes","value":1714}
+{"fixture":"active","metric":"contendedWriteMs","value":287}
+{"fixture":"active","metric":"externalStatus","value":1710}
+{"fixture":"active","metric":"contendedWriteMs","value":323}
+{"fixture":"active","metric":"externalClose","value":2040}
+{"fixture":"active","metric":"contendedWriteMs","value":376}
+{"fixture":"active","metric":"externalReopen","value":1317}
+{"fixture":"active","metric":"contendedWriteMs","value":482}
+{"fixture":"active","metric":"externalCreate","value":1484}
+{"fixture":"active","metric":"contendedWriteMs","value":282}
+{"fixture":"active","metric":"threePanes","value":1612}
+{"fixture":"active","metric":"contendedWriteMs","value":272}
+{"fixture":"active","metric":"threePanes","value":1878}
+{"fixture":"active","metric":"contendedWriteMs","value":289}
+{"fixture":"active","metric":"externalStatus","value":1553}
+{"fixture":"active","metric":"contendedWriteMs","value":327}
+{"fixture":"active","metric":"externalClose","value":1693}
+{"fixture":"active","metric":"contendedWriteMs","value":395}
+{"fixture":"active","metric":"externalReopen","value":1612}
+{"fixture":"active","metric":"contendedWriteMs","value":491}
+{"fixture":"active","metric":"externalCreate","value":1518}
+{"fixture":"active","metric":"contendedWriteMs","value":280}
+{"fixture":"active","metric":"threePanes","value":1702}
+{"fixture":"active","metric":"contendedWriteMs","value":359}
+{"fixture":"active","metric":"threePanes","value":1490}
+{"fixture":"active","metric":"contendedWriteMs","value":282}
+{"fixture":"active","metric":"externalStatus","value":1775}
+{"fixture":"active","metric":"contendedWriteMs","value":323}
+{"fixture":"active","metric":"externalClose","value":1742}
+{"fixture":"active","metric":"contendedWriteMs","value":447}
+{"fixture":"active","metric":"externalReopen","value":1507}
+{"fixture":"active","metric":"contendedWriteMs","value":475}
+{"fixture":"active","metric":"externalCreate","value":1545}
+{"fixture":"active","metric":"contendedWriteMs","value":280}
+{"fixture":"active","metric":"threePanes","value":1578}
+{"fixture":"active","metric":"contendedWriteMs","value":285}
+{"fixture":"active","metric":"threePanes","value":1743}
+{"fixture":"active","metric":"contendedWriteMs","value":280}
+{"fixture":"active","metric":"externalStatus","value":1731}
+{"fixture":"active","metric":"contendedWriteMs","value":334}
+{"fixture":"active","metric":"externalClose","value":1662}
+{"fixture":"active","metric":"contendedWriteMs","value":381}
+{"fixture":"active","metric":"externalReopen","value":1624}
+{"fixture":"active","metric":"contendedWriteMs","value":621}
+{"fixture":"active","metric":"externalCreate","value":1672}
+{"fixture":"active","metric":"contendedWriteMs","value":285}
+{"fixture":"active","metric":"threePanes","value":1572}
+{"fixture":"active","metric":"contendedWriteMs","value":287}
+{"fixture":"active","metric":"threePanes","value":1699}
+{"fixture":"active","metric":"contendedWriteMs","value":290}
+{"fixture":"active","metric":"contendedWriteMs","value":282}
+{"fixture":"active","metric":"contendedWriteMs","value":306}
+{"fixture":"active","metric":"contendedWriteMs","value":320}
+{"fixture":"active","metric":"contendedWriteMs","value":1024}
+{"fixture":"active","metric":"contendedWriteMs","value":1110}
+{"fixture":"active","metric":"contendedWriteMs","value":427}
+{"fixture":"active","metric":"burst","value":2085}
+{"fixture":"active","metric":"contendedWriteMs","value":388}
+{"fixture":"active","metric":"burstAfter","value":1782}
+{"fixture":"active","metric":"contendedWriteMs","value":291}
+{"fixture":"active","metric":"contendedWriteMs","value":287}
+{"fixture":"active","metric":"contendedWriteMs","value":296}
+{"fixture":"active","metric":"contendedWriteMs","value":792}
+{"fixture":"active","metric":"contendedWriteMs","value":286}
+{"fixture":"active","metric":"contendedWriteMs","value":413}
+{"fixture":"active","metric":"contendedWriteMs","value":380}
+{"fixture":"active","metric":"burst","value":2311}
+{"fixture":"active","metric":"contendedWriteMs","value":394}
+{"fixture":"active","metric":"burstAfter","value":1556}
+{"fixture":"active","metric":"contendedWriteMs","value":312}
+{"fixture":"active","metric":"contendedWriteMs","value":344}
+{"fixture":"active","metric":"contendedWriteMs","value":399}
+{"fixture":"active","metric":"contendedWriteMs","value":1074}
+{"fixture":"active","metric":"contendedWriteMs","value":397}
+{"fixture":"active","metric":"contendedWriteMs","value":1068}
+{"fixture":"active","metric":"contendedWriteMs","value":375}
+{"fixture":"active","metric":"burst","value":2471}
+{"fixture":"active","metric":"contendedWriteMs","value":390}
+{"fixture":"active","metric":"burstAfter","value":1329}
+{"fixture":"active","metric":"contendedWriteMs","value":289}
+{"fixture":"active","metric":"contendedWriteMs","value":284}
+{"fixture":"active","metric":"contendedWriteMs","value":299}
+{"fixture":"active","metric":"contendedWriteMs","value":323}
+{"fixture":"active","metric":"contendedWriteMs","value":288}
+{"fixture":"active","metric":"contendedWriteMs","value":1024}
+{"fixture":"active","metric":"contendedWriteMs","value":449}
+{"fixture":"active","metric":"burst","value":2079}
+{"fixture":"active","metric":"contendedWriteMs","value":395}
+{"fixture":"active","metric":"burstAfter","value":1625}
+{"fixture":"active","metric":"contendedWriteMs","value":300}
+{"fixture":"active","metric":"contendedWriteMs","value":288}
+{"fixture":"active","metric":"contendedWriteMs","value":309}
+{"fixture":"active","metric":"contendedWriteMs","value":855}
+{"fixture":"active","metric":"contendedWriteMs","value":356}
+{"fixture":"active","metric":"contendedWriteMs","value":313}
+{"fixture":"active","metric":"contendedWriteMs","value":354}
+{"fixture":"active","metric":"burst","value":2390}
+{"fixture":"active","metric":"contendedWriteMs","value":386}
+{"fixture":"active","metric":"burstAfter","value":1505}
+{"fixture":"active","metric":"paneClaim","value":1413}
+{"fixture":"active","metric":"paneFromPress","value":4809}
+{"fixture":"active","metric":"paneClose","value":1416}
+{"fixture":"active","metric":"paneFromPress","value":2038}
+{"fixture":"active","metric":"paneReopen","value":1352}
+{"fixture":"active","metric":"paneFromPress","value":2031}
+{"fixture":"active","metric":"paneClaim","value":1984}
+{"fixture":"active","metric":"paneFromPress","value":2573}
+{"fixture":"active","metric":"paneClose","value":1511}
+{"fixture":"active","metric":"paneFromPress","value":2124}
+{"fixture":"active","metric":"paneReopen","value":1697}
+{"fixture":"active","metric":"paneFromPress","value":2428}
+{"fixture":"active","metric":"paneClaim","value":1362}
+{"fixture":"active","metric":"paneFromPress","value":1955}
+{"fixture":"active","metric":"paneClose","value":1862}
+{"fixture":"active","metric":"paneFromPress","value":2492}
+{"fixture":"active","metric":"paneReopen","value":1834}
+{"fixture":"active","metric":"paneFromPress","value":2547}
+{"fixture":"active","metric":"paneClaim","value":1672}
+{"fixture":"active","metric":"paneFromPress","value":2379}
+{"fixture":"active","metric":"paneClose","value":2152}
+{"fixture":"active","metric":"paneFromPress","value":2828}
+{"fixture":"active","metric":"paneReopen","value":1762}
+{"fixture":"active","metric":"paneFromPress","value":2461}
+{"fixture":"active","metric":"paneClaim","value":1510}
+{"fixture":"active","metric":"paneFromPress","value":2138}
+{"fixture":"active","metric":"paneClose","value":1440}
+{"fixture":"active","metric":"paneFromPress","value":2152}
+{"fixture":"active","metric":"paneReopen","value":2135}
+{"fixture":"active","metric":"paneFromPress","value":2813}
+{"fixture":"active","metric":"paneCreate","value":1745}
+{"fixture":"active","metric":"paneFromPress","value":3159}
+{"fixture":"active","metric":"paneCreate","value":2593}
+{"fixture":"active","metric":"paneFromPress","value":3407}
+{"fixture":"active","metric":"paneCreate","value":1515}
+{"fixture":"active","metric":"paneFromPress","value":3704}
+{"fixture":"active","metric":"paneCreate","value":1617}
+{"fixture":"active","metric":"paneFromPress","value":3210}
+{"fixture":"active","metric":"paneCreate","value":1640}
+{"fixture":"active","metric":"paneFromPress","value":3180}
+{"fixture":"active","metric":"contendedWriteMs","value":330}
+{"fixture":"active","metric":"missedSignal","value":15566}
+{"fixture":"active","metric":"contendedWriteMs","value":319}
+{"fixture":"active","metric":"missedSignal","value":15123}
+{"fixture":"active","metric":"contendedWriteMs","value":311}
+{"fixture":"active","metric":"missedSignal","value":15118}
+{"fixture":"active","metric":"contendedWriteMs","value":381}
+{"fixture":"active","metric":"missedSignal","value":15225}
+{"fixture":"active","metric":"contendedWriteMs","value":380}
+{"fixture":"active","metric":"missedSignal","value":15083}
+{"fixture":"active","metric":"agentMidTurn","value":1389}
+{"fixture":"active","metric":"agentMidTurn","value":1687}
+{"fixture":"active","metric":"agentMidTurn","value":1460}
+{"fixture":"active","metric":"agentMidTurn","value":1560}
+{"fixture":"active","metric":"agentMidTurn","value":2135}
+active
+┌──────────────────┬────┬───────┬───────┐
+│ (index)          │ n  │ p50   │ p95   │
+├──────────────────┼────┼───────┼───────┤
+│ comesIntoSight   │ 5  │ 1186  │ 1206  │
+│ idleCommands20s  │ 1  │ 1     │ 1     │
+│ contendedWriteMs │ 75 │ 330   │ 1024  │
+│ externalStatus   │ 5  │ 1731  │ 1807  │
+│ externalClose    │ 5  │ 1693  │ 2040  │
+│ externalReopen   │ 5  │ 1590  │ 1624  │
+│ externalCreate   │ 5  │ 1518  │ 1672  │
+│ threePanes       │ 10 │ 1612  │ 1878  │
+│ burst            │ 5  │ 2311  │ 2471  │
+│ burstAfter       │ 5  │ 1556  │ 1782  │
+│ paneClaim        │ 5  │ 1510  │ 1984  │
+│ paneFromPress    │ 20 │ 2492  │ 3704  │
+│ paneClose        │ 5  │ 1511  │ 2152  │
+│ paneReopen       │ 5  │ 1762  │ 2135  │
+│ paneCreate       │ 5  │ 1640  │ 2593  │
+│ missedSignal     │ 5  │ 15123 │ 15566 │
+│ agentMidTurn     │ 5  │ 1560  │ 2135  │
+└──────────────────┴────┴───────┴───────┘
+active.burst p50: 2311 > absolute 2000

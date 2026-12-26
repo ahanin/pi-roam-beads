@@ -102,55 +102,69 @@ Three consecutive 10-second preflight intervals each had to be at most 15% busy.
 
 Rounded p50/p95, one value where both are the same. `none`: not measured then; `—`: not measured on that fixture.
 
-**After is not filled in yet.** It comes from the final capture, never from a run on a busy host: put here what
-`node test/perf/run.ts table test/perf/evidence/before.json CAPTURE` prints, and name the capture's revision.
+After is the final capture of 086d50d on December 26, 2026 (`test/perf/evidence/after-086d50d.json`, host quiet: other work
+took 2.6% of the CPU on average, 9.7% at its peak). **The gate failed**, with these misses:
+
+| Miss | Measured | Limit | |
+| --- | ---: | ---: | --- |
+| `matrix.burstAfter` p50, small and active; p95, active | 3483, 4624; 5003 | 2000; 5000 | looks waited in line behind other reads: fixed in cb60d22 |
+| `matrix` `threePanes`, `paneClaim`, `agentMidTurn` p50, active | 2090, 2505, 2889 | 2000 | the same |
+| `small.inputMs` p95 | 185 | 100 | one of five samples, with another at 125; Pi Roam still loads its page |
+| `history.bdKiB` p50 | 404148 | 393216 | bd's own memory; 512044 before |
+| `history.firstRowMs` | 139/146 | 87/95, 25% over the baseline | slower than before (69/76), within the budget of 250/500 |
+| `active.searchMs` p95 | 763 | 435, 25% over the baseline | one of five samples, the others about 300 |
+| `wide.warmMs`, `deep.warmMs` p95 | 211.6, 295 | 211.6, 195, 25% over the baseline | within the budget of 800 |
+
+The matrix ran again on cb60d22, not the rest (`test/perf/evidence/matrix-cb60d22-*.txt`; that host wasn't checked for other
+work): `small` passes, and on `active` only `burst` p50 misses, 2311 against 2000. There `burstAfter` is 1556/1782, `threePanes`
+1612/1878, `paneClaim` 1510/1984 and `agentMidTurn` 1560/2135. The table shows 086d50d.
 
 `editBytes` before is the whole list, all that a pane could be sent then.
 
 | Metric | small | active | history | wide | deep | dense | epics |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| coldMs | 884/1648 → pending | 1412/1558 → pending | 3688/4218 → pending | 1320/1618 → pending | 950/961 → pending | 1853/1892 → pending | none → pending |
-| warmMs | 128/132 → pending | 152/188 → pending | 187/237 → pending | 163/169 → pending | 140/156 → pending | 189/192 → pending | none → pending |
-| refreshMs | 724/745 → pending | 1260/1344 → pending | 3394/3588 → pending | 1184/1232 → pending | 814/832 → pending | 1680/1876 → pending | none → pending |
-| searchMs | 127/128 → pending | 296/348 → pending | 1622/1732 → pending | 227/228 → pending | 145/150 → pending | 231/312 → pending | none → pending |
-| coldCommands | 6 → pending | 6 → pending | 6 → pending | 6 → pending | 6 → pending | 6 → pending | none → pending |
-| warmCommands | 1 → pending | 1 → pending | 1 → pending | 1 → pending | 1 → pending | 1 → pending | none → pending |
-| refreshCommands | 5 → pending | 5 → pending | 5 → pending | 5 → pending | 5 → pending | 5 → pending | none → pending |
-| warmRows | 0 → pending | 0 → pending | 0 → pending | 0 → pending | 0 → pending | 0 → pending | none → pending |
-| searchRows | 1 → pending | 1 → pending | 1 → pending | 1 → pending | 1 → pending | 1 → pending | none → pending |
-| warmBytes | 94 → pending | 94 → pending | 94 → pending | 94 → pending | 94 → pending | 94 → pending | none → pending |
-| searchBytes | 317 → pending | 319 → pending | 363 → pending | 606 → pending | 605 → pending | 2597 → pending | none → pending |
-| searchCommands | 1 → pending | 1 → pending | 1 → pending | 1 → pending | 1 → pending | 1 → pending | none → pending |
-| editBytes | 10289 → pending | 1603982 → pending | 1704782 → pending | 492475 → pending | 41958 → pending | 239988 → pending | none → pending |
-| readerKiB | 125628/126476 → pending | 152292/153732 → pending | 315048/316796 → pending | 143044/143288 → pending | 126160/126248 → pending | 135436/136044 → pending | none → pending |
-| bdKiB | 141368/144636 → pending | 178560/180188 → pending | 512044/558668 → pending | 155024/159904 → pending | 145660/149472 → pending | 158320/159736 → pending | none → pending |
-| firstRowMs | 74/91 → pending | 1538/2687 → pending | 69/76 → pending | 79/94 → pending | 72/76 → pending | 106/165 → pending | none → pending |
-| inputMs | 82/100 → pending | 852/861 → pending | 79/123 → pending | 441/503 → pending | 108/139 → pending | 128/135 → pending | none → pending |
-| domRows | 32 → pending | 5000 → pending | 200 → pending | 1500 → pending | 128 → pending | 300 → pending | none → pending |
-| freshMs | 16607/16685 → pending | 16608/16694 → pending | — | — | — | — | — |
-| contendedWriteMs | 335/428 → pending | 369/395 → pending | — | — | — | — | — |
-| idleCommands20s | 1 → pending | 1 → pending | — | — | — | — | — |
-| coldRows | 64 → pending | 10400 → pending | 50400 → pending | 3000 → pending | 256 → pending | 600 → pending | none → pending |
-| refreshRows | 64 → pending | 10400 → pending | 50400 → pending | 3000 → pending | 256 → pending | 600 → pending | none → pending |
-| coldBytes | 19476 → pending | 2983840 → pending | 16654840 → pending | 1720466 → pending | 147152 → pending | 906987 → pending | none → pending |
-| refreshBytes | 19326 → pending | 2983690 → pending | 16654690 → pending | 1720316 → pending | 147002 → pending | 906837 → pending | none → pending |
+| coldMs | 884/1648 → 846/873 | 1412/1558 → 1164/1248 | 3688/4218 → 1724/1799 | 1320/1618 → 1207/1411 | 950/961 → 918/1056 | 1853/1892 → 1740/1802 | none → 1709/2045 |
+| warmMs | 128/132 → 132/133 | 152/188 → 147/148 | 187/237 → 220/223 | 163/169 → 166/212 | 140/156 → 143/295 | 189/192 → 186/198 | none → 175/201 |
+| refreshMs | 724/745 → 596/608 | 1260/1344 → 915/1136 | 3394/3588 → 1329/1366 | 1184/1232 → 888/894 | 814/832 → 645/733 | 1680/1876 → 1429/2030 | none → 1088/1254 |
+| searchMs | 127/128 → 136/139 | 296/348 → 297/763 | 1622/1732 → 1637/1712 | 227/228 → 228/237 | 145/150 → 144/151 | 231/312 → 227/242 | none → 218/223 |
+| coldCommands | 6 → 6 | 6 → 6 | 6 → 6 | 6 → 6 | 6 → 6 | 6 → 6 | none → 8 |
+| warmCommands | 1 → 1 | 1 → 1 | 1 → 1 | 1 → 1 | 1 → 1 | 1 → 1 | none → 1 |
+| refreshCommands | 5 → 4 | 5 → 4 | 5 → 4 | 5 → 4 | 5 → 4 | 5 → 4 | none → 5 |
+| warmRows | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | none → 0 |
+| searchRows | 1 → 1 | 1 → 1 | 1 → 1 | 1 → 1 | 1 → 1 | 1 → 1 | none → 1 |
+| warmBytes | 94 → 94 | 94 → 94 | 94 → 94 | 94 → 94 | 94 → 94 | 94 → 94 | none → 94 |
+| searchBytes | 317 → 317 | 319 → 319 | 363 → 363 | 606 → 606 | 605 → 605 | 2597 → 2597 | none → 362 |
+| searchCommands | 1 → 1 | 1 → 1 | 1 → 1 | 1 → 1 | 1 → 1 | 1 → 1 | none → 1 |
+| editBytes | 10289 → 472 | 1603982 → 472 | 1704782 → 472 | 492475 → 472 | 41958 → 472 | 239988 → 472 | none → 480 |
+| readerKiB | 125628/126476 → 126252/126912 | 152292/153732 → 149012/149780 | 315048/316796 → 126600/127424 | 143044/143288 → 140688/141732 | 126160/126248 → 126504/127240 | 135436/136044 → 140104/140320 | none → 139956/140196 |
+| bdKiB | 141368/144636 → 140676/144348 | 178560/180188 → 177388/178764 | 512044/558668 → 404148/407804 | 155024/159904 → 155372/157588 | 145660/149472 → 143856/144308 | 158320/159736 → 157696/160828 | none → 145532/146980 |
+| firstRowMs | 74/91 → 83/92 | 1538/2687 → 37/76 | 69/76 → 139/146 | 79/94 → 84/92 | 72/76 → 74/83 | 106/165 → 83/93 | none → 37/87 |
+| inputMs | 82/100 → 51/185 | 852/861 → 50/79 | 79/123 → 30/39 | 441/503 → 51/60 | 108/139 → 57/76 | 128/135 → 23/49 | none → 49/63 |
+| domRows | 32 → 32 | 5000 → 25 | 200 → 25 | 1500 → 25 | 128 → 25 | 300 → 25 | none → 25 |
+| freshMs | 16607/16685 → 1072/1600 | 16608/16694 → 1704/1828 | — | — | — | — | — |
+| contendedWriteMs | 335/428 → 309/332 | 369/395 → 293/372 | — | — | — | — | — |
+| idleCommands20s | 1 → 1 | 1 → 1 | — | — | — | — | — |
+| coldRows | 64 → 32 | 10400 → 5200 | 50400 → 200 | 3000 → 1500 | 256 → 128 | 600 → 599 | none → 1080 |
+| refreshRows | 64 → 32 | 10400 → 5200 | 50400 → 200 | 3000 → 1500 | 256 → 128 | 600 → 599 | none → 1080 |
+| coldBytes | 19476 → 10364 | 2983840 → 1492546 | 16654840 → 58345 | 1720466 → 860859 | 147152 → 74202 | 906987 → 906701 | none → 597862 |
+| refreshBytes | 19326 → 9215 | 2983690 → 1491397 | 16654690 → 57196 | 1720316 → 859710 | 147002 → 73053 | 906837 → 905552 | none → 598863 |
 
 | Metric | small | active |
 | --- | ---: | ---: |
-| matrix.comesIntoSight | none → pending | none → pending |
-| matrix.externalStatus | none → pending | none → pending |
-| matrix.externalClose | none → pending | none → pending |
-| matrix.externalReopen | none → pending | none → pending |
-| matrix.externalCreate | none → pending | none → pending |
-| matrix.threePanes | none → pending | none → pending |
-| matrix.burst | none → pending | none → pending |
-| matrix.burstAfter | none → pending | none → pending |
-| matrix.paneClaim | none → pending | none → pending |
-| matrix.paneClose | none → pending | none → pending |
-| matrix.paneReopen | none → pending | none → pending |
-| matrix.paneCreate | none → pending | none → pending |
-| matrix.agentMidTurn | none → pending | none → pending |
-| matrix.missedSignal | none → pending | none → pending |
-| matrix.contendedWriteMs | none → pending | none → pending |
-| matrix.idleCommands20s | none → pending | none → pending |
-| matrix.paneFromPress | none → pending | none → pending |
+| matrix.comesIntoSight | none → 827/851 | none → 1204/1275 |
+| matrix.externalStatus | none → 1774/1953 | none → 1996/2018 |
+| matrix.externalClose | none → 1724/1748 | none → 1966/2389 |
+| matrix.externalReopen | none → 1620/1663 | none → 1858/2239 |
+| matrix.externalCreate | none → 1614/1659 | none → 1746/2132 |
+| matrix.threePanes | none → 1623/1778 | none → 2090/2243 |
+| matrix.burst | none → 1664/2170 | none → 1955/2447 |
+| matrix.burstAfter | none → 3483/3618 | none → 4624/5003 |
+| matrix.paneClaim | none → 1177/1258 | none → 2505/3093 |
+| matrix.paneClose | none → 1196/1827 | none → 1631/2369 |
+| matrix.paneReopen | none → 1173/1263 | none → 1639/2272 |
+| matrix.paneCreate | none → 1367/1891 | none → 1557/3546 |
+| matrix.agentMidTurn | none → 1488/2024 | none → 2889/4079 |
+| matrix.missedSignal | none → 14509/15301 | none → 14842/15621 |
+| matrix.contendedWriteMs | none → 283/507 | none → 323/988 |
+| matrix.idleCommands20s | none → 1 | none → 1 |
+| matrix.paneFromPress | none → 1912/2756 | none → 2950/3828 |

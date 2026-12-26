@@ -1,0 +1,6693 @@
+{
+	"environment": {
+		"cpu": "Intel(R) Xeon(R) CPU E3-1245 v5 @ 3.50GHz",
+		"cores": 8,
+		"memory": 33420640256,
+		"kernel": "7.0.0-48-generic",
+		"node": "v26.15.1",
+		"bd": "bd version 1.4.2 (581c4b783: HEAD@581c4b783230)",
+		"chrome": "Google Chrome for Testing 159.0.8154.6"
+	},
+	"revision": "086d50d3cac763b75db202393e7e843f9a8509ca",
+	"load": [
+		[3979, 794, 726],
+		[7955, 1571, 1451],
+		[11935, 2339, 2171],
+		[15910, 3194, 2808],
+		[19902, 3641, 3203],
+		[23886, 4216, 3771],
+		[27863, 4979, 4493],
+		[31846, 5768, 5225],
+		[35820, 6636, 5938],
+		[39806, 7257, 6559],
+		[43795, 7706, 6961],
+		[47786, 8098, 7351],
+		[51774, 8664, 7736],
+		[55767, 9056, 8115],
+		[59758, 9484, 8499],
+		[63752, 9859, 8870],
+		[67739, 10380, 9244],
+		[71728, 10952, 9622],
+		[75722, 11360, 9996],
+		[79714, 11735, 10360],
+		[83705, 12148, 10741],
+		[87691, 12725, 11123],
+		[91681, 13097, 11489],
+		[95672, 13513, 11855],
+		[99660, 13963, 12238],
+		[103649, 14363, 12625],
+		[107635, 14897, 13008],
+		[111616, 15499, 13604],
+		[115601, 16371, 14392],
+		[119584, 17179, 15192],
+		[123574, 18132, 15988],
+		[127553, 19009, 16793],
+		[131526, 19876, 17567],
+		[135508, 20634, 18324],
+		[139488, 21216, 18865],
+		[143458, 22119, 19543],
+		[147431, 22914, 20304],
+		[151408, 23743, 21085],
+		[155385, 24545, 21837],
+		[159364, 25313, 22554],
+		[163331, 26291, 23265],
+		[167300, 27078, 23981],
+		[171274, 27844, 24691],
+		[175240, 28496, 25314],
+		[179219, 29462, 26065],
+		[183199, 30269, 26824],
+		[187165, 31106, 27609],
+		[191138, 31930, 28387],
+		[195111, 32721, 29145],
+		[199081, 33515, 29748],
+		[203052, 34264, 30407],
+		[207032, 35041, 31172],
+		[211005, 35807, 31927],
+		[214973, 36725, 32681],
+		[218934, 38229, 33837],
+		[222890, 40662, 35889],
+		[226849, 42115, 37321],
+		[230823, 43602, 38662],
+		[234788, 44949, 39845],
+		[238752, 46263, 41149],
+		[242715, 47716, 42533],
+		[246673, 49219, 43937],
+		[250640, 50551, 39912],
+		[254598, 51841, 41055],
+		[258551, 54193, 42820],
+		[262521, 54995, 43574],
+		[266503, 55042, 43594],
+		[270481, 55223, 43608],
+		[274465, 55373, 43635],
+		[278436, 55883, 44088],
+		[282401, 56517, 44670],
+		[286387, 57191, 45257],
+		[290368, 57749, 45652],
+		[294333, 59442, 46956],
+		[298309, 60591, 48054],
+		[302290, 60707, 48083],
+		[306273, 60798, 48104],
+		[310251, 61027, 48145],
+		[314230, 61367, 48414],
+		[318202, 61960, 48981],
+		[322172, 62688, 49637],
+		[326145, 63912, 50660],
+		[330099, 66077, 52423],
+		[334069, 67154, 53469],
+		[338043, 67349, 53601],
+		[342029, 67542, 53730],
+		[346008, 67900, 53839],
+		[349988, 68165, 54045],
+		[353966, 68459, 54205],
+		[357943, 68699, 54343],
+		[361914, 69869, 55327],
+		[365893, 70021, 55428],
+		[369875, 70074, 55452],
+		[373852, 70260, 55498],
+		[377833, 70319, 55523],
+		[381812, 70503, 55547],
+		[385771, 71170, 56118],
+		[389745, 71764, 56655],
+		[393712, 72210, 57074],
+		[397674, 72800, 57623],
+		[401643, 73507, 58082],
+		[405606, 74077, 58608],
+		[409572, 74525, 59042],
+		[413536, 75113, 59566],
+		[417494, 75783, 60009],
+		[421458, 76394, 60575],
+		[425424, 76882, 61004],
+		[429398, 77482, 61521],
+		[433368, 77996, 61960],
+		[437323, 78841, 62542],
+		[441283, 79555, 63241],
+		[445252, 80163, 63786],
+		[449218, 80735, 64200],
+		[453178, 81622, 64936],
+		[457141, 82306, 65488],
+		[461109, 82963, 66118],
+		[465076, 83687, 66626],
+		[469052, 84618, 67542],
+		[473006, 85776, 68444],
+		[476968, 86773, 69395],
+		[480928, 87812, 70424],
+		[484889, 88759, 71359],
+		[488837, 89844, 72293],
+		[492795, 91081, 73373],
+		[496754, 92097, 74356],
+		[500713, 93119, 75286],
+		[504689, 93764, 75880],
+		[508658, 94207, 76144],
+		[512628, 94285, 76201],
+		[516601, 94578, 76372],
+		[520567, 95239, 76950],
+		[524539, 95315, 77042],
+		[528513, 95609, 77092],
+		[532480, 96110, 77561],
+		[536445, 96430, 77820],
+		[540418, 96511, 77878],
+		[544389, 96909, 78009],
+		[548358, 97581, 78631],
+		[552333, 97676, 78687],
+		[556310, 97749, 78744],
+		[560281, 98197, 79141],
+		[564253, 98680, 79471],
+		[568231, 98771, 79526],
+		[572210, 98899, 79601],
+		[576192, 99620, 80245],
+		[580147, 100854, 81472],
+		[584090, 102211, 82646],
+		[588068, 103017, 82905],
+		[592056, 103429, 83317],
+		[596046, 103944, 83826],
+		[600006, 106433, 85712],
+		[603983, 107913, 87176],
+		[607973, 107984, 87233],
+		[611958, 108276, 87511],
+		[615948, 108600, 87739],
+		[619931, 108947, 87930],
+		[623919, 109051, 88028],
+		[627903, 109326, 88286],
+		[631883, 109720, 88556],
+		[635854, 110826, 89552],
+		[639832, 111097, 89700],
+		[643813, 111302, 89719],
+		[647796, 111414, 89777],
+		[651776, 111497, 89806],
+		[655757, 111683, 89829],
+		[659729, 112498, 90547],
+		[663704, 113088, 91091],
+		[667673, 113675, 91662],
+		[671643, 114358, 92232],
+		[675605, 115185, 92844],
+		[679574, 115794, 93407],
+		[683545, 116425, 93987],
+		[687514, 117080, 94585],
+		[691480, 117871, 95205],
+		[695437, 118530, 95787],
+		[699402, 119128, 96355],
+		[703380, 119740, 96891],
+		[707350, 120317, 97439],
+		[711315, 121261, 97989],
+		[715288, 121940, 98588],
+		[719260, 122521, 99146],
+		[723225, 123318, 99894],
+		[727201, 123835, 100274],
+		[731176, 124749, 101056],
+		[735150, 125228, 101488],
+		[739121, 126127, 102237],
+		[743089, 126688, 102674],
+		[747054, 127537, 103295],
+		[751020, 128007, 103752],
+		[754993, 128864, 104595],
+		[758961, 129271, 104930],
+		[762924, 130320, 105897],
+		[766879, 131562, 106981],
+		[770839, 132348, 107748],
+		[774808, 133335, 108644],
+		[778776, 134209, 109480],
+		[782740, 135134, 110237],
+		[786709, 136028, 111045],
+		[790678, 136828, 111833],
+		[794649, 137779, 112736],
+		[798616, 138753, 113666],
+		[802587, 139838, 114507],
+		[806558, 140813, 115464],
+		[810535, 141623, 116220],
+		[814503, 142142, 116626],
+		[818475, 142303, 116679],
+		[822451, 142458, 116730],
+		[826420, 143187, 117374],
+		[830387, 143555, 117680],
+		[834363, 143759, 117732],
+		[838331, 144019, 117784],
+		[842304, 144877, 118587],
+		[846281, 145157, 118806],
+		[850253, 145281, 118872],
+		[854222, 145518, 119093],
+		[858189, 146365, 119674],
+		[862163, 146680, 119910],
+		[866137, 146780, 119964],
+		[870110, 147234, 120397],
+		[874087, 148024, 120952],
+		[878062, 148139, 121008],
+		[882034, 148221, 121065],
+		[886007, 148778, 121557],
+		[889961, 149902, 122610],
+		[893916, 151229, 123755],
+		[897861, 152397, 124920],
+		[901821, 153623, 126065],
+		[902526, 153847, 123786]
+	],
+	"failures": [],
+	"samples": [
+		{
+			"fixture": "small",
+			"metric": "coldMs",
+			"value": 862.0779859999999
+		},
+		{
+			"fixture": "small",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "small",
+			"metric": "coldRows",
+			"value": 32
+		},
+		{
+			"fixture": "small",
+			"metric": "coldBytes",
+			"value": 10363
+		},
+		{
+			"fixture": "small",
+			"metric": "warmMs",
+			"value": 128.5068490000001
+		},
+		{
+			"fixture": "small",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "small",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "small",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "small",
+			"metric": "refreshMs",
+			"value": 589.9118860000001
+		},
+		{
+			"fixture": "small",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "small",
+			"metric": "refreshRows",
+			"value": 32
+		},
+		{
+			"fixture": "small",
+			"metric": "refreshBytes",
+			"value": 9215
+		},
+		{
+			"fixture": "small",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "small",
+			"metric": "searchMs",
+			"value": 136.64554399999997
+		},
+		{
+			"fixture": "small",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "small",
+			"metric": "searchBytes",
+			"value": 317
+		},
+		{
+			"fixture": "small",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "small",
+			"metric": "readerKiB",
+			"value": 125700
+		},
+		{
+			"fixture": "small",
+			"metric": "bdKiB",
+			"value": 139352
+		},
+		{
+			"fixture": "small",
+			"metric": "coldMs",
+			"value": 845.5307850000002
+		},
+		{
+			"fixture": "small",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "small",
+			"metric": "coldRows",
+			"value": 32
+		},
+		{
+			"fixture": "small",
+			"metric": "coldBytes",
+			"value": 10364
+		},
+		{
+			"fixture": "small",
+			"metric": "warmMs",
+			"value": 131.91436700000008
+		},
+		{
+			"fixture": "small",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "small",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "small",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "small",
+			"metric": "refreshMs",
+			"value": 601.2788970000001
+		},
+		{
+			"fixture": "small",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "small",
+			"metric": "refreshRows",
+			"value": 32
+		},
+		{
+			"fixture": "small",
+			"metric": "refreshBytes",
+			"value": 9215
+		},
+		{
+			"fixture": "small",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "small",
+			"metric": "searchMs",
+			"value": 130.9477109999998
+		},
+		{
+			"fixture": "small",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "small",
+			"metric": "searchBytes",
+			"value": 317
+		},
+		{
+			"fixture": "small",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "small",
+			"metric": "readerKiB",
+			"value": 126072
+		},
+		{
+			"fixture": "small",
+			"metric": "bdKiB",
+			"value": 141404
+		},
+		{
+			"fixture": "small",
+			"metric": "coldMs",
+			"value": 873.392203
+		},
+		{
+			"fixture": "small",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "small",
+			"metric": "coldRows",
+			"value": 32
+		},
+		{
+			"fixture": "small",
+			"metric": "coldBytes",
+			"value": 10364
+		},
+		{
+			"fixture": "small",
+			"metric": "warmMs",
+			"value": 132.603793
+		},
+		{
+			"fixture": "small",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "small",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "small",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "small",
+			"metric": "refreshMs",
+			"value": 595.7629180000001
+		},
+		{
+			"fixture": "small",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "small",
+			"metric": "refreshRows",
+			"value": 32
+		},
+		{
+			"fixture": "small",
+			"metric": "refreshBytes",
+			"value": 9215
+		},
+		{
+			"fixture": "small",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "small",
+			"metric": "searchMs",
+			"value": 128.38231900000028
+		},
+		{
+			"fixture": "small",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "small",
+			"metric": "searchBytes",
+			"value": 317
+		},
+		{
+			"fixture": "small",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "small",
+			"metric": "readerKiB",
+			"value": 126252
+		},
+		{
+			"fixture": "small",
+			"metric": "bdKiB",
+			"value": 140512
+		},
+		{
+			"fixture": "small",
+			"metric": "coldMs",
+			"value": 834.8621279999999
+		},
+		{
+			"fixture": "small",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "small",
+			"metric": "coldRows",
+			"value": 32
+		},
+		{
+			"fixture": "small",
+			"metric": "coldBytes",
+			"value": 10364
+		},
+		{
+			"fixture": "small",
+			"metric": "warmMs",
+			"value": 132.61520700000005
+		},
+		{
+			"fixture": "small",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "small",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "small",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "small",
+			"metric": "refreshMs",
+			"value": 587.5307750000002
+		},
+		{
+			"fixture": "small",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "small",
+			"metric": "refreshRows",
+			"value": 32
+		},
+		{
+			"fixture": "small",
+			"metric": "refreshBytes",
+			"value": 9215
+		},
+		{
+			"fixture": "small",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "small",
+			"metric": "searchMs",
+			"value": 138.89679800000022
+		},
+		{
+			"fixture": "small",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "small",
+			"metric": "searchBytes",
+			"value": 317
+		},
+		{
+			"fixture": "small",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "small",
+			"metric": "readerKiB",
+			"value": 126668
+		},
+		{
+			"fixture": "small",
+			"metric": "bdKiB",
+			"value": 140676
+		},
+		{
+			"fixture": "small",
+			"metric": "coldMs",
+			"value": 838.562977
+		},
+		{
+			"fixture": "small",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "small",
+			"metric": "coldRows",
+			"value": 32
+		},
+		{
+			"fixture": "small",
+			"metric": "coldBytes",
+			"value": 10364
+		},
+		{
+			"fixture": "small",
+			"metric": "warmMs",
+			"value": 131.78599399999985
+		},
+		{
+			"fixture": "small",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "small",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "small",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "small",
+			"metric": "refreshMs",
+			"value": 607.9363180000003
+		},
+		{
+			"fixture": "small",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "small",
+			"metric": "refreshRows",
+			"value": 32
+		},
+		{
+			"fixture": "small",
+			"metric": "refreshBytes",
+			"value": 9215
+		},
+		{
+			"fixture": "small",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "small",
+			"metric": "searchMs",
+			"value": 136.25577199999998
+		},
+		{
+			"fixture": "small",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "small",
+			"metric": "searchBytes",
+			"value": 317
+		},
+		{
+			"fixture": "small",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "small",
+			"metric": "readerKiB",
+			"value": 126912
+		},
+		{
+			"fixture": "small",
+			"metric": "bdKiB",
+			"value": 144348
+		},
+		{
+			"fixture": "active",
+			"metric": "coldMs",
+			"value": 1161.708607
+		},
+		{
+			"fixture": "active",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "active",
+			"metric": "coldRows",
+			"value": 5200
+		},
+		{
+			"fixture": "active",
+			"metric": "coldBytes",
+			"value": 1492545
+		},
+		{
+			"fixture": "active",
+			"metric": "warmMs",
+			"value": 148.47552799999994
+		},
+		{
+			"fixture": "active",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "active",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "active",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "active",
+			"metric": "refreshMs",
+			"value": 915.3675039999998
+		},
+		{
+			"fixture": "active",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "active",
+			"metric": "refreshRows",
+			"value": 5200
+		},
+		{
+			"fixture": "active",
+			"metric": "refreshBytes",
+			"value": 1491397
+		},
+		{
+			"fixture": "active",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "active",
+			"metric": "searchMs",
+			"value": 301.6384909999997
+		},
+		{
+			"fixture": "active",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "active",
+			"metric": "searchBytes",
+			"value": 319
+		},
+		{
+			"fixture": "active",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "active",
+			"metric": "readerKiB",
+			"value": 149780
+		},
+		{
+			"fixture": "active",
+			"metric": "bdKiB",
+			"value": 178764
+		},
+		{
+			"fixture": "active",
+			"metric": "coldMs",
+			"value": 1159.820764
+		},
+		{
+			"fixture": "active",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "active",
+			"metric": "coldRows",
+			"value": 5200
+		},
+		{
+			"fixture": "active",
+			"metric": "coldBytes",
+			"value": 1492546
+		},
+		{
+			"fixture": "active",
+			"metric": "warmMs",
+			"value": 141.460695
+		},
+		{
+			"fixture": "active",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "active",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "active",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "active",
+			"metric": "refreshMs",
+			"value": 899.583946
+		},
+		{
+			"fixture": "active",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "active",
+			"metric": "refreshRows",
+			"value": 5200
+		},
+		{
+			"fixture": "active",
+			"metric": "refreshBytes",
+			"value": 1491397
+		},
+		{
+			"fixture": "active",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "active",
+			"metric": "searchMs",
+			"value": 291.5766490000001
+		},
+		{
+			"fixture": "active",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "active",
+			"metric": "searchBytes",
+			"value": 319
+		},
+		{
+			"fixture": "active",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "active",
+			"metric": "readerKiB",
+			"value": 149188
+		},
+		{
+			"fixture": "active",
+			"metric": "bdKiB",
+			"value": 177388
+		},
+		{
+			"fixture": "active",
+			"metric": "coldMs",
+			"value": 1248.058486
+		},
+		{
+			"fixture": "active",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "active",
+			"metric": "coldRows",
+			"value": 5200
+		},
+		{
+			"fixture": "active",
+			"metric": "coldBytes",
+			"value": 1492546
+		},
+		{
+			"fixture": "active",
+			"metric": "warmMs",
+			"value": 145.6518920000001
+		},
+		{
+			"fixture": "active",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "active",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "active",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "active",
+			"metric": "refreshMs",
+			"value": 893.5625739999998
+		},
+		{
+			"fixture": "active",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "active",
+			"metric": "refreshRows",
+			"value": 5200
+		},
+		{
+			"fixture": "active",
+			"metric": "refreshBytes",
+			"value": 1491397
+		},
+		{
+			"fixture": "active",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "active",
+			"metric": "searchMs",
+			"value": 290.5686039999996
+		},
+		{
+			"fixture": "active",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "active",
+			"metric": "searchBytes",
+			"value": 319
+		},
+		{
+			"fixture": "active",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "active",
+			"metric": "readerKiB",
+			"value": 149012
+		},
+		{
+			"fixture": "active",
+			"metric": "bdKiB",
+			"value": 177504
+		},
+		{
+			"fixture": "active",
+			"metric": "coldMs",
+			"value": 1163.841549
+		},
+		{
+			"fixture": "active",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "active",
+			"metric": "coldRows",
+			"value": 5200
+		},
+		{
+			"fixture": "active",
+			"metric": "coldBytes",
+			"value": 1492546
+		},
+		{
+			"fixture": "active",
+			"metric": "warmMs",
+			"value": 146.96460700000011
+		},
+		{
+			"fixture": "active",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "active",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "active",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "active",
+			"metric": "refreshMs",
+			"value": 1135.6757
+		},
+		{
+			"fixture": "active",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "active",
+			"metric": "refreshRows",
+			"value": 5200
+		},
+		{
+			"fixture": "active",
+			"metric": "refreshBytes",
+			"value": 1491397
+		},
+		{
+			"fixture": "active",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "active",
+			"metric": "searchMs",
+			"value": 763.04817
+		},
+		{
+			"fixture": "active",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "active",
+			"metric": "searchBytes",
+			"value": 319
+		},
+		{
+			"fixture": "active",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "active",
+			"metric": "readerKiB",
+			"value": 148884
+		},
+		{
+			"fixture": "active",
+			"metric": "bdKiB",
+			"value": 173052
+		},
+		{
+			"fixture": "active",
+			"metric": "coldMs",
+			"value": 1168.4295969999998
+		},
+		{
+			"fixture": "active",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "active",
+			"metric": "coldRows",
+			"value": 5200
+		},
+		{
+			"fixture": "active",
+			"metric": "coldBytes",
+			"value": 1492546
+		},
+		{
+			"fixture": "active",
+			"metric": "warmMs",
+			"value": 147.92541699999992
+		},
+		{
+			"fixture": "active",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "active",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "active",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "active",
+			"metric": "refreshMs",
+			"value": 924.8725349999997
+		},
+		{
+			"fixture": "active",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "active",
+			"metric": "refreshRows",
+			"value": 5200
+		},
+		{
+			"fixture": "active",
+			"metric": "refreshBytes",
+			"value": 1491397
+		},
+		{
+			"fixture": "active",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "active",
+			"metric": "searchMs",
+			"value": 297.06762100000014
+		},
+		{
+			"fixture": "active",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "active",
+			"metric": "searchBytes",
+			"value": 319
+		},
+		{
+			"fixture": "active",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "active",
+			"metric": "readerKiB",
+			"value": 148096
+		},
+		{
+			"fixture": "active",
+			"metric": "bdKiB",
+			"value": 176060
+		},
+		{
+			"fixture": "history",
+			"metric": "coldMs",
+			"value": 1713.530115
+		},
+		{
+			"fixture": "history",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "history",
+			"metric": "coldRows",
+			"value": 200
+		},
+		{
+			"fixture": "history",
+			"metric": "coldBytes",
+			"value": 58344
+		},
+		{
+			"fixture": "history",
+			"metric": "warmMs",
+			"value": 221.8859870000001
+		},
+		{
+			"fixture": "history",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "history",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "history",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "history",
+			"metric": "refreshMs",
+			"value": 1308.9594200000001
+		},
+		{
+			"fixture": "history",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "history",
+			"metric": "refreshRows",
+			"value": 200
+		},
+		{
+			"fixture": "history",
+			"metric": "refreshBytes",
+			"value": 57196
+		},
+		{
+			"fixture": "history",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "history",
+			"metric": "searchMs",
+			"value": 1627.2451350000001
+		},
+		{
+			"fixture": "history",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "history",
+			"metric": "searchBytes",
+			"value": 363
+		},
+		{
+			"fixture": "history",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "history",
+			"metric": "readerKiB",
+			"value": 125716
+		},
+		{
+			"fixture": "history",
+			"metric": "bdKiB",
+			"value": 404148
+		},
+		{
+			"fixture": "history",
+			"metric": "coldMs",
+			"value": 1724.1146580000002
+		},
+		{
+			"fixture": "history",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "history",
+			"metric": "coldRows",
+			"value": 200
+		},
+		{
+			"fixture": "history",
+			"metric": "coldBytes",
+			"value": 58345
+		},
+		{
+			"fixture": "history",
+			"metric": "warmMs",
+			"value": 212.45961699999998
+		},
+		{
+			"fixture": "history",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "history",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "history",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "history",
+			"metric": "refreshMs",
+			"value": 1324.646397
+		},
+		{
+			"fixture": "history",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "history",
+			"metric": "refreshRows",
+			"value": 200
+		},
+		{
+			"fixture": "history",
+			"metric": "refreshBytes",
+			"value": 57196
+		},
+		{
+			"fixture": "history",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "history",
+			"metric": "searchMs",
+			"value": 1619.9110580000001
+		},
+		{
+			"fixture": "history",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "history",
+			"metric": "searchBytes",
+			"value": 363
+		},
+		{
+			"fixture": "history",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "history",
+			"metric": "readerKiB",
+			"value": 126600
+		},
+		{
+			"fixture": "history",
+			"metric": "bdKiB",
+			"value": 389976
+		},
+		{
+			"fixture": "history",
+			"metric": "coldMs",
+			"value": 1691.316141
+		},
+		{
+			"fixture": "history",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "history",
+			"metric": "coldRows",
+			"value": 200
+		},
+		{
+			"fixture": "history",
+			"metric": "coldBytes",
+			"value": 58345
+		},
+		{
+			"fixture": "history",
+			"metric": "warmMs",
+			"value": 217.60807299999988
+		},
+		{
+			"fixture": "history",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "history",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "history",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "history",
+			"metric": "refreshMs",
+			"value": 1328.8115189999999
+		},
+		{
+			"fixture": "history",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "history",
+			"metric": "refreshRows",
+			"value": 200
+		},
+		{
+			"fixture": "history",
+			"metric": "refreshBytes",
+			"value": 57196
+		},
+		{
+			"fixture": "history",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "history",
+			"metric": "searchMs",
+			"value": 1712.3597250000003
+		},
+		{
+			"fixture": "history",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "history",
+			"metric": "searchBytes",
+			"value": 363
+		},
+		{
+			"fixture": "history",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "history",
+			"metric": "readerKiB",
+			"value": 126948
+		},
+		{
+			"fixture": "history",
+			"metric": "bdKiB",
+			"value": 405008
+		},
+		{
+			"fixture": "history",
+			"metric": "coldMs",
+			"value": 1799.485412
+		},
+		{
+			"fixture": "history",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "history",
+			"metric": "coldRows",
+			"value": 200
+		},
+		{
+			"fixture": "history",
+			"metric": "coldBytes",
+			"value": 58345
+		},
+		{
+			"fixture": "history",
+			"metric": "warmMs",
+			"value": 219.92743399999972
+		},
+		{
+			"fixture": "history",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "history",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "history",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "history",
+			"metric": "refreshMs",
+			"value": 1366.4592380000004
+		},
+		{
+			"fixture": "history",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "history",
+			"metric": "refreshRows",
+			"value": 200
+		},
+		{
+			"fixture": "history",
+			"metric": "refreshBytes",
+			"value": 57196
+		},
+		{
+			"fixture": "history",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "history",
+			"metric": "searchMs",
+			"value": 1637.160774
+		},
+		{
+			"fixture": "history",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "history",
+			"metric": "searchBytes",
+			"value": 363
+		},
+		{
+			"fixture": "history",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "history",
+			"metric": "readerKiB",
+			"value": 126536
+		},
+		{
+			"fixture": "history",
+			"metric": "bdKiB",
+			"value": 407804
+		},
+		{
+			"fixture": "history",
+			"metric": "coldMs",
+			"value": 1741.12788
+		},
+		{
+			"fixture": "history",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "history",
+			"metric": "coldRows",
+			"value": 200
+		},
+		{
+			"fixture": "history",
+			"metric": "coldBytes",
+			"value": 58345
+		},
+		{
+			"fixture": "history",
+			"metric": "warmMs",
+			"value": 222.85812099999976
+		},
+		{
+			"fixture": "history",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "history",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "history",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "history",
+			"metric": "refreshMs",
+			"value": 1330.919401
+		},
+		{
+			"fixture": "history",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "history",
+			"metric": "refreshRows",
+			"value": 200
+		},
+		{
+			"fixture": "history",
+			"metric": "refreshBytes",
+			"value": 57196
+		},
+		{
+			"fixture": "history",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "history",
+			"metric": "searchMs",
+			"value": 1639.3135609999995
+		},
+		{
+			"fixture": "history",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "history",
+			"metric": "searchBytes",
+			"value": 363
+		},
+		{
+			"fixture": "history",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "history",
+			"metric": "readerKiB",
+			"value": 127424
+		},
+		{
+			"fixture": "history",
+			"metric": "bdKiB",
+			"value": 380044
+		},
+		{
+			"fixture": "wide",
+			"metric": "coldMs",
+			"value": 1410.833923
+		},
+		{
+			"fixture": "wide",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "wide",
+			"metric": "coldRows",
+			"value": 1500
+		},
+		{
+			"fixture": "wide",
+			"metric": "coldBytes",
+			"value": 860858
+		},
+		{
+			"fixture": "wide",
+			"metric": "warmMs",
+			"value": 211.6155429999999
+		},
+		{
+			"fixture": "wide",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "wide",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "wide",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "wide",
+			"metric": "refreshMs",
+			"value": 869.5156620000002
+		},
+		{
+			"fixture": "wide",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "wide",
+			"metric": "refreshRows",
+			"value": 1500
+		},
+		{
+			"fixture": "wide",
+			"metric": "refreshBytes",
+			"value": 859710
+		},
+		{
+			"fixture": "wide",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "wide",
+			"metric": "searchMs",
+			"value": 232.94711000000007
+		},
+		{
+			"fixture": "wide",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "wide",
+			"metric": "searchBytes",
+			"value": 606
+		},
+		{
+			"fixture": "wide",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "wide",
+			"metric": "readerKiB",
+			"value": 141604
+		},
+		{
+			"fixture": "wide",
+			"metric": "bdKiB",
+			"value": 157588
+		},
+		{
+			"fixture": "wide",
+			"metric": "coldMs",
+			"value": 1173.184162
+		},
+		{
+			"fixture": "wide",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "wide",
+			"metric": "coldRows",
+			"value": 1500
+		},
+		{
+			"fixture": "wide",
+			"metric": "coldBytes",
+			"value": 860859
+		},
+		{
+			"fixture": "wide",
+			"metric": "warmMs",
+			"value": 180.28896200000008
+		},
+		{
+			"fixture": "wide",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "wide",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "wide",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "wide",
+			"metric": "refreshMs",
+			"value": 888.3103020000001
+		},
+		{
+			"fixture": "wide",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "wide",
+			"metric": "refreshRows",
+			"value": 1500
+		},
+		{
+			"fixture": "wide",
+			"metric": "refreshBytes",
+			"value": 859710
+		},
+		{
+			"fixture": "wide",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "wide",
+			"metric": "searchMs",
+			"value": 227.77156200000036
+		},
+		{
+			"fixture": "wide",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "wide",
+			"metric": "searchBytes",
+			"value": 606
+		},
+		{
+			"fixture": "wide",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "wide",
+			"metric": "readerKiB",
+			"value": 140576
+		},
+		{
+			"fixture": "wide",
+			"metric": "bdKiB",
+			"value": 153672
+		},
+		{
+			"fixture": "wide",
+			"metric": "coldMs",
+			"value": 1207.043165
+		},
+		{
+			"fixture": "wide",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "wide",
+			"metric": "coldRows",
+			"value": 1500
+		},
+		{
+			"fixture": "wide",
+			"metric": "coldBytes",
+			"value": 860859
+		},
+		{
+			"fixture": "wide",
+			"metric": "warmMs",
+			"value": 165.8197580000001
+		},
+		{
+			"fixture": "wide",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "wide",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "wide",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "wide",
+			"metric": "refreshMs",
+			"value": 893.9236879999999
+		},
+		{
+			"fixture": "wide",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "wide",
+			"metric": "refreshRows",
+			"value": 1500
+		},
+		{
+			"fixture": "wide",
+			"metric": "refreshBytes",
+			"value": 859710
+		},
+		{
+			"fixture": "wide",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "wide",
+			"metric": "searchMs",
+			"value": 227.25842300000022
+		},
+		{
+			"fixture": "wide",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "wide",
+			"metric": "searchBytes",
+			"value": 606
+		},
+		{
+			"fixture": "wide",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "wide",
+			"metric": "readerKiB",
+			"value": 140688
+		},
+		{
+			"fixture": "wide",
+			"metric": "bdKiB",
+			"value": 157128
+		},
+		{
+			"fixture": "wide",
+			"metric": "coldMs",
+			"value": 1187.927828
+		},
+		{
+			"fixture": "wide",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "wide",
+			"metric": "coldRows",
+			"value": 1500
+		},
+		{
+			"fixture": "wide",
+			"metric": "coldBytes",
+			"value": 860859
+		},
+		{
+			"fixture": "wide",
+			"metric": "warmMs",
+			"value": 163.96811500000013
+		},
+		{
+			"fixture": "wide",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "wide",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "wide",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "wide",
+			"metric": "refreshMs",
+			"value": 878.0355589999999
+		},
+		{
+			"fixture": "wide",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "wide",
+			"metric": "refreshRows",
+			"value": 1500
+		},
+		{
+			"fixture": "wide",
+			"metric": "refreshBytes",
+			"value": 859710
+		},
+		{
+			"fixture": "wide",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "wide",
+			"metric": "searchMs",
+			"value": 236.61129200000005
+		},
+		{
+			"fixture": "wide",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "wide",
+			"metric": "searchBytes",
+			"value": 606
+		},
+		{
+			"fixture": "wide",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "wide",
+			"metric": "readerKiB",
+			"value": 141732
+		},
+		{
+			"fixture": "wide",
+			"metric": "bdKiB",
+			"value": 155372
+		},
+		{
+			"fixture": "wide",
+			"metric": "coldMs",
+			"value": 1206.87141
+		},
+		{
+			"fixture": "wide",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "wide",
+			"metric": "coldRows",
+			"value": 1500
+		},
+		{
+			"fixture": "wide",
+			"metric": "coldBytes",
+			"value": 860859
+		},
+		{
+			"fixture": "wide",
+			"metric": "warmMs",
+			"value": 157.5771269999998
+		},
+		{
+			"fixture": "wide",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "wide",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "wide",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "wide",
+			"metric": "refreshMs",
+			"value": 891.1149770000002
+		},
+		{
+			"fixture": "wide",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "wide",
+			"metric": "refreshRows",
+			"value": 1500
+		},
+		{
+			"fixture": "wide",
+			"metric": "refreshBytes",
+			"value": 859710
+		},
+		{
+			"fixture": "wide",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "wide",
+			"metric": "searchMs",
+			"value": 225.54228899999998
+		},
+		{
+			"fixture": "wide",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "wide",
+			"metric": "searchBytes",
+			"value": 606
+		},
+		{
+			"fixture": "wide",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "wide",
+			"metric": "readerKiB",
+			"value": 139668
+		},
+		{
+			"fixture": "wide",
+			"metric": "bdKiB",
+			"value": 153880
+		},
+		{
+			"fixture": "deep",
+			"metric": "coldMs",
+			"value": 899.4411010000001
+		},
+		{
+			"fixture": "deep",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "deep",
+			"metric": "coldRows",
+			"value": 128
+		},
+		{
+			"fixture": "deep",
+			"metric": "coldBytes",
+			"value": 74201
+		},
+		{
+			"fixture": "deep",
+			"metric": "warmMs",
+			"value": 140.71755999999982
+		},
+		{
+			"fixture": "deep",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "deep",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "deep",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "deep",
+			"metric": "refreshMs",
+			"value": 641.9677889999998
+		},
+		{
+			"fixture": "deep",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "deep",
+			"metric": "refreshRows",
+			"value": 128
+		},
+		{
+			"fixture": "deep",
+			"metric": "refreshBytes",
+			"value": 73053
+		},
+		{
+			"fixture": "deep",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "deep",
+			"metric": "searchMs",
+			"value": 142.41503300000022
+		},
+		{
+			"fixture": "deep",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "deep",
+			"metric": "searchBytes",
+			"value": 605
+		},
+		{
+			"fixture": "deep",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "deep",
+			"metric": "readerKiB",
+			"value": 126392
+		},
+		{
+			"fixture": "deep",
+			"metric": "bdKiB",
+			"value": 142544
+		},
+		{
+			"fixture": "deep",
+			"metric": "coldMs",
+			"value": 1056.301837
+		},
+		{
+			"fixture": "deep",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "deep",
+			"metric": "coldRows",
+			"value": 128
+		},
+		{
+			"fixture": "deep",
+			"metric": "coldBytes",
+			"value": 74202
+		},
+		{
+			"fixture": "deep",
+			"metric": "warmMs",
+			"value": 294.61097900000004
+		},
+		{
+			"fixture": "deep",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "deep",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "deep",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "deep",
+			"metric": "refreshMs",
+			"value": 733.124069
+		},
+		{
+			"fixture": "deep",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "deep",
+			"metric": "refreshRows",
+			"value": 128
+		},
+		{
+			"fixture": "deep",
+			"metric": "refreshBytes",
+			"value": 73053
+		},
+		{
+			"fixture": "deep",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "deep",
+			"metric": "searchMs",
+			"value": 145.691558
+		},
+		{
+			"fixture": "deep",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "deep",
+			"metric": "searchBytes",
+			"value": 605
+		},
+		{
+			"fixture": "deep",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "deep",
+			"metric": "readerKiB",
+			"value": 126952
+		},
+		{
+			"fixture": "deep",
+			"metric": "bdKiB",
+			"value": 143448
+		},
+		{
+			"fixture": "deep",
+			"metric": "coldMs",
+			"value": 901.7631359999999
+		},
+		{
+			"fixture": "deep",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "deep",
+			"metric": "coldRows",
+			"value": 128
+		},
+		{
+			"fixture": "deep",
+			"metric": "coldBytes",
+			"value": 74202
+		},
+		{
+			"fixture": "deep",
+			"metric": "warmMs",
+			"value": 139.95399999999995
+		},
+		{
+			"fixture": "deep",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "deep",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "deep",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "deep",
+			"metric": "refreshMs",
+			"value": 644.9612709999999
+		},
+		{
+			"fixture": "deep",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "deep",
+			"metric": "refreshRows",
+			"value": 128
+		},
+		{
+			"fixture": "deep",
+			"metric": "refreshBytes",
+			"value": 73053
+		},
+		{
+			"fixture": "deep",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "deep",
+			"metric": "searchMs",
+			"value": 151.16180699999995
+		},
+		{
+			"fixture": "deep",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "deep",
+			"metric": "searchBytes",
+			"value": 605
+		},
+		{
+			"fixture": "deep",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "deep",
+			"metric": "readerKiB",
+			"value": 126504
+		},
+		{
+			"fixture": "deep",
+			"metric": "bdKiB",
+			"value": 143856
+		},
+		{
+			"fixture": "deep",
+			"metric": "coldMs",
+			"value": 918.260749
+		},
+		{
+			"fixture": "deep",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "deep",
+			"metric": "coldRows",
+			"value": 128
+		},
+		{
+			"fixture": "deep",
+			"metric": "coldBytes",
+			"value": 74202
+		},
+		{
+			"fixture": "deep",
+			"metric": "warmMs",
+			"value": 162.58107300000006
+		},
+		{
+			"fixture": "deep",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "deep",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "deep",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "deep",
+			"metric": "refreshMs",
+			"value": 639.84556
+		},
+		{
+			"fixture": "deep",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "deep",
+			"metric": "refreshRows",
+			"value": 128
+		},
+		{
+			"fixture": "deep",
+			"metric": "refreshBytes",
+			"value": 73053
+		},
+		{
+			"fixture": "deep",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "deep",
+			"metric": "searchMs",
+			"value": 142.65475000000015
+		},
+		{
+			"fixture": "deep",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "deep",
+			"metric": "searchBytes",
+			"value": 605
+		},
+		{
+			"fixture": "deep",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "deep",
+			"metric": "readerKiB",
+			"value": 127240
+		},
+		{
+			"fixture": "deep",
+			"metric": "bdKiB",
+			"value": 144100
+		},
+		{
+			"fixture": "deep",
+			"metric": "coldMs",
+			"value": 924.944857
+		},
+		{
+			"fixture": "deep",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "deep",
+			"metric": "coldRows",
+			"value": 128
+		},
+		{
+			"fixture": "deep",
+			"metric": "coldBytes",
+			"value": 74202
+		},
+		{
+			"fixture": "deep",
+			"metric": "warmMs",
+			"value": 142.592764
+		},
+		{
+			"fixture": "deep",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "deep",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "deep",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "deep",
+			"metric": "refreshMs",
+			"value": 654.363611
+		},
+		{
+			"fixture": "deep",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "deep",
+			"metric": "refreshRows",
+			"value": 128
+		},
+		{
+			"fixture": "deep",
+			"metric": "refreshBytes",
+			"value": 73053
+		},
+		{
+			"fixture": "deep",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "deep",
+			"metric": "searchMs",
+			"value": 143.63803000000007
+		},
+		{
+			"fixture": "deep",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "deep",
+			"metric": "searchBytes",
+			"value": 605
+		},
+		{
+			"fixture": "deep",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "deep",
+			"metric": "readerKiB",
+			"value": 126116
+		},
+		{
+			"fixture": "deep",
+			"metric": "bdKiB",
+			"value": 144308
+		},
+		{
+			"fixture": "dense",
+			"metric": "coldMs",
+			"value": 1740.2093989999998
+		},
+		{
+			"fixture": "dense",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "dense",
+			"metric": "coldRows",
+			"value": 599
+		},
+		{
+			"fixture": "dense",
+			"metric": "coldBytes",
+			"value": 906700
+		},
+		{
+			"fixture": "dense",
+			"metric": "warmMs",
+			"value": 198.01740599999994
+		},
+		{
+			"fixture": "dense",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "dense",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "dense",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "dense",
+			"metric": "refreshMs",
+			"value": 2030.249813
+		},
+		{
+			"fixture": "dense",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "dense",
+			"metric": "refreshRows",
+			"value": 599
+		},
+		{
+			"fixture": "dense",
+			"metric": "refreshBytes",
+			"value": 905552
+		},
+		{
+			"fixture": "dense",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "dense",
+			"metric": "searchMs",
+			"value": 226.9786320000003
+		},
+		{
+			"fixture": "dense",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "dense",
+			"metric": "searchBytes",
+			"value": 2597
+		},
+		{
+			"fixture": "dense",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "dense",
+			"metric": "readerKiB",
+			"value": 139692
+		},
+		{
+			"fixture": "dense",
+			"metric": "bdKiB",
+			"value": 160828
+		},
+		{
+			"fixture": "dense",
+			"metric": "coldMs",
+			"value": 1752.6391509999999
+		},
+		{
+			"fixture": "dense",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "dense",
+			"metric": "coldRows",
+			"value": 599
+		},
+		{
+			"fixture": "dense",
+			"metric": "coldBytes",
+			"value": 906701
+		},
+		{
+			"fixture": "dense",
+			"metric": "warmMs",
+			"value": 182.93426
+		},
+		{
+			"fixture": "dense",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "dense",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "dense",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "dense",
+			"metric": "refreshMs",
+			"value": 1428.99125
+		},
+		{
+			"fixture": "dense",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "dense",
+			"metric": "refreshRows",
+			"value": 599
+		},
+		{
+			"fixture": "dense",
+			"metric": "refreshBytes",
+			"value": 905552
+		},
+		{
+			"fixture": "dense",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "dense",
+			"metric": "searchMs",
+			"value": 241.289808
+		},
+		{
+			"fixture": "dense",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "dense",
+			"metric": "searchBytes",
+			"value": 2597
+		},
+		{
+			"fixture": "dense",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "dense",
+			"metric": "readerKiB",
+			"value": 140320
+		},
+		{
+			"fixture": "dense",
+			"metric": "bdKiB",
+			"value": 160576
+		},
+		{
+			"fixture": "dense",
+			"metric": "coldMs",
+			"value": 1711.3219759999997
+		},
+		{
+			"fixture": "dense",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "dense",
+			"metric": "coldRows",
+			"value": 599
+		},
+		{
+			"fixture": "dense",
+			"metric": "coldBytes",
+			"value": 906701
+		},
+		{
+			"fixture": "dense",
+			"metric": "warmMs",
+			"value": 186.37321999999995
+		},
+		{
+			"fixture": "dense",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "dense",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "dense",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "dense",
+			"metric": "refreshMs",
+			"value": 1472.717381
+		},
+		{
+			"fixture": "dense",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "dense",
+			"metric": "refreshRows",
+			"value": 599
+		},
+		{
+			"fixture": "dense",
+			"metric": "refreshBytes",
+			"value": 905552
+		},
+		{
+			"fixture": "dense",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "dense",
+			"metric": "searchMs",
+			"value": 242.26603499999965
+		},
+		{
+			"fixture": "dense",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "dense",
+			"metric": "searchBytes",
+			"value": 2597
+		},
+		{
+			"fixture": "dense",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "dense",
+			"metric": "readerKiB",
+			"value": 140104
+		},
+		{
+			"fixture": "dense",
+			"metric": "bdKiB",
+			"value": 157668
+		},
+		{
+			"fixture": "dense",
+			"metric": "coldMs",
+			"value": 1730.201854
+		},
+		{
+			"fixture": "dense",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "dense",
+			"metric": "coldRows",
+			"value": 599
+		},
+		{
+			"fixture": "dense",
+			"metric": "coldBytes",
+			"value": 906701
+		},
+		{
+			"fixture": "dense",
+			"metric": "warmMs",
+			"value": 182.0151560000004
+		},
+		{
+			"fixture": "dense",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "dense",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "dense",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "dense",
+			"metric": "refreshMs",
+			"value": 1392.746814
+		},
+		{
+			"fixture": "dense",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "dense",
+			"metric": "refreshRows",
+			"value": 599
+		},
+		{
+			"fixture": "dense",
+			"metric": "refreshBytes",
+			"value": 905552
+		},
+		{
+			"fixture": "dense",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "dense",
+			"metric": "searchMs",
+			"value": 222.58298699999978
+		},
+		{
+			"fixture": "dense",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "dense",
+			"metric": "searchBytes",
+			"value": 2597
+		},
+		{
+			"fixture": "dense",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "dense",
+			"metric": "readerKiB",
+			"value": 139908
+		},
+		{
+			"fixture": "dense",
+			"metric": "bdKiB",
+			"value": 157696
+		},
+		{
+			"fixture": "dense",
+			"metric": "coldMs",
+			"value": 1802.0251590000003
+		},
+		{
+			"fixture": "dense",
+			"metric": "coldCommands",
+			"value": 6
+		},
+		{
+			"fixture": "dense",
+			"metric": "coldRows",
+			"value": 599
+		},
+		{
+			"fixture": "dense",
+			"metric": "coldBytes",
+			"value": 906701
+		},
+		{
+			"fixture": "dense",
+			"metric": "warmMs",
+			"value": 187.63003600000002
+		},
+		{
+			"fixture": "dense",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "dense",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "dense",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "dense",
+			"metric": "refreshMs",
+			"value": 1382.6072640000002
+		},
+		{
+			"fixture": "dense",
+			"metric": "refreshCommands",
+			"value": 4
+		},
+		{
+			"fixture": "dense",
+			"metric": "refreshRows",
+			"value": 599
+		},
+		{
+			"fixture": "dense",
+			"metric": "refreshBytes",
+			"value": 905552
+		},
+		{
+			"fixture": "dense",
+			"metric": "editBytes",
+			"value": 472
+		},
+		{
+			"fixture": "dense",
+			"metric": "searchMs",
+			"value": 225.92175000000043
+		},
+		{
+			"fixture": "dense",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "dense",
+			"metric": "searchBytes",
+			"value": 2597
+		},
+		{
+			"fixture": "dense",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "dense",
+			"metric": "readerKiB",
+			"value": 140164
+		},
+		{
+			"fixture": "dense",
+			"metric": "bdKiB",
+			"value": 154360
+		},
+		{
+			"fixture": "epics",
+			"metric": "coldMs",
+			"value": 1704.954827
+		},
+		{
+			"fixture": "epics",
+			"metric": "coldCommands",
+			"value": 8
+		},
+		{
+			"fixture": "epics",
+			"metric": "coldRows",
+			"value": 1080
+		},
+		{
+			"fixture": "epics",
+			"metric": "coldBytes",
+			"value": 597861
+		},
+		{
+			"fixture": "epics",
+			"metric": "warmMs",
+			"value": 200.80297399999995
+		},
+		{
+			"fixture": "epics",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "epics",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "epics",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "epics",
+			"metric": "refreshMs",
+			"value": 1087.5388750000002
+		},
+		{
+			"fixture": "epics",
+			"metric": "refreshCommands",
+			"value": 5
+		},
+		{
+			"fixture": "epics",
+			"metric": "refreshRows",
+			"value": 1080
+		},
+		{
+			"fixture": "epics",
+			"metric": "refreshBytes",
+			"value": 598863
+		},
+		{
+			"fixture": "epics",
+			"metric": "editBytes",
+			"value": 480
+		},
+		{
+			"fixture": "epics",
+			"metric": "searchMs",
+			"value": 217.41385899999977
+		},
+		{
+			"fixture": "epics",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "epics",
+			"metric": "searchBytes",
+			"value": 362
+		},
+		{
+			"fixture": "epics",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "epics",
+			"metric": "readerKiB",
+			"value": 140196
+		},
+		{
+			"fixture": "epics",
+			"metric": "bdKiB",
+			"value": 145392
+		},
+		{
+			"fixture": "epics",
+			"metric": "coldMs",
+			"value": 1688.681795
+		},
+		{
+			"fixture": "epics",
+			"metric": "coldCommands",
+			"value": 8
+		},
+		{
+			"fixture": "epics",
+			"metric": "coldRows",
+			"value": 1080
+		},
+		{
+			"fixture": "epics",
+			"metric": "coldBytes",
+			"value": 597862
+		},
+		{
+			"fixture": "epics",
+			"metric": "warmMs",
+			"value": 163.950654
+		},
+		{
+			"fixture": "epics",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "epics",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "epics",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "epics",
+			"metric": "refreshMs",
+			"value": 1082.4128580000001
+		},
+		{
+			"fixture": "epics",
+			"metric": "refreshCommands",
+			"value": 5
+		},
+		{
+			"fixture": "epics",
+			"metric": "refreshRows",
+			"value": 1080
+		},
+		{
+			"fixture": "epics",
+			"metric": "refreshBytes",
+			"value": 598863
+		},
+		{
+			"fixture": "epics",
+			"metric": "editBytes",
+			"value": 480
+		},
+		{
+			"fixture": "epics",
+			"metric": "searchMs",
+			"value": 217.97863800000005
+		},
+		{
+			"fixture": "epics",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "epics",
+			"metric": "searchBytes",
+			"value": 362
+		},
+		{
+			"fixture": "epics",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "epics",
+			"metric": "readerKiB",
+			"value": 139956
+		},
+		{
+			"fixture": "epics",
+			"metric": "bdKiB",
+			"value": 145660
+		},
+		{
+			"fixture": "epics",
+			"metric": "coldMs",
+			"value": 1709.364131
+		},
+		{
+			"fixture": "epics",
+			"metric": "coldCommands",
+			"value": 8
+		},
+		{
+			"fixture": "epics",
+			"metric": "coldRows",
+			"value": 1080
+		},
+		{
+			"fixture": "epics",
+			"metric": "coldBytes",
+			"value": 597862
+		},
+		{
+			"fixture": "epics",
+			"metric": "warmMs",
+			"value": 162.60530900000026
+		},
+		{
+			"fixture": "epics",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "epics",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "epics",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "epics",
+			"metric": "refreshMs",
+			"value": 1082.8906810000003
+		},
+		{
+			"fixture": "epics",
+			"metric": "refreshCommands",
+			"value": 5
+		},
+		{
+			"fixture": "epics",
+			"metric": "refreshRows",
+			"value": 1080
+		},
+		{
+			"fixture": "epics",
+			"metric": "refreshBytes",
+			"value": 598863
+		},
+		{
+			"fixture": "epics",
+			"metric": "editBytes",
+			"value": 480
+		},
+		{
+			"fixture": "epics",
+			"metric": "searchMs",
+			"value": 220.83346400000028
+		},
+		{
+			"fixture": "epics",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "epics",
+			"metric": "searchBytes",
+			"value": 362
+		},
+		{
+			"fixture": "epics",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "epics",
+			"metric": "readerKiB",
+			"value": 139992
+		},
+		{
+			"fixture": "epics",
+			"metric": "bdKiB",
+			"value": 146980
+		},
+		{
+			"fixture": "epics",
+			"metric": "coldMs",
+			"value": 1720.73853
+		},
+		{
+			"fixture": "epics",
+			"metric": "coldCommands",
+			"value": 8
+		},
+		{
+			"fixture": "epics",
+			"metric": "coldRows",
+			"value": 1080
+		},
+		{
+			"fixture": "epics",
+			"metric": "coldBytes",
+			"value": 597862
+		},
+		{
+			"fixture": "epics",
+			"metric": "warmMs",
+			"value": 174.5854949999998
+		},
+		{
+			"fixture": "epics",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "epics",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "epics",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "epics",
+			"metric": "refreshMs",
+			"value": 1095.3686799999996
+		},
+		{
+			"fixture": "epics",
+			"metric": "refreshCommands",
+			"value": 5
+		},
+		{
+			"fixture": "epics",
+			"metric": "refreshRows",
+			"value": 1080
+		},
+		{
+			"fixture": "epics",
+			"metric": "refreshBytes",
+			"value": 598863
+		},
+		{
+			"fixture": "epics",
+			"metric": "editBytes",
+			"value": 480
+		},
+		{
+			"fixture": "epics",
+			"metric": "searchMs",
+			"value": 214.569575
+		},
+		{
+			"fixture": "epics",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "epics",
+			"metric": "searchBytes",
+			"value": 362
+		},
+		{
+			"fixture": "epics",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "epics",
+			"metric": "readerKiB",
+			"value": 136176
+		},
+		{
+			"fixture": "epics",
+			"metric": "bdKiB",
+			"value": 145060
+		},
+		{
+			"fixture": "epics",
+			"metric": "coldMs",
+			"value": 2044.6637930000002
+		},
+		{
+			"fixture": "epics",
+			"metric": "coldCommands",
+			"value": 8
+		},
+		{
+			"fixture": "epics",
+			"metric": "coldRows",
+			"value": 1080
+		},
+		{
+			"fixture": "epics",
+			"metric": "coldBytes",
+			"value": 597862
+		},
+		{
+			"fixture": "epics",
+			"metric": "warmMs",
+			"value": 201.01354300000003
+		},
+		{
+			"fixture": "epics",
+			"metric": "warmCommands",
+			"value": 1
+		},
+		{
+			"fixture": "epics",
+			"metric": "warmRows",
+			"value": 0
+		},
+		{
+			"fixture": "epics",
+			"metric": "warmBytes",
+			"value": 94
+		},
+		{
+			"fixture": "epics",
+			"metric": "refreshMs",
+			"value": 1254.094923
+		},
+		{
+			"fixture": "epics",
+			"metric": "refreshCommands",
+			"value": 5
+		},
+		{
+			"fixture": "epics",
+			"metric": "refreshRows",
+			"value": 1080
+		},
+		{
+			"fixture": "epics",
+			"metric": "refreshBytes",
+			"value": 598863
+		},
+		{
+			"fixture": "epics",
+			"metric": "editBytes",
+			"value": 480
+		},
+		{
+			"fixture": "epics",
+			"metric": "searchMs",
+			"value": 223.36819100000048
+		},
+		{
+			"fixture": "epics",
+			"metric": "searchRows",
+			"value": 1
+		},
+		{
+			"fixture": "epics",
+			"metric": "searchBytes",
+			"value": 362
+		},
+		{
+			"fixture": "epics",
+			"metric": "searchCommands",
+			"value": 1
+		},
+		{
+			"fixture": "epics",
+			"metric": "readerKiB",
+			"value": 139592
+		},
+		{
+			"fixture": "epics",
+			"metric": "bdKiB",
+			"value": 145532
+		},
+		{
+			"fixture": "small",
+			"metric": "firstRowMs",
+			"value": 84
+		},
+		{
+			"fixture": "small",
+			"metric": "inputMs",
+			"value": 34
+		},
+		{
+			"fixture": "small",
+			"metric": "domRows",
+			"value": 32
+		},
+		{
+			"fixture": "small",
+			"metric": "firstRowMs",
+			"value": 28.099999994039536
+		},
+		{
+			"fixture": "small",
+			"metric": "inputMs",
+			"value": 184.7000000178814
+		},
+		{
+			"fixture": "small",
+			"metric": "domRows",
+			"value": 32
+		},
+		{
+			"fixture": "small",
+			"metric": "firstRowMs",
+			"value": 92.40000000596046
+		},
+		{
+			"fixture": "small",
+			"metric": "inputMs",
+			"value": 125.40000000596046
+		},
+		{
+			"fixture": "small",
+			"metric": "domRows",
+			"value": 32
+		},
+		{
+			"fixture": "small",
+			"metric": "firstRowMs",
+			"value": 83.10000002384186
+		},
+		{
+			"fixture": "small",
+			"metric": "inputMs",
+			"value": 50.599999994039536
+		},
+		{
+			"fixture": "small",
+			"metric": "domRows",
+			"value": 32
+		},
+		{
+			"fixture": "small",
+			"metric": "firstRowMs",
+			"value": 80.69999998807907
+		},
+		{
+			"fixture": "small",
+			"metric": "inputMs",
+			"value": 12.900000005960464
+		},
+		{
+			"fixture": "small",
+			"metric": "domRows",
+			"value": 32
+		},
+		{
+			"fixture": "active",
+			"metric": "firstRowMs",
+			"value": 48.80000001192093
+		},
+		{
+			"fixture": "active",
+			"metric": "inputMs",
+			"value": 79.40000000596046
+		},
+		{
+			"fixture": "active",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "active",
+			"metric": "firstRowMs",
+			"value": 34.80000001192093
+		},
+		{
+			"fixture": "active",
+			"metric": "inputMs",
+			"value": 50.20000001788139
+		},
+		{
+			"fixture": "active",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "active",
+			"metric": "firstRowMs",
+			"value": 75.7999999821186
+		},
+		{
+			"fixture": "active",
+			"metric": "inputMs",
+			"value": 31.5
+		},
+		{
+			"fixture": "active",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "active",
+			"metric": "firstRowMs",
+			"value": 35.70000001788139
+		},
+		{
+			"fixture": "active",
+			"metric": "inputMs",
+			"value": 76
+		},
+		{
+			"fixture": "active",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "active",
+			"metric": "firstRowMs",
+			"value": 37.099999994039536
+		},
+		{
+			"fixture": "active",
+			"metric": "inputMs",
+			"value": 50.29999998211861
+		},
+		{
+			"fixture": "active",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "history",
+			"metric": "firstRowMs",
+			"value": 145.69999998807907
+		},
+		{
+			"fixture": "history",
+			"metric": "inputMs",
+			"value": 24.299999982118607
+		},
+		{
+			"fixture": "history",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "history",
+			"metric": "firstRowMs",
+			"value": 131.7000000178814
+		},
+		{
+			"fixture": "history",
+			"metric": "inputMs",
+			"value": 34.29999998211861
+		},
+		{
+			"fixture": "history",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "history",
+			"metric": "firstRowMs",
+			"value": 144.90000000596046
+		},
+		{
+			"fixture": "history",
+			"metric": "inputMs",
+			"value": 38.5
+		},
+		{
+			"fixture": "history",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "history",
+			"metric": "firstRowMs",
+			"value": 138.80000001192093
+		},
+		{
+			"fixture": "history",
+			"metric": "inputMs",
+			"value": 30.19999998807907
+		},
+		{
+			"fixture": "history",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "history",
+			"metric": "firstRowMs",
+			"value": 122.90000000596046
+		},
+		{
+			"fixture": "history",
+			"metric": "inputMs",
+			"value": 28.600000023841858
+		},
+		{
+			"fixture": "history",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "wide",
+			"metric": "firstRowMs",
+			"value": 89.80000001192093
+		},
+		{
+			"fixture": "wide",
+			"metric": "inputMs",
+			"value": 59.70000001788139
+		},
+		{
+			"fixture": "wide",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "wide",
+			"metric": "firstRowMs",
+			"value": 84.19999998807907
+		},
+		{
+			"fixture": "wide",
+			"metric": "inputMs",
+			"value": 50.80000001192093
+		},
+		{
+			"fixture": "wide",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "wide",
+			"metric": "firstRowMs",
+			"value": 91.80000001192093
+		},
+		{
+			"fixture": "wide",
+			"metric": "inputMs",
+			"value": 20.5
+		},
+		{
+			"fixture": "wide",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "wide",
+			"metric": "firstRowMs",
+			"value": 73.7000000178814
+		},
+		{
+			"fixture": "wide",
+			"metric": "inputMs",
+			"value": 21.100000023841858
+		},
+		{
+			"fixture": "wide",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "wide",
+			"metric": "firstRowMs",
+			"value": 83.40000000596046
+		},
+		{
+			"fixture": "wide",
+			"metric": "inputMs",
+			"value": 50.900000005960464
+		},
+		{
+			"fixture": "wide",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "deep",
+			"metric": "firstRowMs",
+			"value": 22.900000005960464
+		},
+		{
+			"fixture": "deep",
+			"metric": "inputMs",
+			"value": 76.09999999403954
+		},
+		{
+			"fixture": "deep",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "deep",
+			"metric": "firstRowMs",
+			"value": 73.5
+		},
+		{
+			"fixture": "deep",
+			"metric": "inputMs",
+			"value": 55.599999994039536
+		},
+		{
+			"fixture": "deep",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "deep",
+			"metric": "firstRowMs",
+			"value": 81.19999998807907
+		},
+		{
+			"fixture": "deep",
+			"metric": "inputMs",
+			"value": 57.19999998807907
+		},
+		{
+			"fixture": "deep",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "deep",
+			"metric": "firstRowMs",
+			"value": 82.90000000596046
+		},
+		{
+			"fixture": "deep",
+			"metric": "inputMs",
+			"value": 59
+		},
+		{
+			"fixture": "deep",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "deep",
+			"metric": "firstRowMs",
+			"value": 55.20000001788139
+		},
+		{
+			"fixture": "deep",
+			"metric": "inputMs",
+			"value": 30.700000017881393
+		},
+		{
+			"fixture": "deep",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "dense",
+			"metric": "firstRowMs",
+			"value": 93.2999999821186
+		},
+		{
+			"fixture": "dense",
+			"metric": "inputMs",
+			"value": 22.899999976158142
+		},
+		{
+			"fixture": "dense",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "dense",
+			"metric": "firstRowMs",
+			"value": 86.5
+		},
+		{
+			"fixture": "dense",
+			"metric": "inputMs",
+			"value": 22.900000005960464
+		},
+		{
+			"fixture": "dense",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "dense",
+			"metric": "firstRowMs",
+			"value": 23.19999998807907
+		},
+		{
+			"fixture": "dense",
+			"metric": "inputMs",
+			"value": 45.30000001192093
+		},
+		{
+			"fixture": "dense",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "dense",
+			"metric": "firstRowMs",
+			"value": 83.09999999403954
+		},
+		{
+			"fixture": "dense",
+			"metric": "inputMs",
+			"value": 48.60000002384186
+		},
+		{
+			"fixture": "dense",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "dense",
+			"metric": "firstRowMs",
+			"value": 77.40000000596046
+		},
+		{
+			"fixture": "dense",
+			"metric": "inputMs",
+			"value": 15.800000011920929
+		},
+		{
+			"fixture": "dense",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "epics",
+			"metric": "firstRowMs",
+			"value": 83.60000002384186
+		},
+		{
+			"fixture": "epics",
+			"metric": "inputMs",
+			"value": 22.599999994039536
+		},
+		{
+			"fixture": "epics",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "epics",
+			"metric": "firstRowMs",
+			"value": 87.10000002384186
+		},
+		{
+			"fixture": "epics",
+			"metric": "inputMs",
+			"value": 20.30000001192093
+		},
+		{
+			"fixture": "epics",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "epics",
+			"metric": "firstRowMs",
+			"value": 30.400000005960464
+		},
+		{
+			"fixture": "epics",
+			"metric": "inputMs",
+			"value": 62.79999998211861
+		},
+		{
+			"fixture": "epics",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "epics",
+			"metric": "firstRowMs",
+			"value": 36.400000005960464
+		},
+		{
+			"fixture": "epics",
+			"metric": "inputMs",
+			"value": 49
+		},
+		{
+			"fixture": "epics",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "epics",
+			"metric": "firstRowMs",
+			"value": 37.30000001192093
+		},
+		{
+			"fixture": "epics",
+			"metric": "inputMs",
+			"value": 52.29999998211861
+		},
+		{
+			"fixture": "epics",
+			"metric": "domRows",
+			"value": 25
+		},
+		{
+			"fixture": "small",
+			"metric": "idleCommands20s",
+			"value": 1
+		},
+		{
+			"fixture": "small",
+			"metric": "contendedWriteMs",
+			"value": 316.515077
+		},
+		{
+			"fixture": "small",
+			"metric": "freshMs",
+			"value": 975.8723120000031
+		},
+		{
+			"fixture": "small",
+			"metric": "contendedWriteMs",
+			"value": 332.3428420000055
+		},
+		{
+			"fixture": "small",
+			"metric": "freshMs",
+			"value": 1600.2685740000015
+		},
+		{
+			"fixture": "small",
+			"metric": "contendedWriteMs",
+			"value": 306.9958070000066
+		},
+		{
+			"fixture": "small",
+			"metric": "freshMs",
+			"value": 1071.7241319999957
+		},
+		{
+			"fixture": "small",
+			"metric": "contendedWriteMs",
+			"value": 306.64288300000044
+		},
+		{
+			"fixture": "small",
+			"metric": "freshMs",
+			"value": 1320.4627669999973
+		},
+		{
+			"fixture": "small",
+			"metric": "contendedWriteMs",
+			"value": 309.1792620000051
+		},
+		{
+			"fixture": "small",
+			"metric": "freshMs",
+			"value": 1050.9767690000008
+		},
+		{
+			"fixture": "active",
+			"metric": "idleCommands20s",
+			"value": 1
+		},
+		{
+			"fixture": "active",
+			"metric": "contendedWriteMs",
+			"value": 301.77805100000114
+		},
+		{
+			"fixture": "active",
+			"metric": "freshMs",
+			"value": 1140.6507640000054
+		},
+		{
+			"fixture": "active",
+			"metric": "contendedWriteMs",
+			"value": 277.5049919999874
+		},
+		{
+			"fixture": "active",
+			"metric": "freshMs",
+			"value": 1828.4692500000092
+		},
+		{
+			"fixture": "active",
+			"metric": "contendedWriteMs",
+			"value": 371.7272079999966
+		},
+		{
+			"fixture": "active",
+			"metric": "freshMs",
+			"value": 1642.3428570000106
+		},
+		{
+			"fixture": "active",
+			"metric": "contendedWriteMs",
+			"value": 292.7110990000074
+		},
+		{
+			"fixture": "active",
+			"metric": "freshMs",
+			"value": 1704.3230989999865
+		},
+		{
+			"fixture": "active",
+			"metric": "contendedWriteMs",
+			"value": 288.19718699999794
+		},
+		{
+			"fixture": "active",
+			"metric": "freshMs",
+			"value": 1716.1354169999977
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.comesIntoSight",
+			"value": 820
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.comesIntoSight",
+			"value": 827
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.comesIntoSight",
+			"value": 851
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.comesIntoSight",
+			"value": 824
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.comesIntoSight",
+			"value": 849
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.idleCommands20s",
+			"value": 1
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 253
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.externalStatus",
+			"value": 1076
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 283
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.externalClose",
+			"value": 1733
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 397
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.externalReopen",
+			"value": 1610
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 384
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.externalCreate",
+			"value": 1578
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 243
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.threePanes",
+			"value": 1623
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 238
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.threePanes",
+			"value": 1754
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 247
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.externalStatus",
+			"value": 1774
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 272
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.externalClose",
+			"value": 1748
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 353
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.externalReopen",
+			"value": 1628
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 633
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.externalCreate",
+			"value": 1519
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 248
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.threePanes",
+			"value": 1583
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 254
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.threePanes",
+			"value": 1754
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 249
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.externalStatus",
+			"value": 1785
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 289
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.externalClose",
+			"value": 1710
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 348
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.externalReopen",
+			"value": 1663
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 379
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.externalCreate",
+			"value": 1614
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 282
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.threePanes",
+			"value": 1561
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 244
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.threePanes",
+			"value": 1778
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 251
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.externalStatus",
+			"value": 1953
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 396
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.externalClose",
+			"value": 1497
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 355
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.externalReopen",
+			"value": 1571
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 382
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.externalCreate",
+			"value": 1655
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 262
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.threePanes",
+			"value": 1652
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 249
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.threePanes",
+			"value": 1708
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 250
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.externalStatus",
+			"value": 1771
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 286
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.externalClose",
+			"value": 1724
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 356
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.externalReopen",
+			"value": 1620
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 405
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.externalCreate",
+			"value": 1659
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 479
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.threePanes",
+			"value": 1464
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 260
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.threePanes",
+			"value": 1605
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 253
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 248
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 245
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 257
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 264
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 921
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 372
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.burst",
+			"value": 1892
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 351
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.burstAfter",
+			"value": 3483
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 263
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 245
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 242
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 262
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 264
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 299
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 302
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.burst",
+			"value": 1664
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 407
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.burstAfter",
+			"value": 2734
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 258
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 257
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 308
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 350
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 283
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 263
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 300
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.burst",
+			"value": 2170
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 507
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.burstAfter",
+			"value": 3613
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 258
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 245
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 243
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 258
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 297
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 300
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 384
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.burst",
+			"value": 931
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 353
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.burstAfter",
+			"value": 2072
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 256
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 246
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 269
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 923
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 282
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 341
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 372
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.burst",
+			"value": 1338
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 348
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.burstAfter",
+			"value": 3618
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneClaim",
+			"value": 1154
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneFromPress",
+			"value": 2756
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneClose",
+			"value": 1384
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneFromPress",
+			"value": 2021
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneReopen",
+			"value": 1263
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneFromPress",
+			"value": 1942
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneClaim",
+			"value": 1258
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneFromPress",
+			"value": 2533
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneClose",
+			"value": 1196
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneFromPress",
+			"value": 1831
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneReopen",
+			"value": 707
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneFromPress",
+			"value": 1876
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneClaim",
+			"value": 1176
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneFromPress",
+			"value": 1715
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneClose",
+			"value": 1175
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneFromPress",
+			"value": 1772
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneReopen",
+			"value": 436
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneFromPress",
+			"value": 2678
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneClaim",
+			"value": 1177
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneFromPress",
+			"value": 1703
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneClose",
+			"value": 1053
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneFromPress",
+			"value": 1691
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneReopen",
+			"value": 1173
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneFromPress",
+			"value": 1774
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneClaim",
+			"value": 1186
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneFromPress",
+			"value": 1784
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneClose",
+			"value": 1827
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneFromPress",
+			"value": 2422
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneReopen",
+			"value": 1234
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneFromPress",
+			"value": 1894
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneCreate",
+			"value": 1363
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneFromPress",
+			"value": 3362
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneCreate",
+			"value": 1367
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneFromPress",
+			"value": 2018
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneCreate",
+			"value": 870
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneFromPress",
+			"value": 1912
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneCreate",
+			"value": 1583
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneFromPress",
+			"value": 2317
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneCreate",
+			"value": 1891
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.paneFromPress",
+			"value": 2531
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 300
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.missedSignal",
+			"value": 14809
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 347
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.missedSignal",
+			"value": 14098
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 330
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.missedSignal",
+			"value": 14399
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 295
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.missedSignal",
+			"value": 14509
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.contendedWriteMs",
+			"value": 280
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.missedSignal",
+			"value": 15301
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.agentMidTurn",
+			"value": 1774
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.agentMidTurn",
+			"value": 1433
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.agentMidTurn",
+			"value": 2024
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.agentMidTurn",
+			"value": 1488
+		},
+		{
+			"fixture": "small",
+			"metric": "matrix.agentMidTurn",
+			"value": 1368
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.comesIntoSight",
+			"value": 1195
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.comesIntoSight",
+			"value": 1228
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.comesIntoSight",
+			"value": 1204
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.comesIntoSight",
+			"value": 1186
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.comesIntoSight",
+			"value": 1275
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.idleCommands20s",
+			"value": 1
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 282
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.externalStatus",
+			"value": 1845
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 345
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.externalClose",
+			"value": 1891
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 388
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.externalReopen",
+			"value": 1725
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 483
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.externalCreate",
+			"value": 2132
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 282
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.threePanes",
+			"value": 2111
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 284
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.threePanes",
+			"value": 2032
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 292
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.externalStatus",
+			"value": 1996
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 328
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.externalClose",
+			"value": 2389
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 425
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.externalReopen",
+			"value": 2239
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 461
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.externalCreate",
+			"value": 1759
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 306
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.threePanes",
+			"value": 2090
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 289
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.threePanes",
+			"value": 2042
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 274
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.externalStatus",
+			"value": 1966
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 323
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.externalClose",
+			"value": 1966
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 384
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.externalReopen",
+			"value": 2063
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 476
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.externalCreate",
+			"value": 1746
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 295
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.threePanes",
+			"value": 2243
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 282
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.threePanes",
+			"value": 2019
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 277
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.externalStatus",
+			"value": 2018
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 318
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.externalClose",
+			"value": 1917
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 389
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.externalReopen",
+			"value": 1858
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 487
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.externalCreate",
+			"value": 1743
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 284
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.threePanes",
+			"value": 2092
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 288
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.threePanes",
+			"value": 2106
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 545
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.externalStatus",
+			"value": 2001
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 323
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.externalClose",
+			"value": 2032
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 403
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.externalReopen",
+			"value": 1812
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 547
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.externalCreate",
+			"value": 1692
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 288
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.threePanes",
+			"value": 2163
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 290
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.threePanes",
+			"value": 2008
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 280
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 299
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 288
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 306
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 305
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 282
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 988
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.burst",
+			"value": 1955
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 386
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.burstAfter",
+			"value": 4300
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 294
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 289
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 287
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 308
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 1074
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 342
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 812
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.burst",
+			"value": 1644
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 391
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.burstAfter",
+			"value": 4654
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 299
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 296
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 287
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 377
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 890
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 317
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 345
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.burst",
+			"value": 2447
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 394
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.burstAfter",
+			"value": 5003
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 399
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 349
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 338
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 310
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 319
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 292
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 941
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.burst",
+			"value": 1463
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 434
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.burstAfter",
+			"value": 3808
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 294
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 287
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 292
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 298
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 395
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 819
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 389
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.burst",
+			"value": 2288
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 394
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.burstAfter",
+			"value": 4624
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneClaim",
+			"value": 2003
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneFromPress",
+			"value": 2911
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneClose",
+			"value": 1631
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneFromPress",
+			"value": 2455
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneReopen",
+			"value": 1549
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneFromPress",
+			"value": 2286
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneClaim",
+			"value": 3093
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneFromPress",
+			"value": 3828
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneClose",
+			"value": 1655
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneFromPress",
+			"value": 2959
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneReopen",
+			"value": 1442
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneFromPress",
+			"value": 2131
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneClaim",
+			"value": 680
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneFromPress",
+			"value": 2381
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneClose",
+			"value": 1501
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneFromPress",
+			"value": 2128
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneReopen",
+			"value": 1835
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneFromPress",
+			"value": 3260
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneClaim",
+			"value": 2573
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneFromPress",
+			"value": 3177
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneClose",
+			"value": 2369
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneFromPress",
+			"value": 3015
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneReopen",
+			"value": 2272
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneFromPress",
+			"value": 2965
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneClaim",
+			"value": 2505
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneFromPress",
+			"value": 3115
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneClose",
+			"value": 1630
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneFromPress",
+			"value": 3047
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneReopen",
+			"value": 1639
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneFromPress",
+			"value": 2950
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneCreate",
+			"value": 3546
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneFromPress",
+			"value": 4912
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneCreate",
+			"value": 1696
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneFromPress",
+			"value": 3764
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneCreate",
+			"value": 1539
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneFromPress",
+			"value": 2358
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneCreate",
+			"value": 1557
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneFromPress",
+			"value": 2567
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneCreate",
+			"value": 1542
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.paneFromPress",
+			"value": 2331
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 860
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.missedSignal",
+			"value": 14814
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 1209
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.missedSignal",
+			"value": 14842
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 380
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.missedSignal",
+			"value": 15588
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 306
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.missedSignal",
+			"value": 15621
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.contendedWriteMs",
+			"value": 1218
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.missedSignal",
+			"value": 14761
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.agentMidTurn",
+			"value": 4079
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.agentMidTurn",
+			"value": 2889
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.agentMidTurn",
+			"value": 2926
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.agentMidTurn",
+			"value": 1314
+		},
+		{
+			"fixture": "active",
+			"metric": "matrix.agentMidTurn",
+			"value": 2245
+		}
+	],
+	"report": {
+		"small.coldMs": {
+			"p50": 845.5307850000002,
+			"p95": 873.392203
+		},
+		"small.warmMs": {
+			"p50": 131.91436700000008,
+			"p95": 132.61520700000005
+		},
+		"small.refreshMs": {
+			"p50": 595.7629180000001,
+			"p95": 607.9363180000003
+		},
+		"small.searchMs": {
+			"p50": 136.25577199999998,
+			"p95": 138.89679800000022
+		},
+		"small.coldCommands": {
+			"p50": 6,
+			"p95": 6
+		},
+		"small.warmCommands": {
+			"p50": 1,
+			"p95": 1
+		},
+		"small.refreshCommands": {
+			"p50": 4,
+			"p95": 4
+		},
+		"small.warmRows": {
+			"p50": 0,
+			"p95": 0
+		},
+		"small.searchRows": {
+			"p50": 1,
+			"p95": 1
+		},
+		"small.warmBytes": {
+			"p50": 94,
+			"p95": 94
+		},
+		"small.searchBytes": {
+			"p50": 317,
+			"p95": 317
+		},
+		"small.searchCommands": {
+			"p50": 1,
+			"p95": 1
+		},
+		"small.editBytes": {
+			"p50": 472,
+			"p95": 472
+		},
+		"small.readerKiB": {
+			"p50": 126252,
+			"p95": 126912
+		},
+		"small.bdKiB": {
+			"p50": 140676,
+			"p95": 144348
+		},
+		"small.firstRowMs": {
+			"p50": 83.10000002384186,
+			"p95": 92.40000000596046
+		},
+		"small.inputMs": {
+			"p50": 50.599999994039536,
+			"p95": 184.7000000178814
+		},
+		"small.domRows": {
+			"p50": 32,
+			"p95": 32
+		},
+		"small.freshMs": {
+			"p50": 1071.7241319999957,
+			"p95": 1600.2685740000015
+		},
+		"small.contendedWriteMs": {
+			"p50": 309.1792620000051,
+			"p95": 332.3428420000055
+		},
+		"small.idleCommands20s": {
+			"p50": 1,
+			"p95": 1
+		},
+		"small.coldRows": {
+			"p50": 32,
+			"p95": 32
+		},
+		"small.refreshRows": {
+			"p50": 32,
+			"p95": 32
+		},
+		"small.coldBytes": {
+			"p50": 10364,
+			"p95": 10364
+		},
+		"small.refreshBytes": {
+			"p50": 9215,
+			"p95": 9215
+		},
+		"small.matrix.comesIntoSight": {
+			"p50": 827,
+			"p95": 851
+		},
+		"small.matrix.externalStatus": {
+			"p50": 1774,
+			"p95": 1953
+		},
+		"small.matrix.externalClose": {
+			"p50": 1724,
+			"p95": 1748
+		},
+		"small.matrix.externalReopen": {
+			"p50": 1620,
+			"p95": 1663
+		},
+		"small.matrix.externalCreate": {
+			"p50": 1614,
+			"p95": 1659
+		},
+		"small.matrix.threePanes": {
+			"p50": 1623,
+			"p95": 1778
+		},
+		"small.matrix.burst": {
+			"p50": 1664,
+			"p95": 2170
+		},
+		"small.matrix.burstAfter": {
+			"p50": 3483,
+			"p95": 3618
+		},
+		"small.matrix.paneClaim": {
+			"p50": 1177,
+			"p95": 1258
+		},
+		"small.matrix.paneClose": {
+			"p50": 1196,
+			"p95": 1827
+		},
+		"small.matrix.paneReopen": {
+			"p50": 1173,
+			"p95": 1263
+		},
+		"small.matrix.paneCreate": {
+			"p50": 1367,
+			"p95": 1891
+		},
+		"small.matrix.agentMidTurn": {
+			"p50": 1488,
+			"p95": 2024
+		},
+		"small.matrix.missedSignal": {
+			"p50": 14509,
+			"p95": 15301
+		},
+		"small.matrix.contendedWriteMs": {
+			"p50": 283,
+			"p95": 507
+		},
+		"small.matrix.idleCommands20s": {
+			"p50": 1,
+			"p95": 1
+		},
+		"small.matrix.paneFromPress": {
+			"p50": 1912,
+			"p95": 2756
+		},
+		"active.coldMs": {
+			"p50": 1163.841549,
+			"p95": 1248.058486
+		},
+		"active.warmMs": {
+			"p50": 146.96460700000011,
+			"p95": 148.47552799999994
+		},
+		"active.refreshMs": {
+			"p50": 915.3675039999998,
+			"p95": 1135.6757
+		},
+		"active.searchMs": {
+			"p50": 297.06762100000014,
+			"p95": 763.04817
+		},
+		"active.coldCommands": {
+			"p50": 6,
+			"p95": 6
+		},
+		"active.warmCommands": {
+			"p50": 1,
+			"p95": 1
+		},
+		"active.refreshCommands": {
+			"p50": 4,
+			"p95": 4
+		},
+		"active.warmRows": {
+			"p50": 0,
+			"p95": 0
+		},
+		"active.searchRows": {
+			"p50": 1,
+			"p95": 1
+		},
+		"active.warmBytes": {
+			"p50": 94,
+			"p95": 94
+		},
+		"active.searchBytes": {
+			"p50": 319,
+			"p95": 319
+		},
+		"active.searchCommands": {
+			"p50": 1,
+			"p95": 1
+		},
+		"active.editBytes": {
+			"p50": 472,
+			"p95": 472
+		},
+		"active.readerKiB": {
+			"p50": 149012,
+			"p95": 149780
+		},
+		"active.bdKiB": {
+			"p50": 177388,
+			"p95": 178764
+		},
+		"active.firstRowMs": {
+			"p50": 37.099999994039536,
+			"p95": 75.7999999821186
+		},
+		"active.inputMs": {
+			"p50": 50.29999998211861,
+			"p95": 79.40000000596046
+		},
+		"active.domRows": {
+			"p50": 25,
+			"p95": 25
+		},
+		"active.freshMs": {
+			"p50": 1704.3230989999865,
+			"p95": 1828.4692500000092
+		},
+		"active.contendedWriteMs": {
+			"p50": 292.7110990000074,
+			"p95": 371.7272079999966
+		},
+		"active.idleCommands20s": {
+			"p50": 1,
+			"p95": 1
+		},
+		"active.coldRows": {
+			"p50": 5200,
+			"p95": 5200
+		},
+		"active.refreshRows": {
+			"p50": 5200,
+			"p95": 5200
+		},
+		"active.coldBytes": {
+			"p50": 1492546,
+			"p95": 1492546
+		},
+		"active.refreshBytes": {
+			"p50": 1491397,
+			"p95": 1491397
+		},
+		"active.matrix.comesIntoSight": {
+			"p50": 1204,
+			"p95": 1275
+		},
+		"active.matrix.externalStatus": {
+			"p50": 1996,
+			"p95": 2018
+		},
+		"active.matrix.externalClose": {
+			"p50": 1966,
+			"p95": 2389
+		},
+		"active.matrix.externalReopen": {
+			"p50": 1858,
+			"p95": 2239
+		},
+		"active.matrix.externalCreate": {
+			"p50": 1746,
+			"p95": 2132
+		},
+		"active.matrix.threePanes": {
+			"p50": 2090,
+			"p95": 2243
+		},
+		"active.matrix.burst": {
+			"p50": 1955,
+			"p95": 2447
+		},
+		"active.matrix.burstAfter": {
+			"p50": 4624,
+			"p95": 5003
+		},
+		"active.matrix.paneClaim": {
+			"p50": 2505,
+			"p95": 3093
+		},
+		"active.matrix.paneClose": {
+			"p50": 1631,
+			"p95": 2369
+		},
+		"active.matrix.paneReopen": {
+			"p50": 1639,
+			"p95": 2272
+		},
+		"active.matrix.paneCreate": {
+			"p50": 1557,
+			"p95": 3546
+		},
+		"active.matrix.agentMidTurn": {
+			"p50": 2889,
+			"p95": 4079
+		},
+		"active.matrix.missedSignal": {
+			"p50": 14842,
+			"p95": 15621
+		},
+		"active.matrix.contendedWriteMs": {
+			"p50": 323,
+			"p95": 988
+		},
+		"active.matrix.idleCommands20s": {
+			"p50": 1,
+			"p95": 1
+		},
+		"active.matrix.paneFromPress": {
+			"p50": 2950,
+			"p95": 3828
+		},
+		"history.coldMs": {
+			"p50": 1724.1146580000002,
+			"p95": 1799.485412
+		},
+		"history.warmMs": {
+			"p50": 219.92743399999972,
+			"p95": 222.85812099999976
+		},
+		"history.refreshMs": {
+			"p50": 1328.8115189999999,
+			"p95": 1366.4592380000004
+		},
+		"history.searchMs": {
+			"p50": 1637.160774,
+			"p95": 1712.3597250000003
+		},
+		"history.coldCommands": {
+			"p50": 6,
+			"p95": 6
+		},
+		"history.warmCommands": {
+			"p50": 1,
+			"p95": 1
+		},
+		"history.refreshCommands": {
+			"p50": 4,
+			"p95": 4
+		},
+		"history.warmRows": {
+			"p50": 0,
+			"p95": 0
+		},
+		"history.searchRows": {
+			"p50": 1,
+			"p95": 1
+		},
+		"history.warmBytes": {
+			"p50": 94,
+			"p95": 94
+		},
+		"history.searchBytes": {
+			"p50": 363,
+			"p95": 363
+		},
+		"history.searchCommands": {
+			"p50": 1,
+			"p95": 1
+		},
+		"history.editBytes": {
+			"p50": 472,
+			"p95": 472
+		},
+		"history.readerKiB": {
+			"p50": 126600,
+			"p95": 127424
+		},
+		"history.bdKiB": {
+			"p50": 404148,
+			"p95": 407804
+		},
+		"history.firstRowMs": {
+			"p50": 138.80000001192093,
+			"p95": 145.69999998807907
+		},
+		"history.inputMs": {
+			"p50": 30.19999998807907,
+			"p95": 38.5
+		},
+		"history.domRows": {
+			"p50": 25,
+			"p95": 25
+		},
+		"history.coldRows": {
+			"p50": 200,
+			"p95": 200
+		},
+		"history.refreshRows": {
+			"p50": 200,
+			"p95": 200
+		},
+		"history.coldBytes": {
+			"p50": 58345,
+			"p95": 58345
+		},
+		"history.refreshBytes": {
+			"p50": 57196,
+			"p95": 57196
+		},
+		"wide.coldMs": {
+			"p50": 1206.87141,
+			"p95": 1410.833923
+		},
+		"wide.warmMs": {
+			"p50": 165.8197580000001,
+			"p95": 211.6155429999999
+		},
+		"wide.refreshMs": {
+			"p50": 888.3103020000001,
+			"p95": 893.9236879999999
+		},
+		"wide.searchMs": {
+			"p50": 227.77156200000036,
+			"p95": 236.61129200000005
+		},
+		"wide.coldCommands": {
+			"p50": 6,
+			"p95": 6
+		},
+		"wide.warmCommands": {
+			"p50": 1,
+			"p95": 1
+		},
+		"wide.refreshCommands": {
+			"p50": 4,
+			"p95": 4
+		},
+		"wide.warmRows": {
+			"p50": 0,
+			"p95": 0
+		},
+		"wide.searchRows": {
+			"p50": 1,
+			"p95": 1
+		},
+		"wide.warmBytes": {
+			"p50": 94,
+			"p95": 94
+		},
+		"wide.searchBytes": {
+			"p50": 606,
+			"p95": 606
+		},
+		"wide.searchCommands": {
+			"p50": 1,
+			"p95": 1
+		},
+		"wide.editBytes": {
+			"p50": 472,
+			"p95": 472
+		},
+		"wide.readerKiB": {
+			"p50": 140688,
+			"p95": 141732
+		},
+		"wide.bdKiB": {
+			"p50": 155372,
+			"p95": 157588
+		},
+		"wide.firstRowMs": {
+			"p50": 84.19999998807907,
+			"p95": 91.80000001192093
+		},
+		"wide.inputMs": {
+			"p50": 50.80000001192093,
+			"p95": 59.70000001788139
+		},
+		"wide.domRows": {
+			"p50": 25,
+			"p95": 25
+		},
+		"wide.coldRows": {
+			"p50": 1500,
+			"p95": 1500
+		},
+		"wide.refreshRows": {
+			"p50": 1500,
+			"p95": 1500
+		},
+		"wide.coldBytes": {
+			"p50": 860859,
+			"p95": 860859
+		},
+		"wide.refreshBytes": {
+			"p50": 859710,
+			"p95": 859710
+		},
+		"deep.coldMs": {
+			"p50": 918.260749,
+			"p95": 1056.301837
+		},
+		"deep.warmMs": {
+			"p50": 142.592764,
+			"p95": 294.61097900000004
+		},
+		"deep.refreshMs": {
+			"p50": 644.9612709999999,
+			"p95": 733.124069
+		},
+		"deep.searchMs": {
+			"p50": 143.63803000000007,
+			"p95": 151.16180699999995
+		},
+		"deep.coldCommands": {
+			"p50": 6,
+			"p95": 6
+		},
+		"deep.warmCommands": {
+			"p50": 1,
+			"p95": 1
+		},
+		"deep.refreshCommands": {
+			"p50": 4,
+			"p95": 4
+		},
+		"deep.warmRows": {
+			"p50": 0,
+			"p95": 0
+		},
+		"deep.searchRows": {
+			"p50": 1,
+			"p95": 1
+		},
+		"deep.warmBytes": {
+			"p50": 94,
+			"p95": 94
+		},
+		"deep.searchBytes": {
+			"p50": 605,
+			"p95": 605
+		},
+		"deep.searchCommands": {
+			"p50": 1,
+			"p95": 1
+		},
+		"deep.editBytes": {
+			"p50": 472,
+			"p95": 472
+		},
+		"deep.readerKiB": {
+			"p50": 126504,
+			"p95": 127240
+		},
+		"deep.bdKiB": {
+			"p50": 143856,
+			"p95": 144308
+		},
+		"deep.firstRowMs": {
+			"p50": 73.5,
+			"p95": 82.90000000596046
+		},
+		"deep.inputMs": {
+			"p50": 57.19999998807907,
+			"p95": 76.09999999403954
+		},
+		"deep.domRows": {
+			"p50": 25,
+			"p95": 25
+		},
+		"deep.coldRows": {
+			"p50": 128,
+			"p95": 128
+		},
+		"deep.refreshRows": {
+			"p50": 128,
+			"p95": 128
+		},
+		"deep.coldBytes": {
+			"p50": 74202,
+			"p95": 74202
+		},
+		"deep.refreshBytes": {
+			"p50": 73053,
+			"p95": 73053
+		},
+		"dense.coldMs": {
+			"p50": 1740.2093989999998,
+			"p95": 1802.0251590000003
+		},
+		"dense.warmMs": {
+			"p50": 186.37321999999995,
+			"p95": 198.01740599999994
+		},
+		"dense.refreshMs": {
+			"p50": 1428.99125,
+			"p95": 2030.249813
+		},
+		"dense.searchMs": {
+			"p50": 226.9786320000003,
+			"p95": 242.26603499999965
+		},
+		"dense.coldCommands": {
+			"p50": 6,
+			"p95": 6
+		},
+		"dense.warmCommands": {
+			"p50": 1,
+			"p95": 1
+		},
+		"dense.refreshCommands": {
+			"p50": 4,
+			"p95": 4
+		},
+		"dense.warmRows": {
+			"p50": 0,
+			"p95": 0
+		},
+		"dense.searchRows": {
+			"p50": 1,
+			"p95": 1
+		},
+		"dense.warmBytes": {
+			"p50": 94,
+			"p95": 94
+		},
+		"dense.searchBytes": {
+			"p50": 2597,
+			"p95": 2597
+		},
+		"dense.searchCommands": {
+			"p50": 1,
+			"p95": 1
+		},
+		"dense.editBytes": {
+			"p50": 472,
+			"p95": 472
+		},
+		"dense.readerKiB": {
+			"p50": 140104,
+			"p95": 140320
+		},
+		"dense.bdKiB": {
+			"p50": 157696,
+			"p95": 160828
+		},
+		"dense.firstRowMs": {
+			"p50": 83.09999999403954,
+			"p95": 93.2999999821186
+		},
+		"dense.inputMs": {
+			"p50": 22.900000005960464,
+			"p95": 48.60000002384186
+		},
+		"dense.domRows": {
+			"p50": 25,
+			"p95": 25
+		},
+		"dense.coldRows": {
+			"p50": 599,
+			"p95": 599
+		},
+		"dense.refreshRows": {
+			"p50": 599,
+			"p95": 599
+		},
+		"dense.coldBytes": {
+			"p50": 906701,
+			"p95": 906701
+		},
+		"dense.refreshBytes": {
+			"p50": 905552,
+			"p95": 905552
+		},
+		"epics.coldMs": {
+			"p50": 1709.364131,
+			"p95": 2044.6637930000002
+		},
+		"epics.warmMs": {
+			"p50": 174.5854949999998,
+			"p95": 201.01354300000003
+		},
+		"epics.refreshMs": {
+			"p50": 1087.5388750000002,
+			"p95": 1254.094923
+		},
+		"epics.searchMs": {
+			"p50": 217.97863800000005,
+			"p95": 223.36819100000048
+		},
+		"epics.coldCommands": {
+			"p50": 8,
+			"p95": 8
+		},
+		"epics.warmCommands": {
+			"p50": 1,
+			"p95": 1
+		},
+		"epics.refreshCommands": {
+			"p50": 5,
+			"p95": 5
+		},
+		"epics.warmRows": {
+			"p50": 0,
+			"p95": 0
+		},
+		"epics.searchRows": {
+			"p50": 1,
+			"p95": 1
+		},
+		"epics.warmBytes": {
+			"p50": 94,
+			"p95": 94
+		},
+		"epics.searchBytes": {
+			"p50": 362,
+			"p95": 362
+		},
+		"epics.searchCommands": {
+			"p50": 1,
+			"p95": 1
+		},
+		"epics.editBytes": {
+			"p50": 480,
+			"p95": 480
+		},
+		"epics.readerKiB": {
+			"p50": 139956,
+			"p95": 140196
+		},
+		"epics.bdKiB": {
+			"p50": 145532,
+			"p95": 146980
+		},
+		"epics.firstRowMs": {
+			"p50": 37.30000001192093,
+			"p95": 87.10000002384186
+		},
+		"epics.inputMs": {
+			"p50": 49,
+			"p95": 62.79999998211861
+		},
+		"epics.domRows": {
+			"p50": 25,
+			"p95": 25
+		},
+		"epics.coldRows": {
+			"p50": 1080,
+			"p95": 1080
+		},
+		"epics.refreshRows": {
+			"p50": 1080,
+			"p95": 1080
+		},
+		"epics.coldBytes": {
+			"p50": 597862,
+			"p95": 597862
+		},
+		"epics.refreshBytes": {
+			"p50": 598863,
+			"p95": 598863
+		}
+	}
+}

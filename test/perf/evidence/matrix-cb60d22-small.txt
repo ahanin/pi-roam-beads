@@ -1,0 +1,195 @@
+{"fixture":"small","metric":"comesIntoSight","value":849}
+{"fixture":"small","metric":"comesIntoSight","value":850}
+{"fixture":"small","metric":"comesIntoSight","value":1036}
+{"fixture":"small","metric":"comesIntoSight","value":862}
+{"fixture":"small","metric":"comesIntoSight","value":847}
+{"fixture":"small","metric":"idleCommands20s","value":1}
+small idle commands, 3 panes: [ '--readonly --sandbox vc status --json' ]
+{"fixture":"small","metric":"contendedWriteMs","value":240}
+{"fixture":"small","metric":"externalStatus","value":1270}
+{"fixture":"small","metric":"contendedWriteMs","value":504}
+{"fixture":"small","metric":"externalClose","value":1636}
+{"fixture":"small","metric":"contendedWriteMs","value":367}
+{"fixture":"small","metric":"externalReopen","value":1512}
+{"fixture":"small","metric":"contendedWriteMs","value":394}
+{"fixture":"small","metric":"externalCreate","value":1569}
+{"fixture":"small","metric":"contendedWriteMs","value":248}
+{"fixture":"small","metric":"threePanes","value":1625}
+{"fixture":"small","metric":"contendedWriteMs","value":248}
+{"fixture":"small","metric":"threePanes","value":1748}
+{"fixture":"small","metric":"contendedWriteMs","value":241}
+{"fixture":"small","metric":"externalStatus","value":1786}
+{"fixture":"small","metric":"contendedWriteMs","value":269}
+{"fixture":"small","metric":"externalClose","value":1706}
+{"fixture":"small","metric":"contendedWriteMs","value":357}
+{"fixture":"small","metric":"externalReopen","value":1658}
+{"fixture":"small","metric":"contendedWriteMs","value":385}
+{"fixture":"small","metric":"externalCreate","value":1643}
+{"fixture":"small","metric":"contendedWriteMs","value":247}
+{"fixture":"small","metric":"threePanes","value":1890}
+{"fixture":"small","metric":"contendedWriteMs","value":370}
+{"fixture":"small","metric":"threePanes","value":1420}
+{"fixture":"small","metric":"contendedWriteMs","value":243}
+{"fixture":"small","metric":"externalStatus","value":1743}
+{"fixture":"small","metric":"contendedWriteMs","value":277}
+{"fixture":"small","metric":"externalClose","value":1748}
+{"fixture":"small","metric":"contendedWriteMs","value":364}
+{"fixture":"small","metric":"externalReopen","value":1654}
+{"fixture":"small","metric":"contendedWriteMs","value":388}
+{"fixture":"small","metric":"externalCreate","value":1605}
+{"fixture":"small","metric":"contendedWriteMs","value":241}
+{"fixture":"small","metric":"threePanes","value":1677}
+{"fixture":"small","metric":"contendedWriteMs","value":242}
+{"fixture":"small","metric":"threePanes","value":1740}
+{"fixture":"small","metric":"contendedWriteMs","value":247}
+{"fixture":"small","metric":"externalStatus","value":1776}
+{"fixture":"small","metric":"contendedWriteMs","value":288}
+{"fixture":"small","metric":"externalClose","value":1704}
+{"fixture":"small","metric":"contendedWriteMs","value":350}
+{"fixture":"small","metric":"externalReopen","value":1643}
+{"fixture":"small","metric":"contendedWriteMs","value":571}
+{"fixture":"small","metric":"externalCreate","value":1547}
+{"fixture":"small","metric":"contendedWriteMs","value":252}
+{"fixture":"small","metric":"threePanes","value":1621}
+{"fixture":"small","metric":"contendedWriteMs","value":249}
+{"fixture":"small","metric":"threePanes","value":1777}
+{"fixture":"small","metric":"contendedWriteMs","value":248}
+{"fixture":"small","metric":"externalStatus","value":1740}
+{"fixture":"small","metric":"contendedWriteMs","value":282}
+{"fixture":"small","metric":"externalClose","value":1690}
+{"fixture":"small","metric":"contendedWriteMs","value":347}
+{"fixture":"small","metric":"externalReopen","value":1702}
+{"fixture":"small","metric":"contendedWriteMs","value":395}
+{"fixture":"small","metric":"externalCreate","value":1570}
+{"fixture":"small","metric":"contendedWriteMs","value":261}
+{"fixture":"small","metric":"threePanes","value":1658}
+{"fixture":"small","metric":"contendedWriteMs","value":253}
+{"fixture":"small","metric":"threePanes","value":1770}
+{"fixture":"small","metric":"contendedWriteMs","value":253}
+{"fixture":"small","metric":"contendedWriteMs","value":242}
+{"fixture":"small","metric":"contendedWriteMs","value":250}
+{"fixture":"small","metric":"contendedWriteMs","value":258}
+{"fixture":"small","metric":"contendedWriteMs","value":328}
+{"fixture":"small","metric":"contendedWriteMs","value":303}
+{"fixture":"small","metric":"contendedWriteMs","value":543}
+{"fixture":"small","metric":"burst","value":1804}
+{"fixture":"small","metric":"contendedWriteMs","value":356}
+{"fixture":"small","metric":"burstAfter","value":1061}
+{"fixture":"small","metric":"contendedWriteMs","value":259}
+{"fixture":"small","metric":"contendedWriteMs","value":249}
+{"fixture":"small","metric":"contendedWriteMs","value":256}
+{"fixture":"small","metric":"contendedWriteMs","value":284}
+{"fixture":"small","metric":"contendedWriteMs","value":307}
+{"fixture":"small","metric":"contendedWriteMs","value":327}
+{"fixture":"small","metric":"contendedWriteMs","value":297}
+{"fixture":"small","metric":"burst","value":2019}
+{"fixture":"small","metric":"contendedWriteMs","value":353}
+{"fixture":"small","metric":"burstAfter","value":1234}
+{"fixture":"small","metric":"contendedWriteMs","value":262}
+{"fixture":"small","metric":"contendedWriteMs","value":284}
+{"fixture":"small","metric":"contendedWriteMs","value":306}
+{"fixture":"small","metric":"contendedWriteMs","value":325}
+{"fixture":"small","metric":"contendedWriteMs","value":337}
+{"fixture":"small","metric":"contendedWriteMs","value":354}
+{"fixture":"small","metric":"contendedWriteMs","value":304}
+{"fixture":"small","metric":"burst","value":1722}
+{"fixture":"small","metric":"contendedWriteMs","value":357}
+{"fixture":"small","metric":"burstAfter","value":1598}
+{"fixture":"small","metric":"contendedWriteMs","value":257}
+{"fixture":"small","metric":"contendedWriteMs","value":261}
+{"fixture":"small","metric":"contendedWriteMs","value":305}
+{"fixture":"small","metric":"contendedWriteMs","value":255}
+{"fixture":"small","metric":"contendedWriteMs","value":300}
+{"fixture":"small","metric":"contendedWriteMs","value":283}
+{"fixture":"small","metric":"contendedWriteMs","value":296}
+{"fixture":"small","metric":"burst","value":1218}
+{"fixture":"small","metric":"contendedWriteMs","value":354}
+{"fixture":"small","metric":"burstAfter","value":1121}
+{"fixture":"small","metric":"contendedWriteMs","value":259}
+{"fixture":"small","metric":"contendedWriteMs","value":253}
+{"fixture":"small","metric":"contendedWriteMs","value":252}
+{"fixture":"small","metric":"contendedWriteMs","value":331}
+{"fixture":"small","metric":"contendedWriteMs","value":302}
+{"fixture":"small","metric":"contendedWriteMs","value":278}
+{"fixture":"small","metric":"contendedWriteMs","value":287}
+{"fixture":"small","metric":"burst","value":1645}
+{"fixture":"small","metric":"contendedWriteMs","value":458}
+{"fixture":"small","metric":"burstAfter","value":916}
+{"fixture":"small","metric":"paneClaim","value":1104}
+{"fixture":"small","metric":"paneFromPress","value":1736}
+{"fixture":"small","metric":"paneClose","value":823}
+{"fixture":"small","metric":"paneFromPress","value":1712}
+{"fixture":"small","metric":"paneReopen","value":1670}
+{"fixture":"small","metric":"paneFromPress","value":2274}
+{"fixture":"small","metric":"paneClaim","value":1234}
+{"fixture":"small","metric":"paneFromPress","value":1753}
+{"fixture":"small","metric":"paneClose","value":1688}
+{"fixture":"small","metric":"paneFromPress","value":3031}
+{"fixture":"small","metric":"paneReopen","value":1097}
+{"fixture":"small","metric":"paneFromPress","value":1691}
+{"fixture":"small","metric":"paneClaim","value":1281}
+{"fixture":"small","metric":"paneFromPress","value":1842}
+{"fixture":"small","metric":"paneClose","value":1060}
+{"fixture":"small","metric":"paneFromPress","value":1598}
+{"fixture":"small","metric":"paneReopen","value":1407}
+{"fixture":"small","metric":"paneFromPress","value":2000}
+{"fixture":"small","metric":"paneClaim","value":1493}
+{"fixture":"small","metric":"paneFromPress","value":2009}
+{"fixture":"small","metric":"paneClose","value":1253}
+{"fixture":"small","metric":"paneFromPress","value":1947}
+{"fixture":"small","metric":"paneReopen","value":940}
+{"fixture":"small","metric":"paneFromPress","value":1858}
+{"fixture":"small","metric":"paneClaim","value":907}
+{"fixture":"small","metric":"paneFromPress","value":1460}
+{"fixture":"small","metric":"paneClose","value":1310}
+{"fixture":"small","metric":"paneFromPress","value":1875}
+{"fixture":"small","metric":"paneReopen","value":1058}
+{"fixture":"small","metric":"paneFromPress","value":1657}
+{"fixture":"small","metric":"paneCreate","value":1232}
+{"fixture":"small","metric":"paneFromPress","value":2607}
+{"fixture":"small","metric":"paneCreate","value":1130}
+{"fixture":"small","metric":"paneFromPress","value":1835}
+{"fixture":"small","metric":"paneCreate","value":1456}
+{"fixture":"small","metric":"paneFromPress","value":2106}
+{"fixture":"small","metric":"paneCreate","value":1488}
+{"fixture":"small","metric":"paneFromPress","value":2165}
+{"fixture":"small","metric":"paneCreate","value":1045}
+{"fixture":"small","metric":"paneFromPress","value":1687}
+{"fixture":"small","metric":"contendedWriteMs","value":288}
+{"fixture":"small","metric":"missedSignal","value":13534}
+{"fixture":"small","metric":"contendedWriteMs","value":287}
+{"fixture":"small","metric":"missedSignal","value":14725}
+{"fixture":"small","metric":"contendedWriteMs","value":275}
+{"fixture":"small","metric":"missedSignal","value":14682}
+{"fixture":"small","metric":"contendedWriteMs","value":268}
+{"fixture":"small","metric":"missedSignal","value":14186}
+{"fixture":"small","metric":"contendedWriteMs","value":373}
+{"fixture":"small","metric":"missedSignal","value":14180}
+{"fixture":"small","metric":"agentMidTurn","value":1414}
+{"fixture":"small","metric":"agentMidTurn","value":1854}
+{"fixture":"small","metric":"agentMidTurn","value":1646}
+{"fixture":"small","metric":"agentMidTurn","value":2686}
+{"fixture":"small","metric":"agentMidTurn","value":1565}
+small
+┌──────────────────┬────┬───────┬───────┐
+│ (index)          │ n  │ p50   │ p95   │
+├──────────────────┼────┼───────┼───────┤
+│ comesIntoSight   │ 5  │ 850   │ 1036  │
+│ idleCommands20s  │ 1  │ 1     │ 1     │
+│ contendedWriteMs │ 75 │ 287   │ 458   │
+│ externalStatus   │ 5  │ 1743  │ 1786  │
+│ externalClose    │ 5  │ 1704  │ 1748  │
+│ externalReopen   │ 5  │ 1654  │ 1702  │
+│ externalCreate   │ 5  │ 1570  │ 1643  │
+│ threePanes       │ 10 │ 1677  │ 1890  │
+│ burst            │ 5  │ 1722  │ 2019  │
+│ burstAfter       │ 5  │ 1121  │ 1598  │
+│ paneClaim        │ 5  │ 1234  │ 1493  │
+│ paneFromPress    │ 20 │ 1842  │ 2607  │
+│ paneClose        │ 5  │ 1253  │ 1688  │
+│ paneReopen       │ 5  │ 1097  │ 1670  │
+│ paneCreate       │ 5  │ 1232  │ 1488  │
+│ missedSignal     │ 5  │ 14186 │ 14725 │
+│ agentMidTurn     │ 5  │ 1646  │ 2686  │
+└──────────────────┴────┴───────┴───────┘
+Freshness budgets passed
