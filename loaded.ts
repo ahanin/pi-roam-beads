@@ -71,7 +71,9 @@ export function usePages(what: string, ask: (cursor: string | undefined, ctx: Co
 			};
 		}
 		// Read again: what left these pages is looked for no more. Another question's answers are left alone.
-		const before = have.current?.base.startsWith(`${what}\n`) ? have.current.issues.map((issue) => issue.id) : undefined;
+		const before = have.current?.base.startsWith(`${what}\n`)
+			? have.current.issues.map((issue) => issue.id)
+			: undefined;
 		have.current = read;
 		return { what, pages, read, before };
 	});
