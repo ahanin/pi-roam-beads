@@ -163,7 +163,7 @@ To run your checkout, `pi-roam plugin install <its folder>`, and **Apply** on th
 | `editing.ts`, `relations.ts` | making, editing, relating and deleting issues; relations as people read them |
 | `sharing.ts`, `git.ts`, `address.ts` | setting up, sharing and syncing: the rules, git, addresses |
 | `settings.ts` | the switch that turns changes off |
-| `reader.ts` | the one reader of each database: when to read again |
+| `reader.ts`, `signal.ts`, `delta.ts` | the one reader of each database: when to read again, and what a pane is sent |
 | `live.ts`, `live-object.ts` | what runs in a project and how it stands with its remote, told to every page |
 | `looker.ts`, `patches.ts` | one look at a time, and your own changes shown before a read has them |
 | `tree.ts`, `now.ts`, `filter.ts`, `order.ts` | the tree, what the Now page shows, finding, and the order of work, with no I/O |

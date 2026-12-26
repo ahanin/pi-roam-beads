@@ -23,7 +23,7 @@ const source = (folder = "/a", database: string | undefined = "/a/db"): Source =
 	machine: "m",
 	folder,
 	database: async () => database,
-	commit: async () => {
+	state: async () => {
 		looks++;
 		return commit;
 	},

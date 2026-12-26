@@ -56,8 +56,8 @@ export default defineFacet((host) => {
 	const projects = new Projects();
 	/** The remotes being asked now, by place: who asks meanwhile shares the answer. */
 	const asking = new Map<string, Promise<void>>();
-	/** The commit each database was last seen at, whose changes were counted. */
-	const commits = new Map<string, string | undefined>();
+	/** The state each database was last seen in, whose changes were counted. */
+	const states = new Map<string, string | undefined>();
 	serveLive(host, projects);
 	serveSettings(host);
 	serveViews(host);
@@ -186,12 +186,12 @@ export default defineFacet((host) => {
 					if (known === undefined && !(await installed(env, folder, ctx))) return { kind: "missing" };
 					const looked = await reader.read(sourceOf(env, at.machine, folder, signals), fresh ?? false, ctx);
 					if (looked === undefined) return { kind: "none" };
-					const { snapshot, database, commit } = looked;
+					const { snapshot, database, state } = looked;
 					const place = { machine: at.machine, folder };
 					projects.belongs(place, database);
 					const seen = `${at.machine}\n${database}`;
-					if (!commits.has(seen) || commits.get(seen) !== commit || fresh) {
-						commits.set(seen, commit);
+					if (!states.has(seen) || states.get(seen) !== state || fresh) {
+						states.set(seen, state);
 						// The database lies in bd's folder in the project.
 						const root = parentOf(parentOf(database));
 						projects.update(place, { unfinished: await unfinishedIn(env, root, ctx) });
@@ -203,7 +203,7 @@ export default defineFacet((host) => {
 				changed: async ({ at }, ctx) => {
 					const { env, folder } = await placed(at, ctx);
 					const database = await reader.databaseOf(sourceOf(env, at.machine, folder, signals), false, ctx);
-					return { signal: database === undefined ? "" : await signals.of(env, at.machine, database, ctx) };
+					return { signal: database === undefined ? "" : await signals.of(env, at.machine, database) };
 				},
 				show: async ({ at, id }, ctx) => {
 					const { env, folder } = await placed(at, ctx);
@@ -351,9 +351,9 @@ const sourceOf = (env: ExecutionEnv, machine: string, folder: string, signals: S
 	machine,
 	folder,
 	database: (context) => databaseOf(env, folder, context),
-	commit: async (context, database) => {
+	state: async (context, database) => {
 		const commit = await commitOf(env, folder, context);
-		return commit === undefined ? undefined : `${commit} ${await signals.of(env, machine, database, context)}`;
+		return commit === undefined ? undefined : `${commit} ${await signals.of(env, machine, database)}`;
 	},
 	list: (context) => listIssues(env, folder, context),
 });

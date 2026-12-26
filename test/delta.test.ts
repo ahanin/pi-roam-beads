@@ -19,7 +19,7 @@ it("sends what changed since the version a pane has, and applies to the same iss
 		machine: "m",
 		folder: "/a",
 		database: async () => "/a/db",
-		commit: async () => `${commit}`,
+		state: async () => `${commit}`,
 		list: async () => ({ issues, cut: false }),
 	};
 	const look = async () => {

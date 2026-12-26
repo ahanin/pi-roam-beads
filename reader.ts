@@ -1,5 +1,5 @@
-// The one reader of each database, however many panes show it. A look costs one small command (the last commit) and the
-// list is read again only when that changed, when a person asks (`fresh`), or after `FULL_MS`: a project may have bd commit
+// The one reader of each database, however many panes show it. A look costs one small command (the database's state) and
+// the list is read again only when that changed, when a person asks (`fresh`), or after `FULL_MS`: a project may have bd commit
 // later than it writes, and time alone makes a deferred issue ready. Looks at one database wait for each other, and one
 // that waited takes what the look before it found.
 import { type Context, uuidv7 } from "@earendil-works/pi-roam/v1";
@@ -19,7 +19,7 @@ export type Source = {
 	readonly folder: string;
 	readonly database: (context: Context) => Promise<string | undefined>;
 	/** Names the state of `database`; none where it can't be told, so the list is read again. */
-	readonly commit: (context: Context, database: string) => Promise<string | undefined>;
+	readonly state: (context: Context, database: string) => Promise<string | undefined>;
 	readonly list: (context: Context) => Promise<Listed>;
 };
 
@@ -32,13 +32,13 @@ export type Snapshot = Listed & {
 	readonly history: readonly Step[];
 };
 
-/** A look's answer: the snapshot, and the database's last commit then, which changes with every write, a comment's too. */
-export type Look = { readonly snapshot: Snapshot; readonly database: string; readonly commit: string | undefined };
+/** A look's answer: the snapshot, and the database's state then (`Source.state`). */
+export type Look = { readonly snapshot: Snapshot; readonly database: string; readonly state: string | undefined };
 
 /** One database: its last snapshot, when it was read and looked at (the look's start), and the last look in line. */
 type Entry = {
 	snapshot: Snapshot | undefined;
-	commit: string | undefined;
+	state: string | undefined;
 	readAt: number;
 	lookedAt: number;
 	line: Promise<unknown>;
@@ -60,7 +60,7 @@ export class Reader {
 		if (database === undefined) return undefined;
 		const entry = remember(this.#entries, `${source.machine}\n${database}`, () => ({
 			snapshot: undefined,
-			commit: undefined,
+			state: undefined,
 			readAt: 0,
 			lookedAt: 0,
 			line: Promise.resolve(),
@@ -69,7 +69,7 @@ export class Reader {
 		const look = entry.line.catch(() => {}).then(() => this.#look(entry, source, database, fresh, asked, context));
 		entry.line = look;
 		const snapshot = await look;
-		return { snapshot, database, commit: entry.commit };
+		return { snapshot, database, state: entry.state };
 	}
 
 	async #look(
@@ -85,8 +85,8 @@ export class Reader {
 		if (entry.snapshot !== undefined && (fresh ? entry.readAt : entry.lookedAt) > asked) return entry.snapshot;
 		const started = this.#now();
 		// Before the list: a write while the list is read then shows as a change at the next look.
-		const commit = await source.commit(context, database);
-		const stands = commit !== undefined && commit === entry.commit && started - entry.readAt < FULL_MS;
+		const state = await source.state(context, database);
+		const stands = state !== undefined && state === entry.state && started - entry.readAt < FULL_MS;
 		if (entry.snapshot === undefined || fresh || !stands) {
 			const listed = await source.list(context);
 			// The same issues keep their version, so no page is sent them again.
@@ -98,7 +98,7 @@ export class Reader {
 						: [...had.history, stepFrom(had.version, had.issues, listed.issues)].slice(-HISTORY_MAX);
 				entry.snapshot = { ...listed, version: uuidv7(), history };
 			}
-			entry.commit = commit;
+			entry.state = state;
 			entry.readAt = started;
 		}
 		entry.lookedAt = started;

@@ -46,7 +46,7 @@ export async function measure(fixture: Fixture, folder: string, rep: number) {
 		machine: "local",
 		folder,
 		database: (c) => databaseOf(env, folder, c),
-		commit: (c) => commitOf(env, folder, c),
+		state: (c) => commitOf(env, folder, c),
 		list: (c) => listIssues(env, folder, c),
 	};
 

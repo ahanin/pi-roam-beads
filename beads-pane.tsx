@@ -134,9 +134,9 @@ function Issues({
 		} else if (read.kind !== "same") last.current = read;
 		return last.current!;
 	});
-	const { value, error, look, refresh } = looks;
+	const { value, error, look, changed, refresh } = looks;
 	useTurnEnd(session, conversation, look);
-	useSignal(pane, (ctx) => beads.changed({ at: location }, ctx), look);
+	useSignal(pane, (ctx) => beads.changed({ at: location }, ctx), changed, value?.kind === "issues");
 	const { value: me } = useRead("me", (ctx) => beads.me({}, ctx), looks.at ?? 0);
 	const acting = useActing(beads, location, me, look);
 	const { patches } = acting;

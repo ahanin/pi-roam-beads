@@ -1,5 +1,5 @@
 // What the pane reads and when. The issues: as the pane opens, at each end of the agent's turn, on Refresh, after a change,
-// as the pane comes into sight, and every `SEEN_MS` while it is there, or `UNSEEN_MS` while it isn't, for the count on its
+// as the pane comes into sight, when the change signal asked every `SIGNAL_MS` differs, and every `SEEN_MS` while it is there, or `UNSEEN_MS` while it isn't, for the count on its
 // tab. A failed read keeps the last answer beside its error, and what is shown says how old it is once that matters.
 import { BACKGROUND_CONTEXT, type Context, type SessionId, withAbortSignal } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
@@ -72,6 +72,8 @@ export type Looks<T> = Read<T> & {
 	readonly since: number | undefined;
 	/** Looks now, or right after the look under way. */
 	readonly look: () => void;
+	/** Looks after the look under way and a rest as long as it took, so steady writes don't keep bd busy. */
+	readonly changed: () => void;
 	/** As `look`, reading everything again. */
 	readonly refresh: () => void;
 };
@@ -85,14 +87,18 @@ export function useLooks<T>(
 	const [read, setRead] = useState<Read<T>>({});
 	const [since, setSince] = useState<number>();
 	const last = useRef({ started: 0, took: 0 });
+	const looking = useRef(false);
+	const owed = useRef<ReturnType<typeof setTimeout>>(undefined);
 	const life = useRef<AbortController>(undefined);
 	const once = useEffectEvent(async (fresh: boolean) => {
 		const signal = life.current?.signal;
 		if (signal === undefined || signal.aborted) return;
 		const started = Date.now();
 		setSince(started);
+		looking.current = true;
 		const result = await action.overlap((ctx) => load(fresh, withAbortSignal(signal, ctx)));
 		last.current = { started, took: Date.now() - started };
+		looking.current = false;
 		if (signal.aborted) return;
 		setSince(undefined);
 		if (result.kind === "done") setRead({ value: result.value, at: started });
@@ -105,6 +111,18 @@ export function useLooks<T>(
 		const pause = Math.max(inSight() ? SEEN_MS : UNSEEN_MS, REST * took);
 		if (Date.now() - started - took >= pause) looker.tick();
 	});
+	const rest = useEffectEvent(() => {
+		const { started, took } = last.current;
+		const wait = looking.current ? SIGNAL_MS : started + 2 * took - Date.now();
+		owed.current = setTimeout(
+			() => {
+				owed.current = undefined;
+				if (looking.current) rest();
+				else looker.ask();
+			},
+			Math.max(0, wait),
+		);
+	});
 	useEffect(() => {
 		const controller = new AbortController();
 		life.current = controller;
@@ -112,6 +130,8 @@ export function useLooks<T>(
 		const timer = setInterval(() => tick(), 1_000);
 		return () => {
 			clearInterval(timer);
+			clearTimeout(owed.current);
+			owed.current = undefined;
 			controller.abort();
 		};
 	}, [looker]);
@@ -119,7 +139,15 @@ export function useLooks<T>(
 		if (Date.now() - last.current.started > 2_000) looker.ask();
 	});
 	return useMemo(
-		() => ({ ...read, since, look: () => looker.ask(), refresh: () => looker.ask(true) }),
+		() => ({
+			...read,
+			since,
+			look: () => looker.ask(),
+			changed: () => {
+				if (owed.current === undefined) rest();
+			},
+			refresh: () => looker.ask(true),
+		}),
 		[read, since, looker],
 	);
 }
@@ -132,11 +160,13 @@ export function useSignal(
 	element: RefObject<HTMLElement | null>,
 	signal: (ctx: Context) => Promise<{ readonly signal: string }>,
 	changed: () => void,
+	/** Whether there is anything to watch: without a database each question would start bd. */
+	watching: boolean,
 ): void {
 	const last = useRef("");
 	// Not an action: that renders the pane at the start and end of every call.
 	const ask = useEffectEvent(async (life: AbortSignal) => {
-		if (document.visibilityState !== "visible" || element.current?.checkVisibility() !== true) return;
+		if (!watching || document.visibilityState !== "visible" || element.current?.checkVisibility() !== true) return;
 		const answer = await signal(withAbortSignal(life, BACKGROUND_CONTEXT)).catch(() => undefined);
 		if (life.aborted || answer === undefined || answer.signal === last.current) return;
 		last.current = answer.signal;
