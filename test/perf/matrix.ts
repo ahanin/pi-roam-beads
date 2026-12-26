@@ -72,7 +72,7 @@ const drive = (browser: Browser) => ({
 });
 type Driven = ReturnType<typeof drive>;
 
-export type Result = { readonly samples: Record<string, number[]>; readonly errors: string[] };
+export type Samples = Record<string, number[]>;
 
 type State = {
 	/** Whether the subject is in progress. */
@@ -83,17 +83,12 @@ type State = {
 	readonly next?: string;
 };
 
-export async function matrix(fixture: Fixture, reps: number, parts: readonly string[] = SCENARIOS): Promise<Result> {
+export async function matrix(fixture: Fixture, reps: number, parts: readonly string[] = SCENARIOS): Promise<Samples> {
 	const bd = execFileSync("which", ["bd"], { encoding: "utf8" }).trim();
 	const run = promisify(execFile);
 	const sandbox = mkdtempSync(join(tmpdir(), "pi-matrix-"));
 	const original = process.env.PATH;
-	const samples: Record<string, number[]> = {};
-	const errors: string[] = [];
-	const fail = (error: string) => {
-		if (!errors.includes(error)) errors.push(error);
-		console.error(error);
-	};
+	const samples: Samples = {};
 	const sample = (name: string, value: number) => {
 		samples[name] ??= [];
 		samples[name].push(value);
@@ -183,9 +178,9 @@ echo "$*" >> "${log}"
 				return browser;
 			};
 
-			/** Whether `browser` shows `want`; `cut`: all but the progress, which lacks the closed issues. */
+			/** Whether `browser` shows `want`. */
 			const shows = (browser: Driven, want: State) =>
-				browser.evaluate<"yes" | "cut" | "no">(
+				browser.evaluate<boolean>(
 					`(() => {
 						const text = (selector) => {
 							const found = document.querySelector(selector);
@@ -196,20 +191,13 @@ echo "$*" >> "${log}"
 							${want.working ? "subject?.checkVisibility() === true" : "subject === null"} &&
 							${want.next === undefined ? "true" : `text('[data-beads-next="${want.next}"]') !== ""`};
 						const progress = text('[data-beads-issue="${epic}"]');
-						if (!status) return "no";
-						if (/\\b${want.closed}\\/${want.total}\\b/.test(progress)) return "yes";
-						return ${want.closed > 0} && /\\b0\\/${want.total - want.closed}\\b/.test(progress) ? "cut" : "no";
+						return status && /\\b${want.closed}\\/${want.total}\\b/.test(progress);
 					})()`,
 				);
 			/** Milliseconds from `start` until every one of `browsers` shows `want`. */
 			const until = async (start: number, want: State, ...seeing: Driven[]) => {
 				for (const browser of seeing)
-					for (let seen = await shows(browser, want); seen !== "yes"; seen = await shows(browser, want)) {
-						// Past the pane's cap the closed issues are left out, so no time would make the count right.
-						if (seen === "cut" && fixture === "active") {
-							fail("active: progress leaves out closed issues past the pane's 5,000 cap");
-							break;
-						}
+					while (!(await shows(browser, want))) {
 						if (performance.now() - start > GIVES_UP_MS)
 							throw Error(
 								`Stale pane, wanted ${JSON.stringify(want)}: ${(await browser.text("[data-beads-pane]")).slice(0, 1_500)}`,
@@ -248,7 +236,7 @@ echo "$*" >> "${log}"
 				await command(...status(after.working ? "in_progress" : "open"));
 				// Long enough for a pane in sight to have shown it.
 				await sleep(4_000);
-				if ((await shows(observer, before)) === "no") throw Error("A hidden pane kept reading");
+				if (!(await shows(observer, before))) throw Error("A hidden pane kept reading");
 				const start = performance.now();
 				await observer.evaluate(
 					`(delete document.visibilityState, document.dispatchEvent(new Event("visibilitychange")))`,
@@ -327,15 +315,7 @@ echo "$*" >> "${log}"
 			for (let i = 0; i < reps && parts.includes("pane"); i++) {
 				await press("paneClaim", "claim", at(true));
 				await press("paneClose", "close", at(false, 1));
-				// Past its cap the pane drops the issue it just closed, and Reopen with it.
-				const offered = () =>
-					actor.evaluate<boolean>(`document.querySelector('${detail} [data-beads-act="reopen"]') !== null`);
-				await sleep(3_000);
-				if (fixture === "active" && !(await offered())) {
-					fail("active: a pane can't reopen what it closed, the issue is past the 5,000 cap");
-					await command("reopen", subject);
-					await until(performance.now(), at(false), observer);
-				} else await press("paneReopen", "reopen", at(false));
+				await press("paneReopen", "reopen", at(false));
 			}
 			if (parts.includes("pane")) await actor.open(`${page.origin}${path.replace("?", `/${epic}?`)}`);
 			for (let i = 0; i < reps && parts.includes("pane"); i++) {
@@ -395,11 +375,11 @@ echo "$*" >> "${log}"
 		process.env.PATH = original;
 		rmSync(sandbox, { recursive: true, force: true });
 	}
-	return { samples, errors };
+	return samples;
 }
 
 /** Each scenario's p50 and p95 against its ceilings. */
-export function judge(fixture: Fixture, samples: Result["samples"]) {
+export function judge(fixture: Fixture, samples: Samples) {
 	const errors: string[] = [];
 	const table: Record<string, { n: number; p50: number; p95: number }> = {};
 	for (const [name, values] of Object.entries(samples)) {
@@ -428,11 +408,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	const errors: string[] = [];
 	for (const fixture of ["small", "active"] as const) {
 		if (process.env.FIXTURE && process.env.FIXTURE !== fixture) continue;
-		const result = await matrix(fixture, reps, parts);
-		const judged = judge(fixture, result.samples);
+		const judged = judge(fixture, await matrix(fixture, reps, parts));
 		console.error(fixture);
 		console.table(judged.table);
-		errors.push(...result.errors, ...judged.errors);
+		errors.push(...judged.errors);
 	}
 	// Exits, so a wait given up on can't keep the run alive.
 	if (errors.length) {
