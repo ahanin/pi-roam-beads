@@ -291,13 +291,8 @@ export function FindPage({
 						data-short=""
 						items={listed}
 						keyOf={issueKey}
-						row={(issue, at) => (
-							<li
-								aria-posinset={at + 1}
-								aria-setsize={listed.length}
-								className={styles.stream}
-								data-beads-row={issue.id}
-							>
+						row={(issue, place) => (
+							<li {...place} className={styles.stream} data-beads-row={issue.id}>
 								<Path issues={pathOf(index, issue)} />
 								<IssueButton index={index} issue={issue} onPick={onPick} />
 								{filter.view === "due" ? <span className={styles.line}>{t("dueOn", issue.due)}</span> : null}

@@ -11,6 +11,7 @@ import type { EditField, Issue, IssueTexts, Relate } from "./contract.ts";
 import { wordsInTexts } from "./filter.ts";
 import { IssueButton, type Pick, StatusDot } from "./issue-parts.tsx";
 import { usePages } from "./loaded.ts";
+import { LongList } from "./long-list.tsx";
 import { messages } from "./messages.ts";
 import type { Change } from "./patches.ts";
 import { candidates, MADE, type Related, type Relation, relateTo, relationsOf } from "./relations.ts";
@@ -618,6 +619,8 @@ const RELATION_NAMES = {
 const FOUND = 6;
 
 /** An issue's relations, by how the other issues stand to it, and the form for a new one. */
+const relatedKey = (related: Related) => related.id;
+
 export function Relations({
 	issue,
 	index,
@@ -648,9 +651,12 @@ export function Relations({
 			{relationsOf(index, issue).map(([relation, others]) => (
 				<section aria-label={t(RELATION_NAMES[relation])} key={relation}>
 					<h3 className={styles.heading}>{t(RELATION_NAMES[relation])}</h3>
-					<ul className={styles.list}>
-						{others.map((other) => (
-							<li className={styles.row} key={other.id}>
+					<LongList
+						className={styles.list}
+						items={others}
+						keyOf={relatedKey}
+						row={(other, place) => (
+							<li {...place} className={styles.row}>
 								{other.issue === undefined ? (
 									<span className={styles.title}>{nameOf(other)}</span>
 								) : (
@@ -675,8 +681,8 @@ export function Relations({
 									</IconButton>
 								)}
 							</li>
-						))}
-					</ul>
+						)}
+					/>
 				</section>
 			))}
 			{me === undefined || issue.gate !== null ? null : adding ? (

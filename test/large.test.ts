@@ -79,7 +79,10 @@ function answerOf(rows: readonly Row[], version: string, ready = false) {
 		...row,
 	}));
 	const list = parseList(JSON.stringify(data), {
-		categories: new Map([["closed", "done"]]),
+		categories: new Map([
+			["closed", "done"],
+			["in_progress", "wip"],
+		]),
 		ready: new Set(ready ? rows.map((row) => row.id) : []),
 		blockers: new Map(),
 	});
@@ -204,5 +207,91 @@ it("moves by keys to every row, and Back returns to the row, the focus and the s
 	await until(shown(row(id)));
 	await until(`${FOCUSED} === "${id}"`, FOCUSED);
 	assert.equal(await js(`document.querySelector("[data-beads-search]").value`), "issue 51");
+	assert.deepEqual(page.browser.errors, []);
+});
+
+/** Has the pane read again, as after a change, and waits for the read to be asked. */
+async function readAgain() {
+	await js(`window.signal = String(Math.random())`);
+	await until("window.asked", "window.signal");
+}
+
+it(
+	"keeps the rows, the place and what is open while a read is slow, after it failed, and as it changes them",
+	options,
+	async () => {
+		await open("/all", answerOf(wide(5_200), "1"));
+		await page.browser.click(`${row(idOf(0))} [aria-expanded]`);
+		await until(shown(row(idOf(1))));
+		await scroll("each.scrollHeight / 2");
+		await until(`!${shown(row(idOf(1)))} && document.querySelectorAll("[data-beads-row]").length > 5`);
+		const TOP = `(() => { const { top } = ${SCROLLER}.getBoundingClientRect();
+		return [...document.querySelectorAll("[data-beads-row]")].find((each) => each.getBoundingClientRect().top >= top).dataset.beadsRow; })()`;
+		const top = await js<string>(TOP);
+		assert.notEqual(top, idOf(0));
+
+		await readAgain();
+		assert.equal(await js(TOP), top, "while the read is slow");
+		await scroll("each.scrollTop + 4000");
+		await until(`${TOP} !== "${top}"`, TOP);
+		await bounded("while the read is slow");
+		const lower = await js<string>(TOP);
+		await js(`(() => { const { reject } = window.asked; window.asked = undefined; reject(Error("bd is busy")); })()`);
+		await until(`/bd is busy/.test(document.querySelector("[data-beads-pane]").innerText)`);
+		assert.equal(await js(TOP), lower, "after the read failed");
+
+		// The next one answers: two are gone from the end, one is new and in progress, so it leads.
+		await readAgain();
+		const fresh = { id: "t-new", title: "Fresh", parent: idOf(0), status: "in_progress" };
+		await answer(answerOf([...wide(5_198), fresh], "2"));
+		await until(`document.querySelector('${row(idOf(0))}').innerText.includes("0/5199")`);
+		assert.doesNotMatch(await page.browser.text("[data-beads-pane]"), /bd is busy/);
+		await bounded("after a change");
+		await scroll("each.scrollHeight");
+		await until(shown(row(idOf(5_198))));
+
+		// A row far down is dragged into a message like any other.
+		const text = await js(`(() => {
+		const data = new DataTransfer();
+		document.querySelector('${row(idOf(5_198))} [data-beads-issue]').dispatchEvent(new DragEvent("dragstart", { bubbles: true, dataTransfer: data }));
+		return data.getData("text/plain");
+	})()`);
+		assert.match(String(text), /t-5198/);
+		assert.deepEqual(page.browser.errors, []);
+	},
+);
+
+it("holds few rows of a wide issue shown alone, a long view, and a Now page with much on it", options, async () => {
+	await open(
+		"",
+		answerOf(
+			issues(5_200, (at) => ({ status: "in_progress", labels: at > 600 ? ["human"] : [] })),
+			"1",
+		),
+	);
+	await bounded("on the Now page");
+	const END = `document.querySelector('[data-beads-working="${idOf(600)}"]')`;
+	await js(`document.querySelector("[data-beads-in-progress]").scrollIntoView({ block: "end" })`);
+	await until(END);
+	await bounded("at the end of the Now page");
+
+	await open("/all", answerOf(wide(5_200), "1", true));
+	await page.browser.click(`${row(idOf(0))} [data-beads-issue]`);
+	await until(`document.querySelector('[data-beads-detail] [aria-label="Children"] [data-beads-issue]')`);
+	await bounded("in the shown issue");
+	await js(`document.querySelector('[data-beads-detail] [aria-label="Children"]').scrollIntoView({ block: "end" })`);
+	await until(shown(`[data-beads-detail] [data-beads-issue="${idOf(5_200)}"]`));
+	await page.browser.back();
+	await until(shown(row(idOf(0))));
+	await js(`(() => { const select = document.querySelector("[data-beads-view]");
+		Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(select, "ready");
+		select.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+	for (let more = 0; more < 9; more++) {
+		await until(`document.querySelector("[data-beads-more-listed]")`);
+		await js(`document.querySelector("[data-beads-more-listed]").click()`);
+	}
+	await scroll("each.scrollHeight");
+	await until(shown(row(idOf(500))));
+	await bounded("in a long view");
 	assert.deepEqual(page.browser.errors, []);
 });

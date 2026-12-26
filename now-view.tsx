@@ -10,7 +10,8 @@ import styles from "./beads.module.css";
 import type { Issue } from "./contract.ts";
 import { ALL, SHARING } from "./contract.web.ts";
 import { AddForm } from "./edit-view.tsx";
-import { Count, type Pick, StatusDot, useGateWords } from "./issue-parts.tsx";
+import { Count, issueKey, type Pick, StatusDot, useGateWords } from "./issue-parts.tsx";
+import { LongList } from "./long-list.tsx";
 import { useDragIssue } from "./mention-view.tsx";
 import { messages } from "./messages.ts";
 import { type Need, nowOf, quietFor, type Stream } from "./now.ts";
@@ -23,6 +24,9 @@ const OTHERS_ALONE = 8;
 
 /** How many issues in no epic show, where no epic gathers them. */
 const LOOSE = 3;
+
+const needKey = ({ issue }: Need) => issue.id;
+const streamKey = ({ epic }: Stream) => epic?.id ?? "";
 
 type Shown = { readonly index: Index; readonly now: number; readonly onPick: Pick };
 
@@ -66,6 +70,14 @@ export function NowPage({
 	);
 	useEffect(() => tellNeeds(session, needs.length), [session, needs.length]);
 	const loaded = issues.filter((issue) => !isClosed(issue)).length;
+	// The streams whose news shows; kept here, as a stream far from what shows is not in the page.
+	const [recents, setRecents] = useState<ReadonlySet<string>>(new Set());
+	const toggleRecent = (key: string) =>
+		setRecents((had) => {
+			const next = new Set(had);
+			if (!next.delete(key)) next.add(key);
+			return next;
+		});
 	const [allOthers, setAllOthers] = useState(false);
 	const shown = { index, now, onPick };
 	const most = active.length > 0 ? OTHERS_BESIDE : OTHERS_ALONE;
@@ -118,14 +130,18 @@ export function NowPage({
 			{waiting}
 			{adding ? <AddForm acting={acting} index={index} onClose={() => onAdding(false)} parent={undefined} /> : null}
 			{needs.length === 0 ? null : (
-				<ul aria-label={t("needsYou")} className={styles.list}>
-					{needs.map((need) => (
-						<li className={styles.need} key={need.issue.id}>
+				<LongList
+					aria-label={t("needsYou")}
+					className={styles.list}
+					items={needs}
+					keyOf={needKey}
+					row={(need, place) => (
+						<li {...place} className={styles.need}>
 							<NeedEntry {...shown} need={need} />
 							<Acts acting={acting} full={false} index={index} issue={need.issue} />
 						</li>
-					))}
-				</ul>
+					)}
+				/>
 			)}
 			{active.length === 0 ? (
 				issues.length === 0 ? null : (
@@ -136,17 +152,21 @@ export function NowPage({
 					<h3 className={styles.heading}>
 						{t("underWay")} <span className={styles.count}>{t("underWayCount", inProgress, quiet)}</span>
 					</h3>
-					<ul className={styles.streams}>
-						{active.map((stream) => (
-							<li
-								className={styles.stream}
-								data-beads-stream={stream.epic?.id ?? ""}
-								key={stream.epic?.id ?? ""}
-							>
-								<ActiveStream {...shown} stream={stream} />
+					<LongList
+						className={styles.streams}
+						items={active}
+						keyOf={streamKey}
+						row={(stream, place) => (
+							<li {...place} className={styles.stream} data-beads-stream={streamKey(stream)}>
+								<ActiveStream
+									{...shown}
+									onToggle={() => toggleRecent(streamKey(stream))}
+									open={recents.has(streamKey(stream))}
+									stream={stream}
+								/>
 							</li>
-						))}
-					</ul>
+						)}
+					/>
 				</section>
 			)}
 			{others.length === 0 ? null : (
@@ -155,14 +175,18 @@ export function NowPage({
 						{active.length > 0 ? t("otherStreams") : t("streams")}{" "}
 						<span className={styles.count}>{others.length}</span>
 					</h3>
-					<ul className={styles.streams} data-short="">
-						{(allOthers ? others : others.slice(0, most)).map((stream) => (
-							<li className={styles.stream} data-beads-stream={stream.epic?.id} key={stream.epic?.id}>
+					<LongList
+						className={styles.streams}
+						data-short=""
+						items={allOthers ? others : others.slice(0, most)}
+						keyOf={streamKey}
+						row={(stream, place) => (
+							<li {...place} className={styles.stream} data-beads-stream={stream.epic?.id}>
 								{stream.epic === undefined ? null : <Entry {...shown} issue={stream.epic} />}
 								{active.length > 0 ? null : <Next {...shown} stream={stream} />}
 							</li>
-						))}
-					</ul>
+						)}
+					/>
 					{others.length <= most ? null : (
 						<button className={styles.toggle} onClick={() => setAllOthers(!allOthers)} type="button">
 							{allOthers ? t("fewer") : t("more", others.length - most)}
@@ -200,10 +224,19 @@ export function NowPage({
 }
 
 /** A stream somebody works on: its epic, the work beside a rule, what is next, and what happened since yesterday. */
-function ActiveStream({ stream, ...shown }: Shown & { readonly stream: Stream }) {
+function ActiveStream({
+	stream,
+	open,
+	onToggle,
+	...shown
+}: Shown & {
+	readonly stream: Stream;
+	/** Whether what happened since yesterday shows. */
+	readonly open: boolean;
+	readonly onToggle: () => void;
+}) {
 	const { t } = useMessages(messages);
 	const { epic, working, finished, made } = stream;
-	const [open, setOpen] = useState(false);
 	return (
 		<>
 			{epic === undefined ? (
@@ -219,9 +252,12 @@ function ActiveStream({ stream, ...shown }: Shown & { readonly stream: Stream })
 			)}
 			<div className={styles.within}>
 				{working.length === 0 ? null : (
-					<ul className={styles.list}>
-						{working.map((issue) => (
-							<li data-beads-working={issue.id} key={issue.id}>
+					<LongList
+						className={styles.list}
+						items={working}
+						keyOf={issueKey}
+						row={(issue, place) => (
+							<li {...place} data-beads-working={issue.id}>
 								<Entry {...shown} issue={issue}>
 									<span className={styles.under}>
 										{issue.assignee === "" ? null : `${issue.assignee} · `}
@@ -230,23 +266,27 @@ function ActiveStream({ stream, ...shown }: Shown & { readonly stream: Stream })
 									<WaitsFor index={shown.index} issue={issue} />
 								</Entry>
 							</li>
-						))}
-					</ul>
+						)}
+					/>
 				)}
 				<Next {...shown} stream={stream} />
 				{finished.length + made.length === 0 ? null : (
-					<button aria-expanded={open} className={styles.toggle} onClick={() => setOpen(!open)} type="button">
+					<button aria-expanded={open} className={styles.toggle} onClick={onToggle} type="button">
 						{t("sinceYesterday", finished.length, made.length)}
 					</button>
 				)}
 				{open ? (
-					<ul className={styles.list} data-beads-recent="">
-						{[...finished, ...made].map((issue) => (
-							<li key={issue.id}>
+					<LongList
+						className={styles.list}
+						data-beads-recent=""
+						items={[...finished, ...made]}
+						keyOf={issueKey}
+						row={(issue, place) => (
+							<li {...place}>
 								<Entry {...shown} issue={issue} />
 							</li>
-						))}
-					</ul>
+						)}
+					/>
 				) : null}
 			</div>
 		</>

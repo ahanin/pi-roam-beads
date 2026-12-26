@@ -27,9 +27,10 @@ import { heldAfter } from "./delta.ts";
 import { AddForm, Editable, Properties, Relations, Remove, Texts } from "./edit-view.tsx";
 import { FindPage } from "./find-view.tsx";
 import { type BeadsHeld, NOTHING } from "./held.ts";
-import { Facts, IssueButton, type Pick, StatusDot, useStatusName } from "./issue-parts.tsx";
+import { Facts, IssueButton, issueKey, type Pick, StatusDot, useStatusName } from "./issue-parts.tsx";
 import { askOf, moveIn, pressIn } from "./keys.ts";
 import { LoadedIssues, useKept, usePages } from "./loaded.ts";
+import { LongList } from "./long-list.tsx";
 import { InPane, useCopyIssue } from "./mention-view.tsx";
 import { messages } from "./messages.ts";
 import { NowPage } from "./now-view.tsx";
@@ -479,6 +480,9 @@ function CopyForChat({ issue }: { readonly issue: Issue }) {
 	);
 }
 
+/** No step is empty, and no issue is in two. */
+const stepKey = (step: readonly Issue[]) => step[0]?.id ?? "";
+
 /** The order of work before the shown issue can start, on demand, where more than one step is before it. */
 function OrderBefore({
 	issue,
@@ -507,18 +511,29 @@ function OrderBefore({
 			{open ? (
 				<>
 					<Text className={styles.line}>{t("orderLine")}</Text>
-					<ol className={styles.streams} data-beads-steps="">
-						{steps.map((step, at) => (
-							<li className={styles.stream} key={step[0]?.id ?? at}>
-								<h4 className={styles.line}>{at === 0 ? t("orderFirst") : t("orderStep", at + 1)}</h4>
-								{step.map((each) => (
-									<div className={styles.step} data-longest={longest.has(each.id) || undefined} key={each.id}>
-										<IssueButton index={index} issue={each} onPick={onPick} />
-									</div>
-								))}
+					<LongList
+						className={styles.streams}
+						data-beads-steps=""
+						items={steps}
+						keyOf={stepKey}
+						row={(step, place) => (
+							<li {...place} className={styles.stream}>
+								<h4 className={styles.line}>
+									{step === steps[0] ? t("orderFirst") : t("orderStep", place["aria-posinset"])}
+								</h4>
+								<LongList
+									className={styles.list}
+									items={step}
+									keyOf={issueKey}
+									row={(each, within) => (
+										<li {...within} className={styles.step} data-longest={longest.has(each.id) || undefined}>
+											<IssueButton index={index} issue={each} onPick={onPick} />
+										</li>
+									)}
+								/>
 							</li>
-						))}
-					</ol>
+						)}
+					/>
 				</>
 			) : null}
 		</section>
@@ -594,13 +609,16 @@ function Children({
 			{children.length === 0 ? null : (
 				<>
 					<h3 className={styles.heading}>{t("children")}</h3>
-					<ul className={styles.list}>
-						{children.map((child) => (
-							<li className={styles.row} key={child.id}>
+					<LongList
+						className={styles.list}
+						items={children}
+						keyOf={issueKey}
+						row={(child, place) => (
+							<li {...place} className={styles.row}>
 								<IssueButton index={index} issue={child} onPick={onPick} />
 							</li>
-						))}
-					</ul>
+						)}
+					/>
 				</>
 			)}
 			{!may ? null : adding ? (

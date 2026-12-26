@@ -22,11 +22,13 @@ const STEP = 8;
 /** A row's height before one was measured. */
 const GUESS = 32;
 
+type Place = { readonly "aria-posinset": number; readonly "aria-setsize": number };
+
 type Props<T> = Omit<ComponentProps<"ul">, "children"> & {
 	readonly items: readonly T[];
 	readonly keyOf: (item: T) => string;
-	/** One item's row, a single element; its place in the list is `at`. */
-	readonly row: (item: T, at: number) => ReactElement;
+	/** One item's row, a single `li`, which takes `place`: with rows left out, a list can't tell where one stands. */
+	readonly row: (item: T, place: Place) => ReactElement;
 };
 
 /** The heights of a list's rows: measured, or as those measured first are on average. */
@@ -83,7 +85,11 @@ export function LongList<T>({ items, keyOf, row, ...list }: Props<T>) {
 			rows.push(<li aria-hidden key={`room ${rows.length}`} role="presentation" style={{ blockSize: room }} />);
 			held.push(undefined);
 		}
-		rows.push(<Fragment key={`row ${keyOf(item)}`}>{row(item, at)}</Fragment>);
+		rows.push(
+			<Fragment key={`row ${keyOf(item)}`}>
+				{row(item, { "aria-posinset": at + 1, "aria-setsize": items.length })}
+			</Fragment>,
+		);
 		held.push(keyOf(item));
 		next = at + 1;
 	}
@@ -120,7 +126,7 @@ export function LongList<T>({ items, keyOf, row, ...list }: Props<T>) {
 		if (whole || box.current === null || !scroller) return;
 		// In the frame that scrolls, so no empty room shows.
 		const follow = () => flushSync(() => place(latest.current));
-		const observer = new ResizeObserver(follow);
+		const observer = new ResizeObserver(() => place(latest.current));
 		observer.observe(scroller);
 		observer.observe(box.current);
 		scroller.addEventListener("scroll", follow, { passive: true });
