@@ -21,6 +21,26 @@ Capture runs serially, refuses to overwrite results, and records the environment
 active issues, one page with its standing, so on `active`, `history`, `wide`, `deep` and `dense` the read rows and bytes
 are a page's; the browser measure still hands the pane every row of a fixture at once.
 
+## Freshness matrix (prb-nvf.7)
+
+```sh
+PI_ROAM_BROWSER_TESTS=1 node --import @earendil-works/pi-roam/v1/testing/register test/perf/matrix.ts
+```
+
+`test/perf/matrix.ts` runs real panes over real bd on the `small` and `active` fixtures and exits nonzero past a ceiling or
+on a wrong view. No step refreshes a pane, and the pane that is watched made no edit. `FIXTURE`, `REPS` (5) and
+`SCENARIOS` (`sight,idle,external,burst,pane,missed,agent`) narrow a run; a narrowed run judges only what it ran. Every wait
+has a deadline.
+
+A time starts when the writing bd command exits (coming into sight: when the page turns visible) and ends when the status
+and the counts it affects are rendered. p50 and p95 are held to `freshMs`, writes to `contendedWriteMs`, and 20 quiet
+seconds with three panes to `idleCommands20s`. A change whose signal was missed waits for a pane's next regular look, so
+its ceiling is 20,000 ms. `paneFromPress` also holds the pane's own write; it is reported, not judged.
+
+It covers: an external command line (status, close, reopen, create), writes back to back, three panes, edits in another
+pane (claim, close, reopen, create), coming back into sight, a silenced signal, and an agent's command in a turn that goes
+on. It does not cover a remote machine or a database a server keeps.
+
 ## Controlled baseline — b143f86
 
 Accepted December 26, 2026. `test/perf/evidence/before.json` contains 682 raw observations and 138 metric groups, including machine and binary versions. `test/perf/evidence/before.txt` records the control run; `test/perf/evidence/quiet.py` is the exact Linux wrapper used, pinned to this revision. To reproduce for another commit, copy the wrapper to an empty temporary directory, change the pinned revision in the copy, then run it from the clean checkout root. It writes `before.json` beside the wrapper. Use only a capture whose wrapper exits zero and prints `Capture complete`.
