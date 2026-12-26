@@ -1,6 +1,63 @@
 # Can bd page the pane's data? An exploratory probe
 
-**Recommendation:** page a shared, rebuildable view, not repeated `bd list` calls. On embedded bd 1.4.2 a limit bounds the number of returned rows but does not give a stable continuation. A commit is useful for invalidation but is neither a complete working-set revision nor a stream of changes.
+## Decision (prb-nvf.2)
+
+Only bd 1.4.2, the installed and latest version tried, with a local embedded store, was tested. Older versions, a server or
+proxied database and a remote machine were not.
+
+Measured on 200 open and 50,000 closed issues (one run each, seconds): active `list` without `--all` 0.45; active with
+`--limit 200` 0.43; the 200 last closed (`--status closed --sort closed --limit 200`) 1.6; the next ones with
+`--closed-before` 1.4; `count --by-status` 0.26; `ready --limit 200` 0.57; `search --limit 50` 1.4; `vc status` 0.21.
+
+- **Read model:** one shared reader per database reads all the issues that aren't done, those closed in the last day and
+  the done ones these name. History is read on demand.
+- **Revision changes:** the sizes of the store's files (not `journal.idx`, which reads rewrite) change on every write tried:
+  title, comment, label, relation, uncommitted write, delete. No read changes them. With the last commit they say when to
+  read again (`signal.ts`).
+- **Unavailable commits or files:** without a commit the list is read again; without files (a server's database) the regular
+  looks remain.
+- **Concurrent writes:** bd admits one process at a time. A read after a signal waits its turn; a write during the read
+  changes the signal and causes another. Writes stay with bd.
+
+## Bounded active reads (prb-nvf.8)
+
+Probed on stores of 5,200 to 8,174 active issues, with 2,535 of them made in one second, and 300 with ten `blocks` edges
+each (bd 1.4.2, embedded). Bounded looks (one page, its standing and totals) met row and byte ceilings, and were dropped:
+a partial active set lost order, tree and views, and reading the rest behind the pane took many commands. bd's time
+hardly depends on the rows asked for (5,200 active: a limit of 125 0.36 s, of 1,000 0.39 s, none 0.42 s and 1.5 MB), so a
+look reads the whole active set (`active.ts`) and the row and byte ceilings are gone. The pages below are how history and
+searches are read.
+
+What works:
+
+- **Pages:** `list --sort created --limit N`, continued with `--created-before`. Bounds are exclusive and times are whole
+  seconds, so the next page asks from one second later and drops the ids held. Where a whole page is of one second:
+  `query 'created>"T-1s" AND created<"T+1s" AND NOT (id="a" OR ...)' --sort id`. All 5,200, 8,174 and 300 were reached,
+  none twice. The command line bounds the ids named (one argument ends at 131,072
+  bytes, so the pane stops naming at 100,000 and passes that second).
+- **Standing:** ready agreed with `ready` as: open (or a status that counts as active), not named by `blocked`, no gate,
+  molecule, message, merge request or convoy, and neither it nor its parent put off past now (a grandchild of one put off is
+  ready). So a look asks for no second list.
+- **Totals:** `count --by-status` agreed with the list. It takes the filters history is narrowed by.
+
+What does not:
+
+- `query 'id>"x"'` is refused (`=` only), `--offset` needs a proxied server, and `bd serve` refuses embedded stores.
+- `created="T"` means the rest of that day and leaves T out; `created>=T` leaves out rows at T.
+- An id cursor built from prefixes loses rows: plain queries cut in byte order, queries with `NOT`/`OR` in natural order.
+- `--updated-after` can't be the refresh: comments, labels, relations, deletes and unblocking leave `updated_at` as it was.
+- `status --no-activity` counts `ready_issues` wrongly when an issue that isn't open is blocked, and `ready`'s total is only
+  an English line on stderr. No ready total is shown.
+- Limits don't bound bd's own work: 200 of 5,200 rows take about as long as all.
+- `query` has no `--brief`: its rows carry the texts.
+- `bd epic status` counts `closed_children` by the status `closed` alone; `count --status` takes one status.
+- `list` without `--all` leaves out frozen custom statuses and `pinned`, so statuses are named.
+
+Not tried: other bd versions, a proxied or remote store.
+
+# The first probe, on bd's answers
+
+The read contract it proposed, a rebuildable paged view, was rejected and is left out here.
 
 This is preliminary evidence for prb-nvf.2, not its version matrix or the prb-nvf.1 release benchmark. Tested 1.4.2 (581c4b783), local embedded Dolt, Linux x86_64, Xeon E3-1245 v5. No proxy, remote machine, older 1.4 release, large store or controlled load tested. All observations below are from a disposable repository.
 
@@ -36,65 +93,3 @@ The current `reader.ts` / `bd.ts` cold path uses the first six commands sequenti
 - `--dolt-auto-commit off update probe-001 --status in_progress` moved open/in_progress counts from 2/1 to 1/2 with **identical** branch and commit in `vc status`. A normal update back to open advanced HEAD.
 - After `delete --force probe-006`, `diff <old-hash> <new-hash>` reported `DiffType: removed` and `NewValue: null`. `list --all --updated-after 2026-01-07` showed 1, no deletion. `diff HEAD~1 HEAD` rejected that ref. Adding a comment then a label to 1 advanced HEAD twice but each hash-pair diff printed “No changes” even with `--json`. Brief list showed both changes and the same issue update timestamp. Diff alone cannot maintain a replica.
 - `events tail --since 0` warned the journal was disabled and returned no records. Deleting 5 with `BD_EVENTS_JOURNAL=1` on the writer produced seq 1, `op: delete`, `issue: null`. Per `bd events --help`, retention, branch/replica scope, merges/pulls and raw DML prevent relying on this alone. Do not enable it on behalf of users. `list --watch` is documented as a pretty display, not a replay contract.
-
-## Proposed read contract and costs
-
-1. Keep one serialized reader per machine and resolved database, isolating branches and permission scopes. Use only authorized `bd` calls for data and writes. `page({scope, filter, order, cursor?, limit})` returns `{revision, rows, next?, counts, complete, stale}`. Counts carry exact/partial provenance. Use a server-issued cursor bound to query, revision and last total-order key (ID as final tie-breaker). Reject stale cursors with an explicit restart. Resolve missing parents/links in bounded ID batches, distinguishing unavailable from known deleted. Serve search and relations against the same generation.
-2. Cold: bounded active brief list first, with gates, no `--all`; present a provisional subset, not a claim about global ordering or totals. Build active order, reverse edges and derived counts privately; page the published generation. Read closed history/text only on demand. Avoid persisting full bodies by default. A backing index costs O(rows + edges + indexed text) space and at least linear input for a full rebuild. Evict inactive generations; measure rebuild, peak memory and disk separately. A bounded result does not bound bd's own work.
-3. **Open feasibility gate:** test partitioned active reads with capped creation windows, overlapping boundaries and deduplication, splitting overflowing windows. For equal timestamps, investigate disjoint quoted ID-prefix partitions plus exact IDs (prove alphabet, completeness, query scope and byte limits first). Such splitting may repeatedly scan the store; do not ship it based on this probe. Neither unlimited JSON then slicing nor growing `--limit` is bounded paging. If exhaustive partitioning or bounded derived standing cannot be verified, report partial coverage and require a supported upstream iterator or separately evaluated streaming rebuild before claiming complete navigation. Never enumerate all history on ordinary active reads.
-4. Invalidate on local writes, external hints and branch/HEAD changes; coalesce bursts, prioritize writers, and share probes across panes. Journal/diff may narrow work, not certify completeness. Compare signals before and after a build, discard/retry on drift with bounded retries, and publish rows and counts atomically under a new local revision. A missing commit is **unknown**, not equality. Keep last good data marked stale on failure. Revalidate visible IDs and counts on resume and a bounded schedule even without a signal; reconcile membership, edges, removals and deferred readiness in rotating partitions. Only infer removal from a successful complete check of the relevant scope. Never claim transactional isolation across CLI calls. Measure missed-signal latency separately; idle polling alone at two calls per 20 seconds cannot guarantee five-second detection.
-
-## Decision (prb-nvf.2)
-
-Only bd 1.4.2, the installed and latest version tried, with a local embedded store, was tested. Older versions, a server or
-proxied database and a remote machine were not.
-
-Measured on 200 open and 50,000 closed issues (one run each, seconds): active `list` without `--all` 0.45; active with
-`--limit 200` 0.43; the 200 last closed (`--status closed --sort closed --limit 200`) 1.6; the next ones with
-`--closed-before` 1.4; `count --by-status` 0.26; `ready --limit 200` 0.57; `search --limit 50` 1.4; `vc status` 0.21.
-
-- **Read model:** one shared reader per database reads all the issues that aren't done, those closed in the last day and
-  the done ones these name. History is read on demand.
-- **Revision changes:** the sizes of the store's files (not `journal.idx`, which reads rewrite) change on every write tried:
-  title, comment, label, relation, uncommitted write, delete. No read changes them. With the last commit they say when to
-  read again (`signal.ts`).
-- **Unavailable commits or files:** without a commit the list is read again; without files (a server's database) the regular
-  looks remain.
-- **Concurrent writes:** bd admits one process at a time. A read after a signal waits its turn; a write during the read
-  changes the signal and causes another. Writes stay with bd.
-
-## Bounded active reads (prb-nvf.8)
-
-Probed on stores of 5,200 to 8,174 active issues, with 2,535 of them made in one second, and 300 with ten `blocks` edges
-each (bd 1.4.2, embedded). Bounded looks (one page, its standing and totals) met row and byte ceilings, and were dropped:
-a partial active set lost order, tree and views, and reading the rest behind the pane took many commands. bd's time
-hardly depends on the rows asked for (5,200 active: a limit of 125 0.36 s, of 1,000 0.39 s, none 0.42 s and 1.5 MB), so a
-look reads the whole active set (`active.ts`) and the row and byte ceilings are gone. The pages below are how history and
-searches are read.
-
-What works:
-
-- **Pages:** `list --sort created --limit N`, continued with `--created-before`. Bounds are exclusive and times are whole
-  seconds, so the next page asks from one second later and drops the ids held. Where a whole page is of one second:
-  `query 'created>"T-1s" AND created<"T+1s" AND NOT (id="a" OR ...)' --sort id`. All 5,200, 8,174 and 300 were reached,
-  none twice. The command line bounds the ids named (roughly 7,000, inferred; the pane stops naming at 5,000 and passes
-  that second).
-- **Standing:** ready agreed with `ready` as: open (or a status that counts as active), not named by `blocked`, no gate,
-  molecule, message, merge request or convoy, and neither it nor its parent put off past now (a grandchild of one put off is
-  ready). So a look asks for no second list.
-- **Totals:** `count --by-status` agreed with the list. It takes the filters history is narrowed by.
-
-What does not:
-
-- `query 'id>"x"'` is refused (`=` only), `--offset` needs a proxied server, and `bd serve` refuses embedded stores.
-- `created="T"` means the rest of that day and leaves T out; `created>=T` leaves out rows at T.
-- An id cursor built from prefixes loses rows: plain queries cut in byte order, queries with `NOT`/`OR` in natural order.
-- `--updated-after` can't be the refresh: comments, labels, relations, deletes and unblocking leave `updated_at` as it was.
-- `status --no-activity` counts `ready_issues` wrongly when an issue that isn't open is blocked, and `ready`'s total is only
-  an English line on stderr. No ready total is shown.
-- Limits don't bound bd's own work: 200 of 5,200 rows take about as long as all.
-- `query` has no `--brief`: its rows carry the texts.
-- `bd epic status` counts `closed_children` by the status `closed` alone; `count --status` takes one status.
-- `list` without `--all` leaves out frozen custom statuses and `pinned`, so statuses are named.
-
-Not tried: other bd versions, a proxied or remote store.

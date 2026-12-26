@@ -617,9 +617,9 @@ const RELATION_NAMES = {
 /** How many issues a search for one to relate to shows. */
 const FOUND = 6;
 
-/** An issue's relations, by how the other issues stand to it, and the form for a new one. */
 const relatedKey = (related: Related) => related.id;
 
+/** An issue's relations, by how the other issues stand to it, and the form for a new one. */
 export function Relations({
 	issue,
 	index,

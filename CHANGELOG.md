@@ -16,6 +16,8 @@
 ### Fixed
 
 - Matches in descriptions and notes follow changes of the issues.
+- An open issue, its relations and loaded history follow every change, old closed issues included, and what failed to load
+  is asked for again.
 
 ## [0.2.0]
 

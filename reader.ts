@@ -1,7 +1,7 @@
 // The one reader of each database, however many panes show it. A look costs one small command (the database's state) and
-// the list is read again only when that changed, when a person asks (`fresh`), or after `FULL_MS`: a project may have bd commit
-// later than it writes, and time alone makes a deferred issue ready. Looks at one database wait for each other, and one
-// that waited takes what the look before it found.
+// the list is read again only when that changed, when a person asks (`fresh`), or after `FULL_MS`: a project may have bd
+// commit later than it writes, and time alone makes a deferred issue ready. Looks at one database wait for each other,
+// and one that waited takes what the look before it found.
 import { type Context, uuidv7 } from "@earendil-works/pi-roam/v1";
 import type { Listed } from "./active.ts";
 import { HISTORY_MAX, type Step, stepFrom } from "./delta.ts";
@@ -20,7 +20,7 @@ export type Source = {
 	readonly database: (context: Context) => Promise<string | undefined>;
 	/** Names the state of `database`; none where it can't be told, so the list is read again. */
 	readonly state: (context: Context, database: string) => Promise<string | undefined>;
-	/** Reads the issues; `had`: what the last read left, to read on from; none to read everything. */
+	/** Reads the issues, always all of them; `had`: what the last read left, to ask less often for what seldom changes. */
 	readonly list: (context: Context, had?: Listed) => Promise<Listed>;
 };
 
@@ -92,7 +92,7 @@ export class Reader {
 		const stands = state !== undefined && state === entry.state && started - entry.readAt < FULL_MS;
 		if (entry.snapshot === undefined || fresh || !stands) {
 			const had = entry.snapshot;
-			// Now and then everything, whatever changed: what a read on from the last one can't tell.
+			// Now and then without what the last read left, which may be old.
 			const full = had === undefined || fresh || started - entry.fullAt >= FULL_MS;
 			const listed = await source.list(context, full ? undefined : had);
 			// The same issues keep their version, so no page is sent them again.

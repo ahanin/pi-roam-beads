@@ -28,7 +28,7 @@
 		"*.css",
 		"plugin.json",
 		"CHANGELOG.md",
-		"docs"
+		"docs/screenshot.png"
 	],
 	"engines": {
 		"node": ">=26.15.1"
