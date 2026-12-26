@@ -38,16 +38,27 @@ export class Looker {
 
 /**
  * The reads of a pane that follow changes, whatever they read: one after another, each followed by a rest as long as it
- * took, so steady writes don't keep bd busy.
+ * took, so steady writes don't keep bd busy. A look goes `first`: it waits for none of them, and they wait for it.
  */
 export class Turns {
 	#line: Promise<void> = Promise.resolve();
+	#look: Promise<void> = Promise.resolve();
 
 	take(read: () => Promise<void>): void {
 		this.#line = this.#line.then(async () => {
-			const started = Date.now();
-			await read().catch(() => {});
-			await new Promise((resolve) => setTimeout(resolve, Date.now() - started));
+			await this.#look;
+			await rested(read);
 		});
 	}
+
+	first(look: () => Promise<void>): void {
+		this.#look = rested(look);
+	}
+}
+
+/** Ends as long after `read` as that took, whatever became of it. */
+async function rested(read: () => Promise<void>): Promise<void> {
+	const started = Date.now();
+	await read().catch(() => {});
+	await new Promise((resolve) => setTimeout(resolve, Date.now() - started));
 }

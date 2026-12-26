@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import type { Issue, IssueTexts } from "../contract.ts";
-import { Looker } from "../looker.ts";
+import { Looker, Turns } from "../looker.ts";
 import { after, before, type Patch, patched, patchedTexts } from "../patches.ts";
 
 it("lets a slow look end, whatever is asked meanwhile, and takes one more for all who asked", async () => {
@@ -65,4 +65,28 @@ it("shows a change until a read that began after it", () => {
 	assert.equal(patchedTexts(texts, "a", [edited], 9).description, "new");
 	assert.equal(patchedTexts(texts, "b", [edited], 9).description, "old");
 	assert.equal(patchedTexts(texts, "a", [edited], 11).description, "old");
+});
+
+it("holds no look back for the reads that follow looks, and has those wait for it", async () => {
+	const turns = new Turns();
+	const said: string[] = [];
+	const slow = Promise.withResolvers<void>();
+	turns.take(async () => {
+		said.push("history");
+		await slow.promise;
+	});
+	turns.take(async () => void said.push("relations"));
+	await new Promise((resolve) => setTimeout(resolve, 5));
+	const look = Promise.withResolvers<void>();
+	turns.first(async () => {
+		said.push("look");
+		await look.promise;
+	});
+	assert.deepEqual(said, ["history", "look"]);
+	slow.resolve();
+	await new Promise((resolve) => setTimeout(resolve, 50));
+	assert.deepEqual(said, ["history", "look"], "the look still runs");
+	look.resolve();
+	await new Promise((resolve) => setTimeout(resolve, 200));
+	assert.deepEqual(said, ["history", "look", "relations"]);
 });

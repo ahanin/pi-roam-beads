@@ -99,11 +99,15 @@ const choose = (view: string) =>
 		select.dispatchEvent(new Event("change", { bubbles: true })); })()`);
 const names = (calls: readonly Call[]) => [...new Set(calls.map((each) => each.name))].sort();
 
-/** Each of `calls` waits for the one before to end, and then about as long as that took. */
+/**
+ * Each of `calls` comes about as long after the one before as that took. A look rests only after the look before: what
+ * people wait for goes before the reads that follow it.
+ */
 function rests(calls: readonly Call[]) {
 	const said = calls.map(({ name, from, to }) => `${name} ${Math.round(from)}-${Math.round(to)}`).join(", ");
 	for (const [at, call] of calls.entries()) {
-		const last = calls[at - 1];
+		const before = calls.slice(0, at);
+		const last = call.name === "list" ? before.findLast((each) => each.name === "list") : before.at(-1);
 		if (last !== undefined) assert.ok(call.from - last.to >= 0.8 * (last.to - last.from), `back to back: ${said}`);
 	}
 }

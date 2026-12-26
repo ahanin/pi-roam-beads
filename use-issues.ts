@@ -112,7 +112,7 @@ export type Looks<T> = Read<T> & {
 	readonly since: number | undefined;
 	/** Looks now, or right after the look under way. */
 	readonly look: () => void;
-	/** Looks in turn, after the look under way and a rest as long as it took. */
+	/** Looks after the look under way and a rest as long as it took, before the reads that wait their turn. */
 	readonly changed: () => void;
 	/** As `look`, reading everything again. */
 	readonly refresh: () => void;
@@ -156,12 +156,10 @@ export function useLooks<T>(
 		const wait = looking.current ? SIGNAL_MS : started + 2 * took - Date.now();
 		owed.current = setTimeout(
 			() => {
+				owed.current = undefined;
 				if (looking.current) rest();
-				else
-					turns.take(async () => {
-						owed.current = undefined;
-						await looker.ask();
-					});
+				// Not in the line of what follows looks: that would hold back the change people wait for.
+				else turns.first(() => looker.ask());
 			},
 			Math.max(0, wait),
 		);
