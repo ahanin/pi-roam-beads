@@ -234,7 +234,7 @@ describe("a store larger than a page", { skip: !installed }, () => {
 		assert.deepEqual(seen(after.issues), seen(unbounded(mixed)));
 	});
 
-	it("cuts a page heavy with relations for its bytes, and still reaches every issue", async () => {
+	it("cuts a look's page heavy with relations for its bytes, and still reaches every issue", async () => {
 		const ids = Array.from({ length: 200 }, (_, at) => `t-${String(at).padStart(3, "0")}`);
 		const dense = store(
 			ids.map((id, at) =>
@@ -264,10 +264,12 @@ describe("a store larger than a page", { skip: !installed }, () => {
 					return result;
 				});
 			};
-			const { all } = await everything(dense);
-			assert.equal(all.size, ids.length);
+			// The ceiling holds for the look people wait for; the read behind it takes everything in one list.
+			const first = await listIssues(dense.env, dense.folder, context);
 			assert.ok(ended, "a page was ended and asked for smaller");
 			assert.ok(most <= PAGE_BYTES, `${most} bytes from one command`);
+			const full = await completed(dense.env, dense.folder, first);
+			assert.equal(open(full.issues).length, ids.length);
 		} finally {
 			rmSync(dense.folder, { recursive: true, force: true });
 		}
