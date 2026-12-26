@@ -16,10 +16,10 @@ pi-roam plugin install npm:pi-roam-beads
 If that says `npm isn't available to this Pi`, the Node your Pi Roam runs on comes without npm. Install from GitHub instead:
 
 ```sh
-pi-roam plugin install git:github.com/ahanin/pi-roam-beads@v0.1.0
+pi-roam plugin install git:github.com/ahanin/pi-roam-beads@v0.3.0
 ```
 
-This stays on 0.1.0. Without `@v0.1.0` it follows the newest commit, released or not.
+This stays on 0.3.0. Without `@v0.3.0` it follows the newest commit, released or not.
 
 Or use **Add plugin** on Pi Roam's Plugins page, with `npm:pi-roam-beads` or the `git:` address. Then open the **+** menu beside Chat in a session and pick **Beads**.
 
