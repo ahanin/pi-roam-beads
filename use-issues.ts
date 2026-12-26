@@ -72,11 +72,16 @@ export type Looks<T> = Read<T> & {
 	readonly since: number | undefined;
 	/** Looks now, or right after the look under way. */
 	readonly look: () => void;
+	/** As `look`, but only while in sight: out of sight the next regular look, or coming back, will do. */
+	readonly lookIfSeen: () => void;
 	/** Looks after the look under way and a rest as long as it took, so steady writes don't keep bd busy. */
 	readonly changed: () => void;
 	/** As `look`, reading everything again. */
 	readonly refresh: () => void;
 };
+
+const inSight = (pane: RefObject<HTMLElement | null>) =>
+	document.visibilityState === "visible" && pane.current?.checkVisibility() === true;
 
 /** Looks with `load` while the component lives, `pane` telling whether it is in sight (see the file's head). */
 export function useLooks<T>(
@@ -105,10 +110,9 @@ export function useLooks<T>(
 		else setRead((before) => ({ ...before, error: result.error }));
 	});
 	const [looker] = useState(() => new Looker((fresh) => once(fresh)));
-	const inSight = () => document.visibilityState === "visible" && pane.current?.checkVisibility() === true;
 	const tick = useEffectEvent(() => {
 		const { started, took } = last.current;
-		const pause = Math.max(inSight() ? SEEN_MS : UNSEEN_MS, REST * took);
+		const pause = Math.max(inSight(pane) ? SEEN_MS : UNSEEN_MS, REST * took);
 		if (Date.now() - started - took >= pause) looker.tick();
 	});
 	const rest = useEffectEvent(() => {
@@ -143,12 +147,15 @@ export function useLooks<T>(
 			...read,
 			since,
 			look: () => looker.ask(),
+			lookIfSeen: () => {
+				if (inSight(pane)) looker.ask();
+			},
 			changed: () => {
 				if (owed.current === undefined) rest();
 			},
 			refresh: () => looker.ask(true),
 		}),
-		[read, since, looker],
+		[read, since, looker, pane],
 	);
 }
 

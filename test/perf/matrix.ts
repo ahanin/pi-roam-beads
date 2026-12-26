@@ -343,6 +343,10 @@ echo "$*" >> "${log}"
 				await actor.type("[data-beads-add-form] input", `Added ${i}`);
 				total++;
 				await edit("paneCreate", () => actor.enter(), at(false));
+				// Another pane can show it before the one that made it has bd's answer, and it takes no next one until then.
+				await actor.wait(
+					`/Added: Added ${i}/.test(document.querySelector("[data-beads-last]")?.textContent ?? "")`,
+				);
 				// The form stays for the next one.
 				await actor.click("[data-beads-add-form] button[type=button]");
 			}

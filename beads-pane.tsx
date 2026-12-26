@@ -134,7 +134,7 @@ function Issues({
 		}, had);
 		return last.current;
 	});
-	const { value, error, look, changed, refresh } = looks;
+	const { value, error, look, lookIfSeen, changed, refresh } = looks;
 	useTurnEnd(session, conversation, look);
 	const signal = useSignal(pane, (ctx) => beads.changed({ at: location }, ctx), changed, value?.kind === "issues");
 	const { value: me } = useRead("me", (ctx) => beads.me({}, ctx), looks.at ?? 0);
@@ -158,14 +158,19 @@ function Issues({
 	const list = value?.kind === "issues" ? value : undefined;
 	const live = useLive(session, location);
 	useRemote(beads, location, pane, issues !== undefined, picked === SHARING);
-	// Another page saw a change, or a setup or a sync ended: this one looks too.
-	const news = `${live?.version} ${live?.running === null}`;
-	const seenNews = useRef(news);
+	// Another page saw a change, the server read further, or a setup or a sync ended: this one looks too, the second only
+	// while in sight.
+	const settled = live?.running === null;
+	const news = `${live?.version} ${settled}`;
+	const seenNews = useRef({ news, settled });
 	useEffect(() => {
-		if (seenNews.current === news) return;
-		seenNews.current = news;
-		if (live !== undefined && (last.current?.kind !== "issues" || last.current.version !== live.version)) look();
-	}, [news, live, look]);
+		const before = seenNews.current;
+		if (before.news === news) return;
+		seenNews.current = { news, settled };
+		if (live === undefined || (last.current?.kind === "issues" && last.current.version === live.version)) return;
+		if (before.settled === settled) lookIfSeen();
+		else look();
+	}, [news, settled, live, look, lookIfSeen]);
 	const page = picked === FIND ? ALL : picked === NEW ? undefined : picked;
 	// Whether the shown issue was opened from the tree, so the way back leads there; one opened from another keeps it.
 	const [fromAll, setFromAll] = useState(false);

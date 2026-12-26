@@ -75,6 +75,8 @@ type Entry = {
 	waiting: number;
 	following: Promise<void> | undefined;
 	again: boolean;
+	/** A look last found a change then: what follows rests after it. */
+	changedAt: number;
 	readonly touched: Set<string>;
 	readonly sources: Map<string, Source>;
 };
@@ -117,6 +119,7 @@ export class Reader {
 			waiting: 0,
 			following: undefined,
 			again: false,
+			changedAt: 0,
 			touched: new Set<string>(),
 			sources: new Map(),
 		}));
@@ -151,7 +154,10 @@ export class Reader {
 		if (entry.snapshot === undefined || fresh || !stands) {
 			const had = entry.snapshot;
 			const listed = await source.list(context, had);
-			for (const id of commit(entry, listed)) entry.touched.add(id);
+			const changed = commit(entry, listed);
+			for (const id of changed) entry.touched.add(id);
+			// Not for each of writes that go on, or what follows would never end.
+			if (changed.length > 0 && started - entry.changedAt > 4 * SETTLE_MS) entry.changedAt = started;
 			entry.state = state;
 			entry.readAt = started;
 			this.#follow(entry, source);
@@ -191,7 +197,8 @@ export class Reader {
 			let took = 0;
 			const before = entry.snapshot?.version;
 			for (;;) {
-				await this.#rest(Math.max(REST_MS, took / 2));
+				const settling = entry.changedAt + SETTLE_MS - this.#now();
+				await this.#rest(Math.max(REST_MS, took / 2, settling));
 				while (entry.waiting > 0) await entry.line.catch(() => {});
 				if (this.#now() - entry.lookedAt > UNWATCHED_MS) return;
 				const started = this.#now();
