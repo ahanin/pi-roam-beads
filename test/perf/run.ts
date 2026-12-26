@@ -5,7 +5,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus, release, tmpdir, totalmem } from "node:os";
 import { join } from "node:path";
-import { check, groups, REPS, type Report, type Sample, summarize, watched } from "./budgets.ts";
+import { check, exceptions, groups, REPS, type Report, type Sample, summarize, watched } from "./budgets.ts";
 import { names } from "./fixtures.ts";
 import { inconclusive, preflight, type Ticks, watch } from "./quiet.ts";
 import { table } from "./table.ts";
@@ -146,6 +146,9 @@ function compare(before: string, after: string) {
 	else errors.unshift("The capture doesn't say what failed");
 	console.log(`p50/p95, before (${baseline.revision.slice(0, 7)}) → after (${candidate.revision.slice(0, 7)})\n`);
 	console.log(table(had, current));
+	console.log("\nAgreed exceptions:");
+	for (const [key, { ceiling, why }] of Object.entries(exceptions))
+		console.log(`  ${key}: ${ceiling ? `at most ${ceiling.join("/")}` : "no worse than the baseline"}; ${why}`);
 	console.log(`\nNo baseline, held to the absolute budgets only: ${unmatched.join(", ") || "none"}`);
 	if (errors.length) throw Error(`Performance gate failed:\n${errors.join("\n")}`);
 	console.log("Performance budgets passed");

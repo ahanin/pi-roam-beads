@@ -80,6 +80,17 @@ type Group = {
 	readonly newer: boolean;
 };
 
+/**
+ * Agreed exceptions, each by name: the plugin wraps bd, so where bd alone takes the time a measure only may not get worse
+ * than the baseline (no `ceiling`); a near miss has a ceiling of its own and an issue to remove it by.
+ */
+export const exceptions: Readonly<Record<string, { readonly ceiling?: Ceiling; readonly why: string }>> = {
+	"history.searchMs": {
+		why: "bd's own query over title, description and notes of 50,200 issues takes 1.6 s (prb-7rv)",
+	},
+	"epics.refreshCommands": { ceiling: [6, 6], why: "one command per level of closed parents (prb-eaz)" },
+};
+
 /** The repetitions of a capture. */
 export const REPS = 5;
 
@@ -168,10 +179,14 @@ export function check(candidate: readonly Sample[], baseline: readonly Sample[])
 		const pair = current.report.get(key);
 		// Missing: said above.
 		if (pair === undefined || ceiling === undefined) continue;
-		errors.push(...exceeding(key, pair, ceiling));
+		const exception = exceptions[key];
+		const most = exception === undefined ? ceiling : exception.ceiling;
+		if (most) errors.push(...exceeding(key, pair, most));
 		const had = before.report.get(key);
-		const most = growth(metric);
-		if (had) errors.push(...exceeding(key, pair, [had.p50 * most, had.p95 * most], "regression limit"));
+		const grown = growth(metric);
+		if (had) errors.push(...exceeding(key, pair, [had.p50 * grown, had.p95 * grown], "regression limit"));
+		// Without either limit an exception would judge nothing.
+		else if (!most) errors.push(`${key}: an exception without a ceiling needs a baseline`);
 	}
 	return { errors, unmatched, current: current.report, before: before.report };
 }
