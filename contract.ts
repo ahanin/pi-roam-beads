@@ -38,8 +38,8 @@ export const SettingsKind = beadsPlugin.thing("settings", {
 	seed: { name: "Beads", input: {} },
 });
 
-/** The most issues one answer of the list holds. */
-export const LIST_MAX = 2_000;
+/** The most issues one answer of the list holds; a longer list is sent in pages. */
+export const LIST_PAGE = 500;
 
 /** The most characters of one of an issue's texts. */
 export const TEXT_MAX = 50_000;
@@ -118,8 +118,6 @@ const Version = str({ min: 1, max: 200 });
 const Coverage = {
 	/** How many issues aren't done, listed or not. */
 	total: int({ min: 0 }),
-	/** Where `more` begins the next page of them; none where all are listed. */
-	next: opt(str({ max: 100_000 })),
 	/** More was closed lately than is listed. */
 	recentCut: bool(),
 	/** More is under way or waits for a person than is listed. */
@@ -128,21 +126,28 @@ const Coverage = {
 
 /**
  * What a folder holds: no beads database, its issues, or (`same`) those of the version the caller has, or (`changes`) what
- * differs from that version, `base`; `missing`: bd isn't installed on the machine. The issues are the ones not done (of a
- * large store a page of them, what is under way or waits for a person, and what these name), those closed lately and their
- * done parents. The rest comes from `more` and `history`.
+ * differs from that version, `base`; `missing`: bd isn't installed on the machine. The issues are the ones not done, those
+ * closed lately and their done parents. Of a large store the server reads a first page at once and the rest by itself, so
+ * fewer than `total` are listed until it has. History comes from `history`.
  */
 export const IssuesRead = union([
 	obj({ kind: lit("missing") }),
 	obj({ kind: lit("none") }),
 	obj({ kind: lit("same") }),
-	obj({ kind: lit("issues"), version: Version, issues: arr(Issue, { max: LIST_MAX }), ...Coverage }),
+	obj({
+		kind: lit("issues"),
+		version: Version,
+		issues: arr(Issue, { max: LIST_PAGE }),
+		...Coverage,
+		/** There is a further page of the list, after this id. */
+		next: opt(IssueId),
+	}),
 	obj({
 		kind: lit("changes"),
 		version: Version,
 		base: Version,
-		changed: arr(Issue, { max: LIST_MAX }),
-		removed: arr(IssueId, { max: LIST_MAX }),
+		changed: arr(Issue, { max: LIST_PAGE }),
+		removed: arr(IssueId, { max: LIST_PAGE }),
 		...Coverage,
 	}),
 ]);
@@ -155,7 +160,7 @@ export const PAGE = 100;
 
 /** A page of issues: `next` is where the next one begins, none at the end; `total`: how many there are, on the first. */
 export const IssuePage = obj({
-	issues: arr(Issue, { max: 2 * PAGE }),
+	issues: arr(Issue, { max: PAGE }),
 	next: opt(str({ max: 100_000 })),
 	total: opt(int({ min: 0 })),
 });
@@ -499,10 +504,12 @@ export const Beads = beadsPlugin.remote("issues", {
 		/**
 		 * The issues of the database `at`'s folder belongs to (see `IssuesRead`); `none` where it has none. `known`: the
 		 * version the caller has, answered `same` while it stands. `fresh`: read all again, also where bd reports no change.
+		 * `after`: the next page, after that id.
 		 */
-		list: method(obj({ at: LocationInput, known: opt(Version), fresh: opt(bool()) }), IssuesRead),
-		/** A further page of the issues that aren't done, the last made first; `cursor`: the list's or a page's `next`. */
-		more: method(obj({ at: LocationInput, cursor: str({ max: 100_000 }) }), IssuePage),
+		list: method(
+			obj({ at: LocationInput, known: opt(Version), fresh: opt(bool()), after: opt(IssueId) }),
+			IssuesRead,
+		),
 		/**
 		 * A page of the done issues, the last closed first, narrowed by one value of each field (`""`: any) and by
 		 * `parent`; `cursor`: a page's `next`.

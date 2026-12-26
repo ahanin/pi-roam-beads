@@ -16,7 +16,7 @@ import { useConversationLocation } from "@earendil-works/pi-roam/v1/web/sessions
 import { createContext, type DragEvent, useCallback, useContext, useLayoutEffect, useRef } from "react";
 import { Beads, type Issue } from "./contract.ts";
 import { BeadsPaneToken } from "./contract.web.ts";
-import { type Held, heldAfter } from "./delta.ts";
+import { type Held, readWith } from "./delta.ts";
 import { wordsInTexts } from "./filter.ts";
 import { type BeadsHeld, NOTHING } from "./held.ts";
 import { IssueMention, type IssueSubject, labelOf } from "./mention.ts";
@@ -82,7 +82,7 @@ function Searching({ beads, at, ...props }: Props & { readonly beads: BeadsHeld;
 	const last = useRef<Held>(undefined);
 	const search = useCallback(
 		async (query: string, ctx: Parameters<BeadsHeld["list"]>[1]) => {
-			const read = heldAfter(last.current, await beads.list({ at, known: last.current?.version }, ctx));
+			const read = await readWith((known, after) => beads.list({ at, known, after }, ctx), last.current);
 			if (read.kind !== "issues") return [];
 			last.current = read;
 			const listed = new Set(read.issues.map((issue) => issue.id));

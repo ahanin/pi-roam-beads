@@ -24,6 +24,7 @@ import { placeReachNow } from "@earendil-works/pi-roam/v1/server/files";
 import { actOn, undoOn } from "./acting.ts";
 import { listIssues } from "./active.ts";
 import { commitOf, databaseOf, installed, showIssue } from "./bd.ts";
+import { completion } from "./complete.ts";
 import { Beads, type Running, type Synced } from "./contract.ts";
 import { answerOf } from "./delta.ts";
 import { create, doomedBy, editOn, relabelOn, relateOn, removeAll, uncreate } from "./editing.ts";
@@ -32,9 +33,8 @@ import { commitSettings, unfinishedIn } from "./git.ts";
 import { Busy, type Place, Projects } from "./live.ts";
 import { serveLive } from "./live-object.ts";
 import { messages } from "./messages.ts";
-import { activePage, closedIssues, findIssues, relatedOf } from "./pages.ts";
+import { closedIssues, findIssues, relatedOf } from "./pages.ts";
 import { Reader, type Source } from "./reader.ts";
-import { DONE_ALONE } from "./rows.ts";
 import { SettingsStore, serveSettings } from "./settings.ts";
 import {
 	connect,
@@ -192,10 +192,19 @@ export default defineFacet((host) => {
 				return last?.statuses;
 			};
 			return {
-				list: async ({ at, known, fresh }, ctx) => {
+				list: async ({ at, known, fresh, after }, ctx) => {
 					const { env, folder } = await placed(at, ctx);
+					// A further page is of what the look for the first one read: no new look for each.
+					if (after !== undefined) {
+						const database = await reader.databaseOf(sourceOf(env, at.machine, folder, signals), false, ctx);
+						const held = database === undefined ? undefined : reader.lastOf(at.machine, database);
+						if (held !== undefined) return answerOf(held, known, after);
+					}
 					if (known === undefined && !(await installed(env, folder, ctx))) return { kind: "missing" };
-					const looked = await reader.read(sourceOf(env, at.machine, folder, signals), fresh ?? false, ctx);
+					const source = sourceOf(env, at.machine, folder, signals, (version) =>
+						projects.update({ machine: at.machine, folder }, { version }),
+					);
+					const looked = await reader.read(source, fresh ?? false, ctx);
 					if (looked === undefined) return { kind: "none" };
 					const { snapshot, database, state } = looked;
 					const place = { machine: at.machine, folder };
@@ -209,7 +218,7 @@ export default defineFacet((host) => {
 						await countWaiting(place, env, ctx);
 					}
 					projects.update(place, { version: snapshot.version });
-					return answerOf(snapshot, known);
+					return answerOf(snapshot, known, after);
 				},
 				changed: async ({ at }, ctx) => {
 					const { env, folder } = await placed(at, ctx);
@@ -219,11 +228,6 @@ export default defineFacet((host) => {
 				show: async ({ at, id }, ctx) => {
 					const { env, folder } = await placed(at, ctx);
 					return showIssue(env, folder, id, ctx);
-				},
-				more: async ({ at, cursor }, ctx) => {
-					const { env, folder } = await placed(at, ctx);
-					const statuses = (await statusesAt(env, at.machine, folder, ctx)) ?? DONE_ALONE;
-					return activePage(env, folder, cursor, statuses, ctx);
 				},
 				history: async ({ at, cursor, ...narrow }, ctx) => {
 					const { env, folder } = await placed(at, ctx);
@@ -373,7 +377,13 @@ const parentOf = (path: string) => path.replace(/[/\\][^/\\]*$/, "");
  * What the reader reads the issues of `folder` with. What it compares holds the files' signal beside bd's last commit, so a
  * write bd commits later is read too.
  */
-const sourceOf = (env: ExecutionEnv, machine: string, folder: string, signals: Signals): Source => ({
+const sourceOf = (
+	env: ExecutionEnv,
+	machine: string,
+	folder: string,
+	signals: Signals,
+	published?: (version: string) => void,
+): Source => ({
 	machine,
 	folder,
 	database: (context) => databaseOf(env, folder, context),
@@ -382,6 +392,8 @@ const sourceOf = (env: ExecutionEnv, machine: string, folder: string, signals: S
 		return commit === undefined ? undefined : `${commit} ${await signals.of(env, machine, database)}`;
 	},
 	list: (context, had) => listIssues(env, folder, context, had),
+	complete: (held, touched, context) => completion(env, folder, held, touched, context),
+	published,
 });
 
 function unreachable(why: string) {

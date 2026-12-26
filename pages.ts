@@ -35,13 +35,6 @@ function afterOf(cursor: string | undefined): After {
 /** bd writes times to the second, and what it is asked for as before or after an instant leaves the instant out. */
 const shifted = (at: string, by: number) => new Date(Date.parse(at) + by).toISOString().replace(/\.\d+Z$/, "Z");
 
-/** Where the page after `issues`, the first newest first by `timeOf`, begins. */
-export function cursorAfter(issues: readonly Issue[], timeOf: (issue: Issue) => string): string {
-	const at = issues.reduce((least, issue) => (least === "" || timeOf(issue) < least ? timeOf(issue) : least), "");
-	const ids = issues.filter((issue) => timeOf(issue) === at).map((issue) => issue.id);
-	return JSON.stringify({ part: 0, at, ids });
-}
-
 /** What a page is asked with: at most `limit`, made before `before`, or of the instant `tie` without those held. */
 type Asked = { readonly limit: number; readonly before?: string; readonly tie?: After };
 
@@ -56,19 +49,20 @@ async function pageAfter(
 	timeOf: (issue: Issue) => string,
 	ask: (asked: Asked) => Promise<Answered>,
 	excludes: boolean,
+	size: number = PAGE,
 ): Promise<{ readonly issues: Issue[]; readonly next: After | undefined }> {
 	const { at, part } = after;
-	const tie = !excludes && !after.past && after.ids.length >= PAGE;
+	const tie = !excludes && !after.past && after.ids.length >= size;
 	const asked: Asked = tie
-		? { limit: PAGE, tie: after }
+		? { limit: size, tie: after }
 		: at === ""
-			? { limit: PAGE }
+			? { limit: size }
 			: after.past
-				? { limit: PAGE, before: at }
-				: { limit: excludes ? PAGE : PAGE + after.ids.length, before: shifted(at, 1_000) };
+				? { limit: size, before: at }
+				: { limit: excludes ? size : size + after.ids.length, before: shifted(at, 1_000) };
 	const rows = await ask(asked);
 	const held = new Set(after.past ? [] : after.ids);
-	const issues = rows.issues.filter((issue) => !held.has(issue.id)).slice(0, PAGE);
+	const issues = rows.issues.filter((issue) => !held.has(issue.id)).slice(0, size);
 	const more = rows.issues.length >= rows.limit;
 	if (tie) {
 		const ids = [...after.ids, ...issues.map((issue) => issue.id)];
@@ -91,16 +85,18 @@ const tieOf = (field: "created" | "closed", { at, ids }: After) => [
 const some = (statuses: readonly string[]) => `(${statuses.map((status) => `status=${status}`).join(" OR ")})`;
 
 /**
- * A page of the issues that aren't done, the last made first, as bd says each stands, with the parents these name; the
- * first of them is what a look reads, so this is asked from its `next`.
+ * A page of the issues that aren't done, the last made first, as bd says each stands from its own relations and flags;
+ * `off`: those put off past now; `oldest`: when its last one was made (`""`: it has none). One command for the rows, one
+ * for the flags.
  */
 export async function activePage(
 	env: ExecutionEnv,
 	folder: string,
 	cursor: string | undefined,
 	categories: ReadonlyMap<string, Category>,
+	size: number,
 	context: Context,
-): Promise<Page> {
+): Promise<{ readonly issues: Issue[]; readonly next?: string; readonly off: string[]; readonly oldest: string }> {
 	const open = statusesOf(categories, false);
 	const deferred = new Set<string>();
 	const parse = (json: string) => {
@@ -123,24 +119,20 @@ export async function activePage(
 			return { issues: read.value, limit: read.limit };
 		},
 		false,
+		size,
 	);
-	const held = new Set(issues.map((issue) => issue.id));
-	const missing = [
-		...new Set(issues.flatMap((issue) => (issue.parent === null || held.has(issue.parent) ? [] : issue.parent))),
-	].slice(0, PAGE);
-	const parents = await issuesById(env, folder, missing, categories, context);
-	for (const id of parents.deferred) deferred.add(id);
-	const rows = [...issues, ...parents.issues];
 	const blocked = await blockedAmong(
 		env,
 		folder,
-		rows.filter((issue) => issue.category !== "done").map((issue) => issue.id),
+		issues.map((issue) => issue.id),
 		context,
 	);
-	const shut = new Set(rows.filter((issue) => issue.status === "closed").map((issue) => issue.id));
+	const shut = new Set(issues.filter((issue) => issue.status === "closed").map((issue) => issue.id));
 	return {
-		issues: standing(rows, blocked, deferred, shut),
+		issues: standing(issues, blocked, deferred, shut),
 		...(next === undefined ? {} : { next: JSON.stringify(next) }),
+		off: [...deferred],
+		oldest: issues.reduce((least, issue) => (least === "" || issue.created < least ? issue.created : least), ""),
 	};
 }
 

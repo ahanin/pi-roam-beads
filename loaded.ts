@@ -1,4 +1,4 @@
-// What a pane reads beside the list, on demand: further pages of the active set, pages of history and of a search, and
+// What a pane reads beside the list, on demand: pages of history and of a search, and
 // what one issue relates to. What these bring is kept, so it shows like the rest; the list, where it has one, says how it
 // stands.
 import type { Context } from "@earendil-works/pi-roam/v1";

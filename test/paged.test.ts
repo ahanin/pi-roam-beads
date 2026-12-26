@@ -8,11 +8,14 @@ import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { NodeExecutionEnv } from "@earendil-works/pi-roam/v1/server";
-import { ACTIVE_PAGE, listIssues } from "../active.ts";
+import { ACTIVE_PAGE, ATTENTION_MAX, type Listed, listIssues } from "../active.ts";
 import { PAGE_BYTES } from "../bd.ts";
+import { completed, completion } from "../complete.ts";
 import type { Issue } from "../contract.ts";
-import { activePage } from "../pages.ts";
-import { indexOf, pathOf } from "../tree.ts";
+import { EVERYTHING_OPEN, findIn } from "../filter.ts";
+import { nowOf } from "../now.ts";
+import { parseBlocked, parseList, parseReady, parseStatuses } from "../parse.ts";
+import { indexOf, type Node, pathOf } from "../tree.ts";
 import { rows } from "./perf/fixtures.ts";
 
 const installed = spawnSync("bd", ["version"]).status === 0;
@@ -53,20 +56,59 @@ function store(imported: object[], extra: (bd: (...args: string[]) => string) =>
 
 type Store = ReturnType<typeof store>;
 
-/** The first look's issues and every further page; each page checked to be bounded. */
+/** The first look, and what completing it comes to. */
 async function everything({ env, folder }: Store) {
 	const first = await listIssues(env, folder, context);
-	const all = new Map(first.issues.map((issue) => [issue.id, issue]));
-	let next = first.next;
-	let pages = 0;
-	while (next !== undefined) {
-		const page = await activePage(env, folder, next, first.statuses, context);
-		assert.ok(page.issues.length <= 2 * 100, `${page.issues.length} on one page`);
-		for (const issue of page.issues) all.set(issue.id, issue);
-		next = page.next;
-		assert.ok(++pages < 80, "pages that end");
-	}
-	return { first, all };
+	const full = await completed(env, folder, first, context);
+	return { first, full, all: new Map(full.issues.map((issue) => [issue.id, issue])) };
+}
+
+/** The issues as main reads them: everything at once, with bd's own lists of what is blocked and ready. */
+function unbounded({ bd }: Store): Issue[] {
+	const json = (...args: string[]) => bd(...args, "--json");
+	const standing = {
+		categories: parseStatuses(json("statuses")),
+		blockers: parseBlocked(json("blocked")),
+		ready: parseReady(json("ready", "--limit", "0")),
+	};
+	const listed = json("list", "--all", "--flat", "--limit", "0", "--brief", "--include-gates");
+	return parseList(listed, standing).issues;
+}
+
+/** What a person sees of `issues`: the open ones, the tree, the views, the Now page and how far each open one is. */
+function seen(issues: readonly Issue[]) {
+	const index = indexOf(issues);
+	const ids = (list: readonly { readonly id: string }[]) => list.map((each) => each.id);
+	const shape = (nodes: readonly Node[]): unknown => nodes.map((node) => [node.issue.id, shape(node.children)]);
+	const view = (name: "open" | "ready" | "blocked" | "due") => {
+		const found = findIn(index, issues, { ...EVERYTHING_OPEN, view: name }, new Set());
+		return [found.count, found.kind === "tree" ? shape(found.nodes) : ids(found.issues)];
+	};
+	const now = nowOf(index, issues, Date.now());
+	const streams = (list: typeof now.active) =>
+		list.map((stream) => [
+			stream.epic?.id,
+			ids(stream.working),
+			ids(stream.next),
+			ids(stream.finished).sort(),
+			ids(stream.made).sort(),
+		]);
+	const open = issues
+		.filter((issue) => issue.category !== "done")
+		.sort((a, b) => a.id.localeCompare(b.id))
+		.map(({ childCount: _count, childDone: _done, blockers, ...issue }) => {
+			const { closed, total } = index.progressOf(index.byId.get(issue.id)!);
+			return { ...issue, blockers: [...blockers].sort(), progress: `${closed}/${total}` };
+		});
+	return {
+		open,
+		views: [view("open"), view("ready"), view("blocked"), view("due")],
+		needs: now.needs.map((need) => [need.issue.id, need.holds]),
+		active: streams(now.active),
+		others: streams(now.others),
+		loose: now.loose === undefined ? [] : streams([now.loose]),
+		counts: [now.inProgress, now.quiet],
+	};
 }
 
 const open = (issues: Iterable<Issue>) =>
@@ -80,7 +122,6 @@ describe("a store larger than a page", { skip: !installed }, () => {
 	const filler = Array.from({ length: 150 }, (_, at) => `t-new${String(at).padStart(3, "0")}`);
 	/** More of one instant than two pages hold. */
 	const tied = Array.from({ length: 260 }, (_, at) => `t-tie${String(at).padStart(3, "0")}`);
-	const standing = ["cond", "waits", "external", "blocked", "future", "past", "custom", "frozen", "decision"];
 
 	before(() => {
 		mixed = store(
@@ -98,6 +139,25 @@ describe("a store larger than a page", { skip: !installed }, () => {
 					...links("t-done-child", ["t-root", "parent-child"]),
 				}),
 				row("t-shipped", 9, { status: "d1" }),
+				row("t-urgent", 10, { priority: 0, due_at: time(20) }),
+				// A task over tasks, one of them closed; a closed parent over an open one; a blocker done as bd doesn't count.
+				row("t-task", 11),
+				row("t-task-open", 12, links("t-task-open", ["t-task", "parent-child"])),
+				row("t-task-done", 13, {
+					status: "closed",
+					closed_at: time(14),
+					...links("t-task-done", ["t-task", "parent-child"]),
+				}),
+				row("t-shut", 15, { status: "closed", closed_at: time(16), issue_type: "epic" }),
+				row("t-orphan", 17, links("t-orphan", ["t-shut", "parent-child"])),
+				row("t-freed", 18, links("t-freed", ["t-done-child", "blocks"])),
+				row("t-shipless", 19, links("t-shipless", ["t-shipped", "blocks"])),
+				row("t-idle-epic", 20, { issue_type: "epic" }),
+				row("t-both", 21, links("t-both", ["t-root", "parent-child"], ["t-blocker", "blocks"])),
+				row("t-off", 22, { status: "deferred" }),
+				row("t-off-child", 23, links("t-off-child", ["t-off", "parent-child"])),
+				row("t-stuck", 24, links("t-stuck", ["t-blocker", "blocks"], ["t-done-child", "blocks"])),
+				row("t-under-stuck", 25, links("t-under-stuck", ["t-stuck", "parent-child"])),
 				...tied.map((id) => row(id, 100)),
 				// New: the first page.
 				...filler.map((id, at) => row(id, 1000 + at)),
@@ -121,62 +181,56 @@ describe("a store larger than a page", { skip: !installed }, () => {
 	it("reads a page, what is under way or waits for a person, and what these name", async () => {
 		const read = await listIssues(mixed.env, mixed.folder, context);
 		const by = new Map(read.issues.map((issue) => [issue.id, issue]));
-		const total = filler.length + tied.length + 6 + 11;
+		const total = filler.length + tied.length + 6 + 11 + 12;
 		assert.equal(read.total, total);
-		assert.ok(read.issues.length <= ACTIVE_PAGE + 100 && read.next !== undefined);
-		for (const id of ["t-working", "t-mine", "t-person"]) assert.ok(by.has(id), `${id} however old`);
-		assert.equal(by.get("t-child")?.parent, "t-root");
-		assert.ok(by.has("t-root") && by.has("t-blocker"), "what the page names");
-		// The epic's children: two open ones and a closed one listed or not, one done as bd counts.
-		assert.deepEqual([by.get("t-root")?.childCount, by.get("t-root")?.childDone], [4, 1]);
-		assert.deepEqual(by.get("t-held")?.blockers, ["t-blocker"]);
+		assert.ok(read.issues.length <= ACTIVE_PAGE + ATTENTION_MAX && !read.complete);
+		for (const id of ["t-urgent", "t-working", "t-mine", "t-person"]) assert.ok(by.has(id), `${id} however old`);
 	});
 
-	it("says what is blocked and ready as bd does, for what it reads", async () => {
-		const read = await listIssues(mixed.env, mixed.folder, context);
-		const bdSays = (...args: string[]) =>
-			new Set((JSON.parse(mixed.bd(...args, "--json")) as { id: string }[]).map((each) => each.id));
-		const blocked = bdSays("blocked");
-		const ready = bdSays("ready", "--limit", "0");
-		const here = read.issues.filter((issue) => issue.category !== "done");
-		for (const id of standing) assert.ok(here.some((issue) => issue.id === `t-${id}`));
-		assert.deepEqual(
-			here.filter((issue) => issue.blockers.length > 0).map((issue) => issue.id),
-			here.filter((issue) => blocked.has(issue.id)).map((issue) => issue.id),
-		);
-		assert.deepEqual(
-			here.filter((issue) => issue.ready).map((issue) => issue.id),
-			here.filter((issue) => ready.has(issue.id)).map((issue) => issue.id),
-		);
+	it("completes what it read to what a read of everything shows", async () => {
+		mixed.bd("close", mixed.bd("create", "Just done", "--parent", "t-root", "--silent"));
+		const { full } = await everything(mixed);
+		assert.equal(full.complete, true);
+		assert.equal(full.total, open(full.issues).length);
+		const whole = unbounded(mixed);
+		assert.deepEqual(seen(full.issues), seen(whole));
+		// What a change leaves alone stays as it is when read again.
+		const again = await completed(mixed.env, mixed.folder, full, context);
+		assert.deepEqual(seen(again.issues), seen(whole));
 	});
 
-	it("reaches every issue page by page, through many made at one instant", async () => {
-		const { first, all } = await everything(mixed);
-		const listed = JSON.parse(mixed.bd("list", "--all", "--flat", "--include-gates", "--limit", "0", "--json")) as {
-			id: string;
-			status: string;
-		}[];
-		assert.deepEqual(
-			open(all.values()),
-			listed
-				.filter((each) => each.status !== "closed" && each.status !== "d1")
-				.map((each) => each.id)
-				.sort(),
-		);
-		assert.equal(open(all.values()).length, first.total);
-	});
-
-	it("shows an edit to an issue the look doesn't hold, once its page is read", async () => {
+	it("stops past the most it reads by itself, and says so", async () => {
 		const first = await listIssues(mixed.env, mixed.folder, context);
-		assert.equal(
-			first.issues.find((issue) => issue.id === "t-under-old"),
-			undefined,
-		);
+		let held: Listed = first;
+		for await (const update of completion(mixed.env, mixed.folder, () => held, new Set(), context, 250))
+			held = update(held);
+		assert.equal(held.complete, false);
+		assert.ok(open(held.issues).length >= 250 && open(held.issues).length < held.total);
+	});
+
+	it("says without a shell what is blocked, from bd's whole list", async () => {
+		const env = new NodeExecutionEnv({ cwd: mixed.folder });
+		const exec = env.exec.bind(env);
+		env.exec = async (argv, options, ctx) =>
+			argv[0] === "sh"
+				? ({ ok: false, error: { code: "spawn_error", message: "no sh" } } as Awaited<ReturnType<typeof exec>>)
+				: exec(argv, options, ctx);
+		const { full } = await everything({ ...mixed, env });
+		assert.deepEqual(seen(full.issues), seen(unbounded(mixed)));
+	});
+
+	it("shows a change to an issue outside the first page: its own time at the next look, the rest once completed", async () => {
+		const { full } = await everything(mixed);
 		mixed.bd("update", "t-under-old", "--title", "Renamed");
-		const second = await listIssues(mixed.env, mixed.folder, context, first);
-		assert.deepEqual(second.issues, first.issues);
-		const { all } = await everything(mixed);
-		assert.equal(all.get("t-under-old")?.title, "Renamed");
+		mixed.bd("label", "add", "t-tie000", "quiet");
+		mixed.bd("delete", "t-tie001", "--force");
+		const looked = await listIssues(mixed.env, mixed.folder, context, full);
+		const by = (listed: Listed) => new Map(listed.issues.map((issue) => [issue.id, issue]));
+		assert.equal(by(looked).get("t-under-old")?.title, "Renamed");
+		const after = await completed(mixed.env, mixed.folder, looked, context);
+		assert.deepEqual(by(after).get("t-tie000")?.labels, ["quiet"]);
+		assert.equal(by(after).has("t-tie001"), false);
+		assert.deepEqual(seen(after.issues), seen(unbounded(mixed)));
 	});
 
 	it("cuts a page heavy with relations for its bytes, and still reaches every issue", async () => {
@@ -221,8 +275,8 @@ describe("a store larger than a page", { skip: !installed }, () => {
 	it("reaches all of more than 5,000 active issues", async () => {
 		const active = store(rows("active"));
 		try {
-			const { first, all } = await everything(active);
-			assert.deepEqual([first.total, all.size], [5200, 5200]);
+			const { first, full, all } = await everything(active);
+			assert.deepEqual([first.total, full.total, all.size, full.complete], [5200, 5200, 5200, true]);
 		} finally {
 			rmSync(active.folder, { recursive: true, force: true });
 		}
@@ -243,12 +297,13 @@ describe("a store larger than a page", { skip: !installed }, () => {
 			const { first, all } = await everything(tree);
 			assert.equal(all.size, 451);
 			const by = new Map(first.issues.map((issue) => [issue.id, issue]));
-			assert.deepEqual([by.get("t-wide")?.childCount, by.get("t-wide")?.childDone], [300, 0]);
-			const partial = indexOf(first.issues);
-			const progress = partial.progressOf(partial.byId.get("t-wide")!);
-			assert.deepEqual([progress.closed, progress.total, progress.partial], [0, 300, true]);
+			// Before it is completed, what isn't read doesn't count as closed.
+			const partial = indexOf([...by.values()]);
+			assert.equal(partial.progressOf(partial.byId.get("t-wide") ?? [...by.values()][0]!).closed, 0);
 			const whole = indexOf([...all.values()]);
 			assert.equal(pathOf(whole, whole.byId.get(chain.at(-1)!)!).length, 149);
+			const progress = whole.progressOf(whole.byId.get("t-wide")!);
+			assert.deepEqual([progress.closed, progress.total, progress.partial], [0, 300, false]);
 		} finally {
 			rmSync(tree.folder, { recursive: true, force: true });
 		}

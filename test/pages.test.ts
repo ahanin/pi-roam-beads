@@ -8,7 +8,8 @@ import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { NodeExecutionEnv } from "@earendil-works/pi-roam/v1/server";
-import { listIssues } from "../active.ts";
+import { type Listed, listIssues } from "../active.ts";
+import { completed } from "../complete.ts";
 
 import type { Issue } from "../contract.ts";
 import { closedIssues, findIssues, relatedOf } from "../pages.ts";
@@ -64,8 +65,11 @@ describe("reading a store with history", { skip: !installed }, () => {
 	});
 	after(() => rmSync(folder, { recursive: true, force: true }));
 
+	/** A look and what follows it. */
+	const readAll = async (had?: Listed) => completed(env, folder, await listIssues(env, folder, context, had), context);
+
 	it("reads what isn't done, what was closed lately, the closed parents, and how many children an epic has", async () => {
-		const read = await listIssues(env, folder, context);
+		const read = await readAll();
 		const ids = read.issues.map((issue) => issue.id);
 		assert.deepEqual(ids, [
 			"t-epic",
@@ -85,18 +89,18 @@ describe("reading a store with history", { skip: !installed }, () => {
 	});
 
 	it("reads again only what a change can have touched, and drops what left", async () => {
-		const first = await listIssues(env, folder, context);
+		const first = await readAll();
 		bd("close", "t-open");
-		const second = await listIssues(env, folder, context, first);
+		const second = await readAll(first);
 		assert.equal(second.issues.find((issue) => issue.id === "t-open")?.category, "done");
 		bd("delete", "t-fresh", "--force");
-		const third = await listIssues(env, folder, context, second);
+		const third = await readAll(second);
 		assert.equal(
 			third.issues.find((issue) => issue.id === "t-fresh"),
 			undefined,
 		);
 		bd("reopen", "t-open");
-		const fourth = await listIssues(env, folder, context, third);
+		const fourth = await readAll(third);
 		assert.equal(fourth.issues.find((issue) => issue.id === "t-open")?.category, "active");
 	});
 

@@ -14,7 +14,7 @@ import { type Acting, Acts, LastAct, useActing } from "./act-view.tsx";
 import styles from "./beads.module.css";
 import { Beads, type Issue, type Live, LiveProject } from "./contract.ts";
 import { ALL, FIND, NEW, SHARING } from "./contract.web.ts";
-import { heldAfter } from "./delta.ts";
+import { readWith } from "./delta.ts";
 import { AddForm, Editable, Properties, Relations, Remove, Texts } from "./edit-view.tsx";
 import { FindPage } from "./find-view.tsx";
 import { type BeadsHeld, NOTHING } from "./held.ts";
@@ -122,10 +122,16 @@ function Issues({
 }: FolderProps & { readonly beads: BeadsHeld }) {
 	const { t } = useMessages(messages);
 	const pane = useRef<HTMLDivElement>(null);
-	const last = useRef<ReturnType<typeof heldAfter>>(undefined);
+	const last = useRef<Awaited<ReturnType<typeof readWith>>>(undefined);
 	const looks = useLooks(pane, async (fresh, ctx) => {
 		const had = last.current?.kind === "issues" ? last.current : undefined;
-		last.current = heldAfter(had, await beads.list({ at: location, known: had?.version, fresh }, ctx));
+		let asked = fresh;
+		last.current = await readWith((known, after) => {
+			const read = beads.list({ at: location, known, after, fresh: asked }, ctx);
+			// Once: the further pages are of that read.
+			asked = false;
+			return read;
+		}, had);
 		return last.current;
 	});
 	const { value, error, look, changed, refresh } = looks;
@@ -258,9 +264,7 @@ function Issues({
 									index={index}
 									issues={issues}
 									location={location}
-									next={list?.next}
 									onPick={pick}
-									shown={page === ALL}
 									total={list?.total ?? 0}
 								/>
 							</div>

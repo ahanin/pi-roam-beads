@@ -61,6 +61,7 @@ const source = (folder = "/a", database: string | undefined = "/a/db"): Source =
 				},
 			],
 			total: 1,
+			complete: true,
 			recentCut: false,
 			attentionCut: false,
 		};
@@ -117,19 +118,47 @@ it("goes on after a failed look, and finds a database made since", async () => {
 	assert.ok(await read(source("/b", "/b/db")));
 });
 
-it("reads on from the list before, and everything on a wish or after a while, however often it changed", async () => {
+it("reads on from the list before, also on a wish and after a while", async () => {
 	await read();
 	commit = "c2";
 	title = "Two";
 	await read();
 	await read(source(), true);
-	for (let minute = 0; minute < 6; minute++) {
-		now += 60_000;
-		commit = `m${minute}`;
-		await read();
-	}
+	now += FULL_MS;
+	await read();
 	assert.deepEqual(
 		given.map((had) => had === undefined),
-		[true, false, true, false, false, false, false, true, false],
+		[true, false, false, false],
 	);
+});
+
+it("completes a read behind the looks, tells what it came to, and goes one more round after a change meanwhile", async () => {
+	reader = new Reader(
+		() => now,
+		async () => {},
+	);
+	let rounds = 0;
+	let meanwhile: Promise<unknown> | undefined;
+	const told: string[] = [];
+	const following: Source = {
+		...source(),
+		published: (version) => told.push(version),
+		complete: async function* () {
+			rounds++;
+			if (rounds === 1) {
+				// A change while the first round runs: its look waits for this step, so the step can't wait for it.
+				commit = "c2";
+				meanwhile = read(following);
+			}
+			yield (held) => ({ ...held, total: 10 + rounds });
+		},
+	};
+	const first = await read(following);
+	await reader.idle();
+	await meanwhile;
+	const after = await read(following);
+	assert.equal(rounds, 2);
+	assert.equal(after?.total, 12);
+	assert.notEqual(after?.version, first?.version);
+	assert.equal(told.at(-1), after?.version);
 });

@@ -290,7 +290,7 @@ it("shows what is in progress, the tree, and an issue alone", { skip, timeout: 6
 	assert.deepEqual(server.errors, []);
 });
 
-it("loads the rest of a large active set when asked", { skip, timeout: 600_000 }, async () => {
+it("shows a large active set whole, without being asked", { skip, timeout: 600_000 }, async () => {
 	const large = mkdtempSync(join(tmpdir(), "pi-beads-large-"));
 	try {
 		const bd = (args: string[], input?: string) =>
@@ -324,13 +324,10 @@ it("loads the rest of a large active set when asked", { skip, timeout: 600_000 }
 		await page!.open(path);
 		const count = `document.querySelector("[data-beads-count]")?.dataset.beadsCount`;
 		const oldest = `document.querySelector('[data-beads-row="t-000"]') !== null`;
-		await browser.wait(`${count} === "125"`);
-		assert.match(await browser.text("[data-beads-all]"), /at least 125 issues.*125 of 180 open issues are loaded/s);
-		assert.equal(await browser.evaluate(oldest), false);
-		await browser.click("[data-beads-load-open]");
+		// The first page shows at once; the server reads the rest by itself and the pane follows.
 		await browser.wait(`${count} === "180"`);
 		assert.equal(await browser.evaluate(oldest), true);
-		assert.doesNotMatch(await browser.text("[data-beads-all]"), /at least|are loaded/);
+		assert.doesNotMatch(await browser.text("[data-beads-all]"), /at least|are read so far/);
 		assert.deepEqual(browser.errors, []);
 	} finally {
 		rmSync(large, { recursive: true, force: true });

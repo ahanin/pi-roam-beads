@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
-import type { Issue, IssuesRead } from "../contract.ts";
-import { answerOf, applied, type Held, HISTORY_MAX, heldAfter } from "../delta.ts";
+import { type Issue, type IssuesRead, LIST_PAGE } from "../contract.ts";
+import { answerOf, applied, type Held, HISTORY_MAX, readWith, stepFrom } from "../delta.ts";
 import { Reader, type Source } from "../reader.ts";
 
 const issue = (id: string, title = id) => ({ id, title }) as Issue;
@@ -20,7 +20,7 @@ it("sends what changed since the version a pane has, and applies to the same iss
 		folder: "/a",
 		database: async () => "/a/db",
 		state: async () => `${commit}`,
-		list: async () => ({ issues, total: issues.length, recentCut: false, attentionCut: false }),
+		list: async () => ({ issues, total: issues.length, complete: true, recentCut: false, attentionCut: false }),
 	};
 	const look = async () => {
 		commit++;
@@ -60,21 +60,28 @@ it("sends what changed since the version a pane has, and applies to the same iss
 	assert.equal(answerOf(await look(), "unknown").kind, "issues");
 });
 
-it("keeps a pane's list with each answer, and what says how much of the active set it holds", () => {
-	const snapshot = { issues: [issue("a")], total: 900, next: "c", recentCut: false, attentionCut: false };
-	const first = heldAfter(undefined, answerOf({ ...snapshot, version: "1", history: [] }, undefined)) as Held;
-	assert.deepEqual([first.total, first.next, first.issues.length], [900, "c", 1]);
-	assert.equal(heldAfter(first, { kind: "same" }), first);
-	const second = heldAfter(first, {
-		kind: "changes",
-		version: "2",
-		base: "1",
-		changed: [issue("b")],
-		removed: [],
-		total: 901,
-		recentCut: false,
-		attentionCut: true,
-	}) as Held;
-	assert.deepEqual([second.total, second.next, second.issues.length, second.attentionCut], [901, undefined, 2, true]);
-	assert.deepEqual(heldAfter(first, { kind: "none" }), { kind: "none" });
+it("reads all pages of a long list for a pane, and what changed while it did", async () => {
+	const id = (n: number) => `p-${String(n).padStart(5, "0")}`;
+	const before = Array.from({ length: 5200 }, (_, n) => issue(id(n)));
+	// Between the first page and the second: an edit to what was sent, one gone that wasn't yet, and one new.
+	const later = [issue("p-0"), issue(id(0), "Edited"), ...before.slice(1).filter((each) => each.id !== id(4000))];
+	const whole = { total: 5200, complete: true, recentCut: false, attentionCut: false };
+	let snapshot = { ...whole, issues: before, version: "1", history: [] as ReturnType<typeof stepFrom>[] };
+	let calls = 0;
+	const list = async (known: string | undefined, after?: string) => {
+		if (++calls === 2) snapshot = { ...whole, issues: later, version: "2", history: [stepFrom("1", before, later)] };
+		const answer = answerOf(snapshot, known, after);
+		assert.ok(answer.kind !== "issues" || answer.issues.length <= LIST_PAGE, "a bounded page");
+		return answer;
+	};
+	const held = (await readWith(list, undefined)) as Held;
+	assert.equal(held.version, "2");
+	assert.deepEqual(held.issues.map((each) => each.id).sort(), later.map((each) => each.id).sort());
+	assert.equal(held.issues.find((each) => each.id === id(0))?.title, "Edited");
+	assert.equal(await readWith(list, held), held);
+	// More changed than a page holds: the list again, in pages.
+	const edited = later.map((each) => issue(each.id, "Again"));
+	snapshot = { ...whole, issues: edited, version: "3", history: [stepFrom("2", later, edited)] };
+	const again = (await readWith(list, held)) as Held;
+	assert.equal(again.issues.filter((each) => each.title === "Again").length, 5200);
 });

@@ -69,18 +69,6 @@ function useInTexts(beads: BeadsHeld, location: Location, words: string, open: b
 }
 
 /**
- * The rest of a large active set, a page at a time once asked for, from where the list ends (`next`); read again when
- * shown after a change.
- */
-function useRest(beads: BeadsHeld, location: Location, next: string | undefined, shown: boolean) {
-	const [asked, setAsked] = useState(false);
-	const pages = usePages(asked && shown && next !== undefined ? "rest" : "", (cursor, ctx) =>
-		beads.more({ at: location, cursor: cursor ?? next! }, ctx),
-	);
-	return { ...pages, more: asked ? pages.more : () => setAsked(true) };
-}
-
-/**
  * The history the view shows, a page at a time, narrowed by the filter's fields. Words are not asked of it: they are
  * searched for (`useInTexts`).
  */
@@ -109,9 +97,7 @@ export function FindPage({
 	index,
 	beads,
 	location,
-	next,
 	total,
-	shown,
 	focused,
 	onPick,
 }: {
@@ -119,11 +105,8 @@ export function FindPage({
 	readonly index: Index;
 	readonly beads: BeadsHeld;
 	readonly location: Location;
-	/** Where the list ends in the active set, if it doesn't hold all of it, and how many are in that. */
-	readonly next: string | undefined;
+	/** How many issues aren't done, more than are held while the server still reads them. */
 	readonly total: number;
-	/** The page is in sight, so what it read before is read again after a change. */
-	readonly shown: boolean;
 	/** Counts the asks for the search field: each focuses it. */
 	readonly focused: number;
 	readonly onPick: Pick;
@@ -141,9 +124,8 @@ export function FindPage({
 	const open = filter.view !== "all" && filter.view !== "closed";
 	const inTexts = useInTexts(beads, location, filter.words, open);
 	const history = useHistory(beads, location, filter);
-	const rest = useRest(beads, location, next, shown);
 	const loaded = useMemo(() => issues.filter((issue) => issue.category !== "done").length, [issues]);
-	// Open issues not loaded: what the views over them find may be only part.
+	// Open issues the server hasn't read yet: what the views over them find may be only part.
 	const short = filter.view !== "closed" && total > loaded;
 	const atFirst = useMemo(() => openAtFirst(index, issues), [index, issues]);
 	const choices = useMemo(() => choicesOf(issues), [issues]);
@@ -327,17 +309,7 @@ export function FindPage({
 					)}
 				</>
 			)}
-			{short ? (
-				<>
-					<Text className={styles.note}>{t("openLoaded", loaded, total)}</Text>
-					{next === undefined || (rest.issues !== undefined && !rest.further) ? null : (
-						<button className={styles.offer} data-beads-load-open="" onClick={rest.more} type="button">
-							{t("openLoad")}
-						</button>
-					)}
-					<ErrorLine text={rest.error} />
-				</>
-			) : null}
+			{short ? <Text className={styles.note}>{t("openLoaded", loaded, total)}</Text> : null}
 			{filter.view === "all" && unloaded > 0 ? (
 				<>
 					<Text className={styles.note}>{t("closedUnloaded", unloaded)}</Text>
