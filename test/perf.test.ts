@@ -10,7 +10,7 @@ import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { answerOf } from "../delta.ts";
 import { parseList } from "../parse.ts";
 import { Reader, type Source } from "../reader.ts";
-import { budgets, reported, type Sample } from "./perf/budgets.ts";
+import { budgets, check, reported, type Sample } from "./perf/budgets.ts";
 import { names, rows } from "./perf/fixtures.ts";
 import { competing } from "./perf/quiet.ts";
 
@@ -159,8 +159,8 @@ const failures: Record<string, [candidate: () => unknown, says: RegExp, before?:
 		/small\.warmMs p50: 299 > regression limit 1\d\d/,
 	],
 	"over budget where there is no baseline": [
-		() => having("epics.refreshCommands", 6),
-		/epics\.refreshCommands p50: 6 > absolute 5/,
+		() => having("epics.coldCommands", 9),
+		/epics\.coldCommands p50: 9 > absolute 8/,
 	],
 	"a stale pane": [() => having("active.matrix.agentMidTurn", 2001), /agentMidTurn p50: 2001 > absolute 2000/],
 	"a missed signal": [() => having("small.matrix.missedSignal", 20001), /missedSignal p50: 20001 > absolute 20000/],
@@ -238,4 +238,16 @@ it("sends one edit in less than its budget, whatever the store holds", async () 
 		if (bytes > budgets.editBytes[0]) over.push(`${fixture}: ${bytes} bytes`);
 	}
 	assert.deepEqual(over, []);
+});
+
+it("holds an agreed exception to the baseline or to a ceiling of its own, and nothing else to less", () => {
+	const at = (fixture: string, metric: string, value: number) =>
+		complete().map((each) => (each.fixture === fixture && each.metric === metric ? { ...each, value } : each));
+	const errors = (samples: Sample[]) => check(samples, baseline.samples).errors;
+	assert.deepEqual(errors(at("history", "searchMs", 1_650)), [], "as slow as bd itself");
+	assert.match(errors(at("history", "searchMs", 2_500)).join(), /history\.searchMs p50.*regression/);
+	assert.match(errors(at("active", "searchMs", 1_650)).join(), /active\.searchMs p50.*absolute/);
+	assert.deepEqual(errors(at("epics", "refreshCommands", 6)), []);
+	assert.match(errors(at("epics", "refreshCommands", 7)).join(), /epics\.refreshCommands p50/);
+	assert.match(errors(at("wide", "refreshCommands", 6)).join(), /wide\.refreshCommands p50/);
 });

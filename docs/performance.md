@@ -35,6 +35,10 @@ What the baseline was taken without (the matrix and the `epics` fixture) is held
 as `No baseline, held to the absolute budgets only`. The baseline may lack nothing else. All budgets are in
 `test/perf/budgets.ts`.
 
+**Agreed exceptions** (owner's decision, December 26): the plugin wraps `bd`, so where `bd` alone takes the time a measure only
+may not get worse than the baseline, and a near miss is an issue instead of more tuning. Each is named in `exceptions` in
+`test/perf/budgets.ts` with its reason, and every comparison prints them.
+
 The steps alone, and parts of a capture to try something (`reader:epics`, `matrix:small`, ...); one that isn't whole never
 passes:
 
