@@ -10,7 +10,7 @@ import styles from "./beads.module.css";
 import type { EditField, Issue, IssueTexts, Relate } from "./contract.ts";
 import { wordsInTexts } from "./filter.ts";
 import { IssueButton, type Pick, StatusDot } from "./issue-parts.tsx";
-import { usePages } from "./loaded.ts";
+import { usePages, useStill } from "./loaded.ts";
 import { LongList } from "./long-list.tsx";
 import { messages } from "./messages.ts";
 import type { Change } from "./patches.ts";
@@ -730,7 +730,7 @@ function AddRelation({
 	const [relation, setRelation] = useState<Made>("blockedBy");
 	const [search, setSearch] = useState("");
 	// History is searched by bd, so a done issue not here yet can be picked too.
-	const words = wordsInTexts(search).join(" ");
+	const words = useStill(wordsInTexts(search).join(" "));
 	usePages(words, (cursor, ctx) => beads.find({ at: location, words, cursor }, ctx));
 	const found = candidates(index, issue, search, FOUND);
 	// A closed issue can't be closed again as one of these.

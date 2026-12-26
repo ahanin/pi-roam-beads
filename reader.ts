@@ -117,6 +117,11 @@ export class Reader {
 		return this.#entries.get(`${machine}\n${database}`)?.snapshot;
 	}
 
+	/** The state `database` on `machine` was in at the last look, if that is known. */
+	stateOf(machine: string, database: string): string | undefined {
+		return this.#entries.get(`${machine}\n${database}`)?.state;
+	}
+
 	/** The database of `source`'s folder; "none" is never remembered, as one may be set up at any time. */
 	async databaseOf(source: Source, fresh: boolean, context: Context): Promise<string | undefined> {
 		const key = `${source.machine}\n${source.folder}`;

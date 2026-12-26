@@ -213,7 +213,10 @@ export default defineFacet((host) => {
 				changed: async ({ at }, ctx) => {
 					const { env, folder } = await placed(at, ctx);
 					const database = await reader.databaseOf(sourceOf(env, at.machine, folder, signals), false, ctx);
-					return { signal: database === undefined ? "" : await signals.of(env, at.machine, database) };
+					if (database === undefined) return { signal: "" };
+					// Without files to watch, bd's commit as the looks find it.
+					const signal = await signals.of(env, at.machine, database);
+					return { signal: signal || (reader.stateOf(at.machine, database) ?? "").slice(0, 64) };
 				},
 				show: async ({ at, id }, ctx) => {
 					const { env, folder } = await placed(at, ctx);

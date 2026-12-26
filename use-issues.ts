@@ -1,12 +1,13 @@
 // What the pane reads and when. The issues: as the pane opens, at each end of the agent's turn, on Refresh, after a change,
-// as the pane comes into sight, when the change signal asked every `SIGNAL_MS` differs, and every `SEEN_MS` while it is there, or `UNSEEN_MS` while it isn't, for the count on its
-// tab. A failed read keeps the last answer beside its error, and what is shown says how old it is once that matters.
+// as the pane comes into sight, when the change signal asked every `SIGNAL_MS` differs, and every `SEEN_MS` while it is
+// there, or `UNSEEN_MS` while it isn't, for the count on its tab. The rest follows these looks (`Again`). A failed read
+// keeps the last answer beside its error, and what is shown says how old it is once that matters.
 import { BACKGROUND_CONTEXT, type Context, type SessionId, withAbortSignal } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { useAction } from "@earendil-works/pi-roam/v1/web";
 import { useSessionAgent } from "@earendil-works/pi-roam/v1/web/sessions";
 import { type RefObject, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { Looker } from "./looker.ts";
+import { Looker, type Turns } from "./looker.ts";
 
 /** How often a pane in sight asks whether anything changed. */
 const SIGNAL_MS = 1_000;
@@ -16,54 +17,93 @@ const UNSEEN_MS = 60_000;
 /** A slow machine is looked at less: this many times as long as a look takes lies between two. */
 const REST = 3;
 
-/** What a read has: the last answer, when that was asked for, and the last read's error, each if there is one. */
-export type Read<T> = { readonly value?: T; readonly at?: number; readonly error?: string };
+/** What a read has: the last answer, when and at which stamp it was asked for, and the last read's error, if any. */
+export type Read<T> = { readonly value?: T; readonly at?: number; readonly stamp?: string; readonly error?: string };
+
+/** When what was read on demand is read again. */
+export type Again = {
+	/** Another one after a look that may have found a change: what was read before is old. */
+	readonly stamp: string;
+	/** Another one with each look: what failed is asked for again. */
+	readonly retry: number;
+	readonly turns: Turns;
+	/** Where the answer shows: nothing old is read again while that is out of sight. */
+	readonly place: RefObject<HTMLElement | null>;
+};
+
+const NOWHERE: RefObject<null> = { current: null };
+
+/** Whether `element` can be seen: the page shows, and its pane in it. */
+const inSight = (element: RefObject<HTMLElement | null>) =>
+	document.visibilityState === "visible" && element.current?.checkVisibility() === true;
 
 /**
- * `load`'s answer, read again when `key` changes; after a failure also when `retry` does. A read under way ends before the
- * next begins, so changes that come faster than answers still get some.
+ * `load`'s answer, read at once when `key` changes, one read at a time. With `again` it is read again, in turn, once it is
+ * old or failed (see `Again`); without, only after a failure, when `retry` changes.
  */
-export function useRead<T>(key: string | number, load: (ctx: Context) => Promise<T>, retry = 0): Read<T> {
+export function useRead<T>(
+	key: string | number,
+	load: (ctx: Context) => Promise<T>,
+	retry = 0,
+	again?: Again,
+): Read<T> {
 	const action = useAction();
 	const [read, setRead] = useState<Read<T>>({});
-	const answered = useRef<string | number>(undefined);
-	const wanted = useRef(key);
+	const stamp = again?.stamp ?? "";
+	const wanted = useRef({ key, stamp });
+	const tried = useRef<typeof wanted.current>(undefined);
+	const answered = useRef<typeof wanted.current>(undefined);
 	const busy = useRef(false);
+	const queued = useRef(false);
 	const life = useRef<AbortController>(undefined);
+	const isWanted = (asked: typeof answered.current) =>
+		asked?.key === wanted.current.key && asked.stamp === wanted.current.stamp;
 	const ask = useEffectEvent((signal: AbortSignal) => action.overlap((ctx) => load(withAbortSignal(signal, ctx))));
 	const run = useEffectEvent(async (signal: AbortSignal) => {
 		if (busy.current) return;
 		busy.current = true;
-		try {
-			while (!signal.aborted && answered.current !== wanted.current) {
-				const asked = wanted.current;
-				const at = Date.now();
-				const result = await ask(signal);
-				if (signal.aborted) return;
-				if (result.kind === "done") {
-					answered.current = asked;
-					setRead({ value: result.value, at });
-				} else {
-					setRead((last) => ({ ...last, error: result.error }));
-					// Asked for something else meanwhile: that may do better.
-					if (asked === wanted.current) return;
-				}
-			}
-		} finally {
-			busy.current = false;
+		const asked = wanted.current;
+		tried.current = asked;
+		const at = Date.now();
+		const result = await ask(signal);
+		if (signal.aborted) return;
+		busy.current = false;
+		if (result.kind === "done") {
+			answered.current = asked;
+			setRead({ value: result.value, at, stamp: asked.stamp });
+		} else setRead((last) => ({ ...last, error: result.error }));
+		// Asked for something else meanwhile: after a failure that may do better.
+		if (!isWanted(asked)) next(signal);
+	});
+	const next = useEffectEvent((signal: AbortSignal) => {
+		if (isWanted(answered.current)) return;
+		if (again === undefined || tried.current?.key !== wanted.current.key) {
+			void run(signal);
+			return;
 		}
+		if (queued.current) return;
+		queued.current = true;
+		again.turns.take(async () => {
+			if (signal.aborted) return;
+			queued.current = false;
+			if (!isWanted(answered.current) && inSight(again.place)) await run(signal);
+		});
 	});
 	useEffect(() => {
 		const controller = new AbortController();
 		life.current = controller;
 		busy.current = false;
+		queued.current = false;
 		return () => controller.abort();
 	}, []);
-	// biome-ignore lint/correctness/useExhaustiveDependencies: `key` and `retry` say when to read again.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `retry` says when to read again.
 	useEffect(() => {
-		wanted.current = key;
-		if (life.current !== undefined) void run(life.current.signal);
-	}, [key, retry]);
+		wanted.current = { key, stamp };
+		if (life.current !== undefined) next(life.current.signal);
+	}, [key, stamp, retry]);
+	useComesInSight(again?.place ?? NOWHERE, () => {
+		if (life.current !== undefined) next(life.current.signal);
+	});
 	return read;
 }
 
@@ -72,7 +112,7 @@ export type Looks<T> = Read<T> & {
 	readonly since: number | undefined;
 	/** Looks now, or right after the look under way. */
 	readonly look: () => void;
-	/** Looks after the look under way and a rest as long as it took, so steady writes don't keep bd busy. */
+	/** Looks in turn, after the look under way and a rest as long as it took. */
 	readonly changed: () => void;
 	/** As `look`, reading everything again. */
 	readonly refresh: () => void;
@@ -82,6 +122,7 @@ export type Looks<T> = Read<T> & {
 export function useLooks<T>(
 	pane: RefObject<HTMLElement | null>,
 	load: (fresh: boolean, ctx: Context) => Promise<T>,
+	turns: Turns,
 ): Looks<T> {
 	const action = useAction();
 	const [read, setRead] = useState<Read<T>>({});
@@ -105,10 +146,9 @@ export function useLooks<T>(
 		else setRead((before) => ({ ...before, error: result.error }));
 	});
 	const [looker] = useState(() => new Looker((fresh) => once(fresh)));
-	const inSight = () => document.visibilityState === "visible" && pane.current?.checkVisibility() === true;
 	const tick = useEffectEvent(() => {
 		const { started, took } = last.current;
-		const pause = Math.max(inSight() ? SEEN_MS : UNSEEN_MS, REST * took);
+		const pause = Math.max(inSight(pane) ? SEEN_MS : UNSEEN_MS, REST * took);
 		if (Date.now() - started - took >= pause) looker.tick();
 	});
 	const rest = useEffectEvent(() => {
@@ -116,9 +156,12 @@ export function useLooks<T>(
 		const wait = looking.current ? SIGNAL_MS : started + 2 * took - Date.now();
 		owed.current = setTimeout(
 			() => {
-				owed.current = undefined;
 				if (looking.current) rest();
-				else looker.ask();
+				else
+					turns.take(async () => {
+						owed.current = undefined;
+						await looker.ask();
+					});
 			},
 			Math.max(0, wait),
 		);
@@ -126,7 +169,7 @@ export function useLooks<T>(
 	useEffect(() => {
 		const controller = new AbortController();
 		life.current = controller;
-		looker.ask();
+		void looker.ask();
 		const timer = setInterval(() => tick(), 1_000);
 		return () => {
 			clearInterval(timer);
@@ -136,43 +179,41 @@ export function useLooks<T>(
 		};
 	}, [looker]);
 	useComesInSight(pane, () => {
-		if (Date.now() - last.current.started > 2_000) looker.ask();
+		if (Date.now() - last.current.started > 2_000) void looker.ask();
 	});
 	return useMemo(
 		() => ({
 			...read,
 			since,
-			look: () => looker.ask(),
+			look: () => void looker.ask(),
 			changed: () => {
 				if (owed.current === undefined) rest();
 			},
-			refresh: () => looker.ask(true),
+			refresh: () => void looker.ask(true),
 		}),
 		[read, since, looker],
 	);
 }
 
 /**
- * Asks `signal` while `element` is in sight and calls `changed` when the answer differs from the last one, the first
- * included; answers the last. One question at a time; a failed one changes nothing, as the looks say what is wrong.
+ * Asks `signal` while `element` is in sight and calls `changed` with the answer when it differs from the last one, the
+ * first included. One question at a time; a failed one changes nothing, as the looks say what is wrong.
  */
 export function useSignal(
 	element: RefObject<HTMLElement | null>,
 	signal: (ctx: Context) => Promise<{ readonly signal: string }>,
-	changed: () => void,
+	changed: (signal: string) => void,
 	/** Whether there is anything to watch: without a database each question would start bd. */
 	watching: boolean,
-): string {
+): void {
 	const last = useRef("");
-	const [seen, setSeen] = useState("");
 	// Not an action: that renders the pane at the start and end of every call.
 	const ask = useEffectEvent(async (life: AbortSignal) => {
-		if (!watching || document.visibilityState !== "visible" || element.current?.checkVisibility() !== true) return;
+		if (!watching || !inSight(element)) return;
 		const answer = await signal(withAbortSignal(life, BACKGROUND_CONTEXT)).catch(() => undefined);
 		if (life.aborted || answer === undefined || answer.signal === last.current) return;
 		last.current = answer.signal;
-		setSeen(answer.signal);
-		changed();
+		changed(answer.signal);
 	});
 	useEffect(() => {
 		const controller = new AbortController();
@@ -187,7 +228,6 @@ export function useSignal(
 			controller.abort();
 		};
 	}, []);
-	return seen;
 }
 
 /** Calls `came` when `element` comes into sight: its pane is shown again, or the page itself. */
@@ -195,7 +235,7 @@ export function useComesInSight(element: RefObject<HTMLElement | null>, came: ()
 	const tell = useEffectEvent(came);
 	useEffect(() => {
 		const shown = () => {
-			if (document.visibilityState === "visible" && element.current?.checkVisibility() === true) tell();
+			if (inSight(element)) tell();
 		};
 		document.addEventListener("visibilitychange", shown);
 		const observer = new IntersectionObserver((entries) => {

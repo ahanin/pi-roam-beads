@@ -16,7 +16,7 @@ import type { Filter, Issue, SavedView } from "./contract.ts";
 import { choicesOf, EVERYTHING_OPEN, FIELDS, findIn, narrows, sameFilter, wordsInTexts } from "./filter.ts";
 import type { BeadsHeld } from "./held.ts";
 import { Count, IssueButton, issueKey, Path, type Pick } from "./issue-parts.tsx";
-import { type Pages, usePages } from "./loaded.ts";
+import { type Pages, usePages, useStill } from "./loaded.ts";
 import { LongList } from "./long-list.tsx";
 import { messages } from "./messages.ts";
 import { hasChildren, type Index, type Node, openAtFirst, pathOf } from "./tree.ts";
@@ -43,17 +43,10 @@ const FIELD_NAMES = {
 /** How many issues of a list show at first, and with each "more". */
 const LISTED = 50;
 
-/** How long the words stand still before bd looks for them in texts: a look keeps the agents out meanwhile. */
-const PAUSE_MS = 600;
-
 /** The issues bd found the words in, a page at a time; `open`: the closed ones left out. */
 function useInTexts(beads: BeadsHeld, location: Location, words: string, open: boolean) {
 	const wanted = wordsInTexts(words).join(" ");
-	const [asked, setAsked] = useState("");
-	useEffect(() => {
-		const timer = setTimeout(() => setAsked(wanted), PAUSE_MS);
-		return () => clearTimeout(timer);
-	}, [wanted]);
+	const asked = useStill(wanted);
 	const pages = usePages(asked === "" ? "" : `${open} ${asked}`, (cursor, ctx) =>
 		beads.find({ at: location, words: asked, open, cursor }, ctx),
 	);

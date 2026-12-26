@@ -5,21 +5,23 @@
 export class Looker {
 	readonly #look: (fresh: boolean) => Promise<void>;
 	#busy = false;
+	#running: Promise<void> = Promise.resolve();
 	#next: "look" | "fresh" | undefined;
 
 	constructor(look: (fresh: boolean) => Promise<void>) {
 		this.#look = look;
 	}
 
-	/** Somebody wants to know: now, or right after the look under way. */
-	ask(fresh = false): void {
+	/** Somebody wants to know: now, or right after the look under way. Ends with the last look. */
+	ask(fresh = false): Promise<void> {
 		if (this.#busy) this.#next = fresh || this.#next === "fresh" ? "fresh" : "look";
-		else void this.#run(fresh);
+		else this.#running = this.#run(fresh);
+		return this.#running;
 	}
 
 	/** Time passed: a look, unless one is under way. */
 	tick(): void {
-		if (!this.#busy) void this.#run(false);
+		if (!this.#busy) this.#running = this.#run(false);
 	}
 
 	async #run(fresh: boolean): Promise<void> {
@@ -31,5 +33,21 @@ export class Looker {
 			wanted = this.#next;
 		}
 		this.#busy = false;
+	}
+}
+
+/**
+ * The reads of a pane that follow changes, whatever they read: one after another, each followed by a rest as long as it
+ * took, so steady writes don't keep bd busy.
+ */
+export class Turns {
+	#line: Promise<void> = Promise.resolve();
+
+	take(read: () => Promise<void>): void {
+		this.#line = this.#line.then(async () => {
+			const started = Date.now();
+			await read().catch(() => {});
+			await new Promise((resolve) => setTimeout(resolve, Date.now() - started));
+		});
 	}
 }
