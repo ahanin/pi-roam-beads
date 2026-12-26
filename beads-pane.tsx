@@ -128,7 +128,7 @@ function Issues({
 		last.current = heldAfter(had, await beads.list({ at: location, known: had?.version, fresh }, ctx));
 		return last.current;
 	});
-	const { value, error, look, lookIfSeen, changed, refresh } = looks;
+	const { value, error, look, changed, refresh } = looks;
 	useTurnEnd(session, conversation, look);
 	const signal = useSignal(pane, (ctx) => beads.changed({ at: location }, ctx), changed, value?.kind === "issues");
 	const { value: me } = useRead("me", (ctx) => beads.me({}, ctx), looks.at ?? 0);
@@ -136,35 +136,25 @@ function Issues({
 	const { patches } = acting;
 	const readAt = looks.at ?? 0;
 	const { kept, load } = useKept();
-	// The list stands; beside it what was read on demand, but what was deleted from here.
-	const [issues, current] = useMemo(() => {
-		if (value?.kind !== "issues") return [undefined, undefined];
+	const issues = useMemo(() => {
+		if (value?.kind !== "issues") return undefined;
+		// What the list has stands; beside it the done issues read on demand, but those deleted from here.
 		const listed = new Set(value.issues.map((issue) => issue.id));
 		const gone = new Set(patches.flatMap((patch) => (patch.change.kind === "gone" ? [patch.id] : [])));
 		const older = [...kept.values()].filter((issue) => !listed.has(issue.id) && !gone.has(issue.id));
-		const all = patched([...value.issues, ...older], patches, readAt);
-		// The Now page is of the list alone: an open issue read beside it may have changed since.
-		const stale = new Set(older.flatMap((issue) => (issue.category === "done" ? [] : [issue.id])));
-		return [all, stale.size === 0 ? all : all.filter((issue) => !stale.has(issue.id))];
+		return patched([...value.issues, ...older], patches, readAt);
 	}, [value, kept, patches, readAt]);
 	const index = useMemo(() => indexOf(issues ?? []), [issues]);
-	const nowIndex = useMemo(() => (current === issues ? index : indexOf(current ?? [])), [current, issues, index]);
-	const list = value?.kind === "issues" ? value : undefined;
 	const live = useLive(session, location);
 	useRemote(beads, location, pane, issues !== undefined, picked === SHARING);
-	// Another page saw a change, the server read further, or a setup or a sync ended: this one looks too, the second only
-	// while in sight.
-	const settled = live?.running === null;
-	const news = `${live?.version} ${settled}`;
-	const seenNews = useRef({ news, settled });
+	// Another page saw a change, or a setup or a sync ended: this one looks too.
+	const news = `${live?.version} ${live?.running === null}`;
+	const seenNews = useRef(news);
 	useEffect(() => {
-		const before = seenNews.current;
-		if (before.news === news) return;
-		seenNews.current = { news, settled };
-		if (live === undefined || (last.current?.kind === "issues" && last.current.version === live.version)) return;
-		if (before.settled === settled) lookIfSeen();
-		else look();
-	}, [news, settled, live, look, lookIfSeen]);
+		if (seenNews.current === news) return;
+		seenNews.current = news;
+		if (live !== undefined && (last.current?.kind !== "issues" || last.current.version !== live.version)) look();
+	}, [news, live, look]);
 	const page = picked === FIND ? ALL : picked === NEW ? undefined : picked;
 	// Whether the shown issue was opened from the tree, so the way back leads there; one opened from another keeps it.
 	const [fromAll, setFromAll] = useState(false);
@@ -239,13 +229,10 @@ function Issues({
 									acting={acting}
 									adding={adding}
 									onAdding={setAdding}
-									index={nowIndex}
-									issues={current ?? []}
+									index={index}
+									issues={issues}
 									onPick={pick}
 									onRefresh={refresh}
-									attentionCut={list?.attentionCut === true}
-									recentCut={list?.recentCut === true}
-									total={list?.total ?? 0}
 									session={session}
 									waiting={
 										<>
@@ -264,7 +251,6 @@ function Issues({
 									issues={issues}
 									location={location}
 									onPick={pick}
-									total={list?.total ?? 0}
 								/>
 							</div>
 							{page === SHARING ? (

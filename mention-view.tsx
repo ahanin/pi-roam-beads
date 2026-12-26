@@ -86,7 +86,7 @@ function Searching({ beads, at, ...props }: Props & { readonly beads: BeadsHeld;
 			if (read.kind !== "issues") return [];
 			last.current = read;
 			const listed = new Set(read.issues.map((issue) => issue.id));
-			// What the list doesn't hold is searched by bd, from three letters.
+			// History is searched by bd, from three letters.
 			const found =
 				wordsInTexts(query).length === 0 ? [] : (await beads.find({ at, words: query.slice(0, 200) }, ctx)).issues;
 			return [...read.issues, ...found.filter((issue) => !listed.has(issue.id))]

@@ -2,11 +2,11 @@
 // without the issues of that instant already held.
 import type { Context } from "@earendil-works/pi-roam/v1";
 import type { ExecutionEnv } from "@earendil-works/pi-roam/v1/server";
-import { ask, askPage, bd, failed, ID, noIssue, parsed, READING, wordsOf } from "./bd.ts";
+import { ask, bd, failed, ID, noIssue, parsed, READING, wordsOf } from "./bd.ts";
 import { type Category, type Issue, PAGE, RELATED_MAX } from "./contract.ts";
 import { queryOf } from "./filter.ts";
-import { parseCounts, parseRelated } from "./parse.ts";
-import { bare, blockedAmong, DONE_ALONE, issuesById, ROWS, standing, statusesOf } from "./rows.ts";
+import { parseBlocked, parseCounts, parseRelated } from "./parse.ts";
+import { bare, DONE_ALONE, issuesById, ROWS, standing, statusesOf } from "./rows.ts";
 
 /** One page: its issues, and where the next begins, none at the end; `total`: how many there are, on the first page. */
 export type Page = { issues: Issue[]; next?: string; total?: number };
@@ -37,8 +37,6 @@ const shifted = (at: string, by: number) => new Date(Date.parse(at) + by).toISOS
 /** What a page is asked with: at most `limit`, made before `before`, or of the instant `tie` without those held. */
 type Asked = { readonly limit: number; readonly before?: string; readonly tie?: After };
 
-type Answered = { readonly issues: readonly Issue[]; readonly limit: number };
-
 /**
  * The page after `after`, newest first by `timeOf`. `excludes`: `ask` leaves the held ones out itself. Else they are
  * among what it answers, unless a whole page is of one instant: then that instant is asked for without them (`tie`).
@@ -46,7 +44,7 @@ type Answered = { readonly issues: readonly Issue[]; readonly limit: number };
 async function pageAfter(
 	after: After,
 	timeOf: (issue: Issue) => string,
-	ask: (asked: Asked) => Promise<Answered>,
+	ask: (asked: Asked) => Promise<readonly Issue[]>,
 	excludes: boolean,
 ): Promise<{ readonly issues: Issue[]; readonly next: After | undefined }> {
 	const { at, part } = after;
@@ -60,8 +58,8 @@ async function pageAfter(
 				: { limit: excludes ? PAGE : PAGE + after.ids.length, before: shifted(at, 1_000) };
 	const rows = await ask(asked);
 	const held = new Set(after.past ? [] : after.ids);
-	const issues = rows.issues.filter((issue) => !held.has(issue.id)).slice(0, PAGE);
-	const more = rows.issues.length >= rows.limit;
+	const issues = rows.filter((issue) => !held.has(issue.id)).slice(0, PAGE);
+	const more = rows.length >= asked.limit;
 	if (tie) {
 		const ids = [...after.ids, ...issues.map((issue) => issue.id)];
 		const next = more && ids.length < TIES_MAX ? { part, at, ids } : { part, at, ids: [], past: true };
@@ -146,9 +144,9 @@ export async function closedIssues(
 							"--sort",
 							"id",
 						];
+			// Under a parent the held ones come again, so that many more are asked for.
 			const asked = tie !== undefined && narrow.parent !== undefined ? limit + tie.ids.length : limit;
-			const read = await askPage(env, folder, args, asked, parse, context);
-			return { issues: read.value, limit: read.limit };
+			return ask(env, folder, [...args, "--limit", String(asked)], parse, context);
 		},
 		false,
 	);
@@ -192,9 +190,8 @@ export async function findIssues(
 					? []
 					: [`NOT (${after.ids.map((id) => `id="${id}"`).join(" OR ")})`]),
 			].join(" AND ");
-			const args = ["query", query, "--all", "--sort", "created"];
-			const read = await askPage(env, folder, args, limit, (json) => bare(json, categories).issues, context);
-			return { issues: read.value, limit: read.limit };
+			const args = ["query", query, "--all", "--sort", "created", "--limit", String(limit)];
+			return ask(env, folder, args, (json) => bare(json, categories).issues, context);
 		},
 		true,
 	);
@@ -244,12 +241,6 @@ export async function relatedOf(
 		for (const issue of children) held.add(issue.id);
 		issues.push(...children);
 	}
-	const blocked = await blockedAmong(
-		env,
-		folder,
-		issues.filter((issue) => issue.category !== "done").map((issue) => issue.id),
-		context,
-	);
-	const shut = new Set(issues.filter((issue) => issue.status === "closed").map((issue) => issue.id));
-	return { issues: standing(issues, blocked, deferred, shut), partial: partial || wanted.length > RELATED_MAX };
+	const blockers = await ask(env, folder, ["blocked"], parseBlocked, context);
+	return { issues: standing(issues, blockers, deferred), partial: partial || wanted.length > RELATED_MAX };
 }

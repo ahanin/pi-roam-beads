@@ -1,5 +1,5 @@
-// A store too large for one page, against the machine's own `bd` (skipped where it isn't installed): what a look reads,
-// that every issue is reached page by page, and that what a page leaves outside is resolved.
+// A large active set, against the machine's own `bd` (skipped where it isn't installed): that a look reads all of it as
+// bd says it stands, within its commands, and what of a change each pane is then sent.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -8,12 +8,15 @@ import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { NodeExecutionEnv } from "@earendil-works/pi-roam/v1/server";
-import { ACTIVE_PAGE, ATTENTION_MAX, completeRead, type Listed, listIssues } from "../active.ts";
-import { PAGE_BYTES } from "../bd.ts";
-import type { Issue } from "../contract.ts";
+import { listIssues } from "../active.ts";
+import { commitOf, databaseOf } from "../bd.ts";
+import type { Issue, IssuesRead } from "../contract.ts";
+import { answerOf, type Held, HISTORY_MAX, heldAfter } from "../delta.ts";
 import { EVERYTHING_OPEN, findIn } from "../filter.ts";
 import { nowOf } from "../now.ts";
 import { parseBlocked, parseList, parseReady, parseStatuses } from "../parse.ts";
+import { Reader, type Source } from "../reader.ts";
+import { Signals } from "../signal.ts";
 import { indexOf, type Node, pathOf } from "../tree.ts";
 import { rows } from "./perf/fixtures.ts";
 
@@ -55,17 +58,6 @@ function store(imported: object[], extra: (bd: (...args: string[]) => string) =>
 
 type Store = ReturnType<typeof store>;
 
-/** The read behind a look, with nothing to wait for. */
-const completed = (env: NodeExecutionEnv, folder: string, listed: Listed, most?: number) =>
-	completeRead(env, folder, listed, async () => {}, context, most);
-
-/** The first look, and what completing it comes to. */
-async function everything({ env, folder }: Store) {
-	const first = await listIssues(env, folder, context);
-	const full = await completed(env, folder, first);
-	return { first, full, all: new Map(full.issues.map((issue) => [issue.id, issue])) };
-}
-
 /** The issues as main reads them: everything at once, with bd's own lists of what is blocked and ready. */
 function unbounded({ bd }: Store): Issue[] {
 	const json = (...args: string[]) => bd(...args, "--json");
@@ -99,7 +91,7 @@ function seen(issues: readonly Issue[]) {
 	const open = issues
 		.filter((issue) => issue.category !== "done")
 		.sort((a, b) => a.id.localeCompare(b.id))
-		.map(({ childCount: _count, childDone: _done, blockers, ...issue }) => {
+		.map(({ childCount: _count, blockers, ...issue }) => {
 			const { closed, total } = index.progressOf(index.byId.get(issue.id)!);
 			return { ...issue, blockers: [...blockers].sort(), progress: `${closed}/${total}` };
 		});
@@ -115,21 +107,40 @@ function seen(issues: readonly Issue[]) {
 }
 
 const open = (issues: Iterable<Issue>) =>
-	[...issues]
-		.filter((issue) => issue.category !== "done")
-		.map((issue) => issue.id)
-		.sort();
+	[...issues].filter((issue) => issue.category !== "done").map((issue) => issue.id);
 
-describe("a store larger than a page", { skip: !installed }, () => {
+/** A reader of `store`, as the server makes it, counting the commands of each look. */
+function readerOf({ env, folder }: Store) {
+	let commands = 0;
+	const counting = new NodeExecutionEnv({ cwd: folder });
+	const exec = counting.exec.bind(counting);
+	counting.exec = (argv, options, ctx) => {
+		commands++;
+		return exec(argv, options, ctx);
+	};
+	const signals = new Signals();
+	const source: Source = {
+		machine: "m",
+		folder,
+		database: (c) => databaseOf(counting, folder, c),
+		state: (c, database) => signals.state(env, "m", database, () => commitOf(counting, folder, c), c),
+		list: (c, had) => listIssues(counting, folder, c, had),
+	};
+	const reader = new Reader();
+	const look = async () => {
+		commands = 0;
+		const read = await reader.read(source, false, context);
+		return { snapshot: read!.snapshot, commands };
+	};
+	return { look };
+}
+
+describe("a large active set", { skip: !installed }, () => {
 	let mixed: Store;
 	const filler = Array.from({ length: 150 }, (_, at) => `t-new${String(at).padStart(3, "0")}`);
-	/** More of one instant than two pages hold. */
-	const tied = Array.from({ length: 260 }, (_, at) => `t-tie${String(at).padStart(3, "0")}`);
-
 	before(() => {
 		mixed = store(
 			[
-				// Old: outside the first page.
 				row("t-root", 1, { issue_type: "epic" }),
 				row("t-blocker", 2),
 				row("t-working", 3, { status: "in_progress", ...links("t-working", ["t-root", "parent-child"]) }),
@@ -161,8 +172,6 @@ describe("a store larger than a page", { skip: !installed }, () => {
 				row("t-off-child", 23, links("t-off-child", ["t-off", "parent-child"])),
 				row("t-stuck", 24, links("t-stuck", ["t-blocker", "blocks"], ["t-done-child", "blocks"])),
 				row("t-under-stuck", 25, links("t-under-stuck", ["t-stuck", "parent-child"])),
-				...tied.map((id) => row(id, 100)),
-				// New: the first page.
 				...filler.map((id, at) => row(id, 1000 + at)),
 				row("t-child", 2000, links("t-child", ["t-root", "parent-child"])),
 				row("t-held", 2001, links("t-held", ["t-blocker", "blocks"])),
@@ -181,111 +190,99 @@ describe("a store larger than a page", { skip: !installed }, () => {
 	});
 	after(() => rmSync(mixed.folder, { recursive: true, force: true }));
 
-	it("reads a page, what is under way or waits for a person, and what these name", async () => {
-		const read = await listIssues(mixed.env, mixed.folder, context);
-		const by = new Map(read.issues.map((issue) => [issue.id, issue]));
-		const total = filler.length + tied.length + 6 + 11 + 12;
-		assert.equal(read.total, total);
-		assert.ok(read.issues.length <= ACTIVE_PAGE + ATTENTION_MAX && !read.complete);
-		for (const id of ["t-urgent", "t-working", "t-mine", "t-person"]) assert.ok(by.has(id), `${id} however old`);
-	});
-
-	it("completes what it read to what a read of everything shows", async () => {
+	it("reads it as a read of everything shows it: order, tree, views, Now page, parents, blockers and progress", async () => {
 		mixed.bd("close", mixed.bd("create", "Just done", "--parent", "t-root", "--silent"));
-		const { full } = await everything(mixed);
-		assert.equal(full.complete, true);
-		assert.equal(full.total, open(full.issues).length);
+		const read = await listIssues(mixed.env, mixed.folder, context);
 		const whole = unbounded(mixed);
-		assert.deepEqual(seen(full.issues), seen(whole));
-		// What a change leaves alone stays as it is when read again.
-		const again = await completed(mixed.env, mixed.folder, full);
-		assert.deepEqual(seen(again.issues), seen(whole));
-	});
-
-	it("stops past the most it reads by itself, and says so", async () => {
-		const first = await listIssues(mixed.env, mixed.folder, context);
-		const held = await completed(mixed.env, mixed.folder, first, 250);
-		assert.equal(held.complete, false);
-		assert.ok(open(held.issues).length >= 250 && open(held.issues).length < held.total);
-	});
-
-	it("says without a shell what is blocked, from bd's whole list", async () => {
-		const env = new NodeExecutionEnv({ cwd: mixed.folder });
-		const exec = env.exec.bind(env);
-		env.exec = async (argv, options, ctx) =>
-			argv[0] === "sh"
-				? ({ ok: false, error: { code: "spawn_error", message: "no sh" } } as Awaited<ReturnType<typeof exec>>)
-				: exec(argv, options, ctx);
-		const { full } = await everything({ ...mixed, env });
-		assert.deepEqual(seen(full.issues), seen(unbounded(mixed)));
-	});
-
-	it("shows a change to an issue outside the first page: its own time at the next look, the rest once completed", async () => {
-		const { full } = await everything(mixed);
-		mixed.bd("update", "t-under-old", "--title", "Renamed");
-		mixed.bd("label", "add", "t-tie000", "quiet");
-		mixed.bd("delete", "t-tie001", "--force");
-		const looked = await listIssues(mixed.env, mixed.folder, context, full);
-		const by = (listed: Listed) => new Map(listed.issues.map((issue) => [issue.id, issue]));
-		assert.equal(by(looked).get("t-under-old")?.title, "Renamed");
-		const after = await completed(mixed.env, mixed.folder, looked);
-		assert.deepEqual(by(after).get("t-tie000")?.labels, ["quiet"]);
-		assert.equal(by(after).has("t-tie001"), false);
-		assert.deepEqual(seen(after.issues), seen(unbounded(mixed)));
-	});
-
-	it("cuts a look's page heavy with relations for its bytes, and still reaches every issue", async () => {
-		const ids = Array.from({ length: 200 }, (_, at) => `t-${String(at).padStart(3, "0")}`);
-		const dense = store(
-			ids.map((id, at) =>
-				row(id, at, links(id, ...ids.slice(Math.max(0, at - 40), at).map((on) => [on, "related"] as const))),
-			),
+		// Under a parent that is no epic, the closed children long ago aren't read: its count says at least.
+		const but = (issues: ReturnType<typeof seen>) => ({
+			...issues,
+			open: issues.open.map((each) => (each.id === "t-task" ? { ...each, progress: "" } : each)),
+		});
+		assert.deepEqual(but(seen(read.issues)), but(seen(whole)));
+		const index = indexOf(read.issues);
+		assert.equal(index.progressOf(index.byId.get("t-task")!).partial, true);
+		assert.equal(read.issues.find((issue) => issue.id === "t-root")?.childCount, 6);
+		assert.equal(
+			read.issues.some((issue) => issue.id === "t-task-done"),
+			false,
+			"history isn't read",
 		);
-		try {
-			// The largest answer read to its end, and whether one was ended for its bytes.
-			let most = 0;
-			let ended = false;
-			const exec = dense.env.exec.bind(dense.env);
-			dense.env.exec = (argv, options, ctx) => {
-				let size = 0;
-				return exec(
-					argv,
-					{
-						...options,
-						onOutput: (text, c, info) => {
-							if (info.stream === "stdout") size += text.length;
-							options?.onOutput?.(text, c, info);
-						},
-					},
-					ctx,
-				).then((result) => {
-					if (result.ok) most = Math.max(most, size);
-					else ended = true;
-					return result;
-				});
-			};
-			// The ceiling holds for the look people wait for; the read behind it takes everything in one list.
-			const first = await listIssues(dense.env, dense.folder, context);
-			assert.ok(ended, "a page was ended and asked for smaller");
-			assert.ok(most <= PAGE_BYTES, `${most} bytes from one command`);
-			const full = await completed(dense.env, dense.folder, first);
-			assert.equal(open(full.issues).length, ids.length);
-		} finally {
-			rmSync(dense.folder, { recursive: true, force: true });
-		}
 	});
 
-	it("reaches all of more than 5,000 active issues", async () => {
+	it("reads an epic-rich store within a look's commands, and sends two panes each change as what differs", async () => {
+		const reader = readerOf(mixed);
+		/** A pane: what it holds, and what a look sends it. */
+		const pane = () => {
+			let held: Held | undefined;
+			return {
+				take: async () => {
+					const { snapshot, commands } = await reader.look();
+					const answer: IssuesRead = answerOf(snapshot, held?.version);
+					held = heldAfter(held, answer) as Held;
+					return { answer, commands };
+				},
+				get: (id: string) => held!.issues.find((issue) => issue.id === id),
+				ids: () => open(held!.issues).sort(),
+			};
+		};
+		const one = pane();
+		const two = pane();
+		const cold = await one.take();
+		// Finding the database is one more, asked for before the look.
+		assert.ok(cold.commands <= 8, `${cold.commands} commands cold`);
+		await two.take();
+		const changed = async (...write: string[]) => {
+			mixed.bd(...write);
+			const first = await one.take();
+			assert.ok(first.commands <= 5, `${first.commands} commands for ${write[0]}`);
+			const second = await two.take();
+			assert.deepEqual([first.answer.kind, second.answer.kind], ["changes", "changes"], write.join(" "));
+			return first.answer as Extract<IssuesRead, { kind: "changes" }>;
+		};
+		assert.deepEqual(
+			(await changed("comment", "t-held", "Said")).changed.map((issue) => [issue.id, issue.comments]),
+			[["t-held", 1]],
+		);
+		// Readiness: closing a blocker makes what waited ready, and reopening takes it back.
+		assert.equal(one.get("t-blocked")?.ready, false);
+		await changed("close", "t-held");
+		assert.deepEqual([one.get("t-blocked")?.ready, two.get("t-blocked")?.blockers], [true, []]);
+		await changed("reopen", "t-held");
+		assert.deepEqual([two.get("t-blocked")?.ready, two.get("t-held")?.category], [false, "active"]);
+		await changed("delete", "t-new000", "--force");
+		assert.equal(two.get("t-new000"), undefined);
+		// A closed issue edited from a terminal shows at the next look.
+		mixed.bd("close", "t-new001");
+		await one.take();
+		await changed("update", "t-new001", "--title", "Edited closed");
+		assert.equal(one.get("t-new001")?.title, "Edited closed");
+		// Past what a change keeps, a pane gets the whole list again, and is right.
+		for (let at = 0; at <= HISTORY_MAX; at++) {
+			mixed.bd("update", "t-new002", "--title", `Title ${at}`);
+			await one.take();
+		}
+		assert.equal((await two.take()).answer.kind, "issues");
+		assert.deepEqual(two.ids(), one.ids());
+	});
+
+	it("reads all of more than 5,000 active issues, and one closed and reopened among them", async () => {
 		const active = store(rows("active"));
 		try {
-			const { first, full, all } = await everything(active);
-			assert.deepEqual([first.total, full.total, all.size, full.complete], [5200, 5200, 5200, true]);
+			const first = await listIssues(active.env, active.folder, context);
+			assert.equal(open(first.issues).length, 5200);
+			active.bd("close", "perf-05200");
+			const closed = await listIssues(active.env, active.folder, context, first);
+			assert.equal(closed.issues.find((issue) => issue.id === "perf-05200")?.category, "done");
+			active.bd("reopen", "perf-05200");
+			const again = await listIssues(active.env, active.folder, context, closed);
+			assert.equal(open(again.issues).length, 5200);
 		} finally {
 			rmSync(active.folder, { recursive: true, force: true });
 		}
 	});
 
-	it("resolves the parent of a wide tree, and the parents above a deep one, outside the page", async () => {
+	it("resolves the parent of a wide tree, and the parents above a deep one, however old", async () => {
 		// One old epic over 300 issues, and a chain of 150 of which only the lowest are new.
 		const chain = Array.from({ length: 150 }, (_, at) => `t-c${String(at).padStart(3, "0")}`);
 		const tree = store([
@@ -297,12 +294,9 @@ describe("a store larger than a page", { skip: !installed }, () => {
 			...chain.map((id, at) => row(id, 1000 + at, at === 0 ? {} : links(id, [chain[at - 1]!, "parent-child"]))),
 		]);
 		try {
-			const { first, all } = await everything(tree);
+			const read = await listIssues(tree.env, tree.folder, context);
+			const all = new Map(read.issues.map((issue) => [issue.id, issue]));
 			assert.equal(all.size, 451);
-			const by = new Map(first.issues.map((issue) => [issue.id, issue]));
-			// Before it is completed, what isn't read doesn't count as closed.
-			const partial = indexOf([...by.values()]);
-			assert.equal(partial.progressOf(partial.byId.get("t-wide") ?? [...by.values()][0]!).closed, 0);
 			const whole = indexOf([...all.values()]);
 			assert.equal(pathOf(whole, whole.byId.get(chain.at(-1)!)!).length, 149);
 			const progress = whole.progressOf(whole.byId.get("t-wide")!);

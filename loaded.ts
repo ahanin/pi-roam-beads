@@ -1,6 +1,5 @@
-// What a pane reads beside the list, on demand: pages of history and of a search, and
-// what one issue relates to. What these bring is kept, so it shows like the rest; the list, where it has one, says how it
-// stands.
+// What a pane reads beside the list, on demand: pages of history and of a search, and what one issue relates to. The done
+// issues these bring are kept, so they show like the others; the list, where it has one, says how it stands.
 import type { Context } from "@earendil-works/pi-roam/v1";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { Issue, IssuePage } from "./contract.ts";
@@ -17,14 +16,14 @@ export type Loaded = {
 
 export const LoadedIssues = createContext<Loaded>({ load: () => {}, stamp: "" });
 
-/** The issues kept, and keeping more. */
+/** The done issues kept, and keeping more. */
 export function useKept(): { readonly kept: ReadonlyMap<string, Issue>; readonly load: Load } {
 	const [kept, setKept] = useState<ReadonlyMap<string, Issue>>(new Map());
 	const [load] = useState<Load>(() => (rows: readonly Issue[], asked: readonly string[] = []) => {
 		setKept((before) => {
 			const next = new Map(before);
 			for (const id of asked) next.delete(id);
-			for (const issue of rows) next.set(issue.id, issue);
+			for (const issue of rows) if (issue.category === "done") next.set(issue.id, issue);
 			return next;
 		});
 	});

@@ -72,12 +72,11 @@ export function indexOf(issues: readonly Issue[]): Index {
 	const progress = new Map<string, Progress>();
 	const measure = (issue: Issue): Progress => {
 		const own = children.get(issue.id) ?? [];
-		// Those bd counts and that aren't here: done ones, and in a large store others not read.
+		// Those bd counts and that aren't here are done.
 		const hidden = Math.max(0, issue.childCount - own.length);
-		const done = own.filter(isClosed).length;
-		let closed = Math.min(hidden, Math.max(0, issue.childDone - done));
+		let closed = hidden;
 		let total = hidden;
-		let partial = closed < hidden || (own.length > 0 && (issue.type !== "epic" || isClosed(issue)));
+		let partial = own.length > 0 && (issue.type !== "epic" || isClosed(issue));
 		for (const child of own) {
 			const under = measure(child);
 			if (isClosed(child)) {

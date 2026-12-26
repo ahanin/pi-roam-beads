@@ -97,7 +97,6 @@ export function FindPage({
 	index,
 	beads,
 	location,
-	total,
 	focused,
 	onPick,
 }: {
@@ -105,8 +104,6 @@ export function FindPage({
 	readonly index: Index;
 	readonly beads: BeadsHeld;
 	readonly location: Location;
-	/** How many issues aren't done, more than are held while the server still reads them. */
-	readonly total: number;
 	/** Counts the asks for the search field: each focuses it. */
 	readonly focused: number;
 	readonly onPick: Pick;
@@ -124,9 +121,6 @@ export function FindPage({
 	const open = filter.view !== "all" && filter.view !== "closed";
 	const inTexts = useInTexts(beads, location, filter.words, open);
 	const history = useHistory(beads, location, filter);
-	const loaded = useMemo(() => issues.filter((issue) => issue.category !== "done").length, [issues]);
-	// Open issues the server hasn't read yet: what the views over them find may be only part.
-	const short = filter.view !== "closed" && total > loaded;
 	const atFirst = useMemo(() => openAtFirst(index, issues), [index, issues]);
 	const choices = useMemo(() => choicesOf(issues), [issues]);
 	const worded = filter.words.trim() !== "";
@@ -150,7 +144,6 @@ export function FindPage({
 	const count = found.count + (filter.view === "closed" ? unloaded : 0);
 	// Words are searched for in texts from three letters, and a page of matches at a time.
 	const partial =
-		short ||
 		(filter.view === "all" && unloaded > 0) ||
 		(worded && (inTexts.further || (!open && wordsInTexts(filter.words).length === 0)));
 	const change = (part: Partial<Filter>) => {
@@ -309,7 +302,6 @@ export function FindPage({
 					)}
 				</>
 			)}
-			{short ? <Text className={styles.note}>{t("openLoaded", loaded, total)}</Text> : null}
 			{filter.view === "all" && unloaded > 0 ? (
 				<>
 					<Text className={styles.note}>{t("closedUnloaded", unloaded)}</Text>

@@ -10,7 +10,6 @@ export const messages = beadsPlugin.messages({
 		loading: "Loading…",
 		refresh: "Refresh",
 		nowhere: "This conversation works in no folder, so it has no issues to show.",
-		recentCut: "Not all issues closed since yesterday are counted.",
 		now: "Now",
 		allIssues: "All issues",
 		/** The tab, while something needs a person. */
@@ -172,8 +171,6 @@ export const messages = beadsPlugin.messages({
 		closedUnloaded: (count: number) =>
 			`${count === 1 ? "1 closed issue isn't" : `${count} closed issues aren't`} loaded.`,
 		closedLoad: "Load closed issues",
-		openLoaded: (loaded: number, total: number) => `${loaded} of ${total} open issues are read so far.`,
-		attentionCut: "Not all issues under way or waiting for a person are here.",
 		searchMore: "Search further",
 		closedSearchShort: "Closed issues are searched from 3 letters.",
 		lookingInTexts: "· looking in texts…",

@@ -20,9 +20,8 @@ export function stepFrom(from: string, before: readonly Issue[], after: readonly
 
 /** What a pane that has the version `known` is sent of `snapshot`. */
 export function answerOf(snapshot: Snapshot, known: string | undefined): IssuesRead {
-	const { version, issues, history, total, recentCut, attentionCut } = snapshot;
+	const { version, issues, history } = snapshot;
 	if (version === known) return { kind: "same" };
-	const coverage = { total, recentCut, attentionCut };
 	const first = history.findIndex((step) => step.from === known);
 	if (known !== undefined && first >= 0) {
 		const since = history.slice(first);
@@ -32,9 +31,9 @@ export function answerOf(snapshot: Snapshot, known: string | undefined): IssuesR
 		for (const issue of changed) touched.delete(issue.id);
 		// Past half of the list the list itself is as short.
 		if (changed.length + touched.size <= issues.length / 2)
-			return { kind: "changes", version, base: known, changed, removed: [...touched], ...coverage };
+			return { kind: "changes", version, base: known, changed, removed: [...touched] };
 	}
-	return { kind: "issues", version, issues: [...issues], ...coverage };
+	return { kind: "issues", version, issues: [...issues] };
 }
 
 /** `issues` with `changes`; what is new comes last. */
@@ -58,7 +57,6 @@ export function heldAfter(
 ): Held | Exclude<IssuesRead, { kind: "same" | "changes" | "issues" }> {
 	if (read.kind === "same") return had!;
 	if (read.kind !== "changes") return read;
-	const { kind: _kind, base, changed, removed, ...coverage } = read;
-	if (had?.version !== base) return had!;
-	return { ...coverage, kind: "issues", issues: applied(had.issues, { changed, removed }) };
+	if (had?.version !== read.base) return had!;
+	return { kind: "issues", version: read.version, issues: applied(had.issues, read) };
 }

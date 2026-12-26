@@ -25,8 +25,7 @@ export async function bd(
 	const ran = await run(env, cwd, ["bd", ...args], timeout, context, onLine);
 	if (ran.kind === "ran") return ran;
 	if (ran.kind === "missing") throw notInstalled();
-	// Only where a most is asked for.
-	throw failed(ran.kind === "failed" ? ran.why : "its answer is too large");
+	throw failed(ran.why);
 }
 
 /** Whether bd is there to run. */
@@ -48,36 +47,6 @@ export async function ask<T>(
 	const out = await read(env, folder, [...args, "--json"], context);
 	if (out.exitCode !== 0) throw failed(wordsOf(out));
 	return parsed(() => parse(out.stdout));
-}
-
-/** The most bytes of one page of issues: rows can have any number of relations, so their number bounds nothing. */
-export const PAGE_BYTES = 384 * 1024;
-
-/** The fewest a page is cut to for its bytes. */
-const ROWS_LEAST = 10;
-
-/**
- * As `ask`, for a command that takes `--limit`: an answer past `PAGE_BYTES` is ended there and asked for again with half
- * as many. `limit`: how many were asked for in the end.
- */
-export async function askPage<T>(
-	env: ExecutionEnv,
-	folder: string,
-	args: readonly string[],
-	limit: number,
-	parse: (json: string) => T,
-	context: Context,
-): Promise<{ readonly value: T; readonly limit: number }> {
-	for (let rows = limit; ; rows = Math.max(ROWS_LEAST, Math.floor(rows / 2))) {
-		const argv = ["bd", ...READING, ...args, "--limit", String(rows), "--json"];
-		const max = rows <= ROWS_LEAST ? undefined : PAGE_BYTES;
-		const ran = await run(env, folder, argv, READ_MS, context, undefined, max);
-		if (ran.kind === "large") continue;
-		if (ran.kind === "missing") throw notInstalled();
-		if (ran.kind === "failed") throw failed(ran.why);
-		if (ran.exitCode !== 0) throw failed(wordsOf(ran));
-		return { value: parsed(() => parse(ran.stdout)), limit: rows };
-	}
 }
 
 /** The database `folder` belongs to (bd looks above it, and a worktree's main checkout); none where there is none. */

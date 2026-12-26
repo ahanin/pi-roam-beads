@@ -28,7 +28,6 @@ const issue = (id: string, more: Partial<Issue> = {}): Issue => ({
 	due: "",
 	comments: 0,
 	childCount: 0,
-	childDone: 0,
 	...more,
 });
 

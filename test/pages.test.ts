@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { NodeExecutionEnv } from "@earendil-works/pi-roam/v1/server";
-import { completeRead, type Listed, listIssues } from "../active.ts";
+import { type Listed, listIssues } from "../active.ts";
 
 import type { Issue } from "../contract.ts";
 import { closedIssues, findIssues, relatedOf } from "../pages.ts";
@@ -65,8 +65,7 @@ describe("reading a store with history", { skip: !installed }, () => {
 	after(() => rmSync(folder, { recursive: true, force: true }));
 
 	/** A look and what follows it. */
-	const readAll = async (had?: Listed) =>
-		completeRead(env, folder, await listIssues(env, folder, context, had), async () => {}, context);
+	const readAll = async (had?: Listed) => listIssues(env, folder, context, had);
 
 	it("reads what isn't done, what was closed lately, the closed parents, and how many children an epic has", async () => {
 		const read = await readAll();
@@ -85,7 +84,6 @@ describe("reading a store with history", { skip: !installed }, () => {
 		assert.equal(by.get("t-epic")?.childCount, 3);
 		assert.equal(by.get("t-gone-parent")?.category, "done");
 		assert.equal(by.get("t-hold")?.category, "frozen");
-		assert.equal(read.recentCut, false);
 	});
 
 	it("reads again only what a change can have touched, and drops what left", async () => {

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import type { Issue, IssuesRead } from "../contract.ts";
-import { answerOf, applied, type Held, HISTORY_MAX, heldAfter } from "../delta.ts";
+import { answerOf, applied, HISTORY_MAX } from "../delta.ts";
 import { Reader, type Source } from "../reader.ts";
 
 const issue = (id: string, title = id) => ({ id, title }) as Issue;
@@ -20,7 +20,7 @@ it("sends what changed since the version a pane has, and applies to the same iss
 		folder: "/a",
 		database: async () => "/a/db",
 		state: async () => `${commit}`,
-		list: async () => ({ issues, total: issues.length, complete: true, recentCut: false, attentionCut: false }),
+		list: async () => ({ issues }),
 	};
 	const look = async () => {
 		commit++;
@@ -58,23 +58,4 @@ it("sends what changed since the version a pane has, and applies to the same iss
 	assert.equal((await take()).kind, "issues");
 	assert.deepEqual(held, issues);
 	assert.equal(answerOf(await look(), "unknown").kind, "issues");
-});
-
-it("keeps a pane's list with each answer, and what says how much of the active set it holds", () => {
-	const snapshot = { issues: [issue("a")], total: 900, complete: false, recentCut: false, attentionCut: false };
-	const first = heldAfter(undefined, answerOf({ ...snapshot, version: "1", history: [] }, undefined)) as Held;
-	assert.deepEqual([first.total, first.issues.length], [900, 1]);
-	assert.equal(heldAfter(first, { kind: "same" }), first);
-	const second = heldAfter(first, {
-		kind: "changes",
-		version: "2",
-		base: "1",
-		changed: [issue("b")],
-		removed: [],
-		total: 901,
-		recentCut: false,
-		attentionCut: true,
-	}) as Held;
-	assert.deepEqual([second.total, second.issues.length, second.attentionCut], [901, 2, true]);
-	assert.deepEqual(heldAfter(first, { kind: "none" }), { kind: "none" });
 });
