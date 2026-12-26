@@ -3,7 +3,7 @@
 // later than it writes, and time alone makes a deferred issue ready. Looks at one database wait for each other, and one
 // that waited takes what the look before it found.
 import { type Context, uuidv7 } from "@earendil-works/pi-roam/v1";
-import type { Issue } from "./contract.ts";
+import type { Listed } from "./bd.ts";
 import { HISTORY_MAX, type Step, stepFrom } from "./delta.ts";
 
 /** How long a list stands without a change bd reports. */
@@ -20,10 +20,11 @@ export type Source = {
 	readonly database: (context: Context) => Promise<string | undefined>;
 	/** Names the state of `database`; none where it can't be told, so the list is read again. */
 	readonly state: (context: Context, database: string) => Promise<string | undefined>;
-	readonly list: (context: Context) => Promise<Listed>;
+	/** Reads the issues; `had`: what the last read left, to read on from; none to read everything. */
+	readonly list: (context: Context, had?: Listed) => Promise<Listed>;
 };
 
-type Listed = { readonly issues: Issue[]; readonly cut: boolean };
+export type { Listed };
 
 /** The issues in one state; `version` names it, another one after any change. */
 export type Snapshot = Listed & {
@@ -35,11 +36,12 @@ export type Snapshot = Listed & {
 /** A look's answer: the snapshot, and the database's state then (`Source.state`). */
 export type Look = { readonly snapshot: Snapshot; readonly database: string; readonly state: string | undefined };
 
-/** One database: its last snapshot, when it was read and looked at (the look's start), and the last look in line. */
+/** One database: its last snapshot, when it was read, read in full and looked at (the look's start), and the last look in line. */
 type Entry = {
 	snapshot: Snapshot | undefined;
 	state: string | undefined;
 	readAt: number;
+	fullAt: number;
 	lookedAt: number;
 	line: Promise<unknown>;
 };
@@ -62,6 +64,7 @@ export class Reader {
 			snapshot: undefined,
 			state: undefined,
 			readAt: 0,
+			fullAt: 0,
 			lookedAt: 0,
 			line: Promise.resolve(),
 		}));
@@ -88,22 +91,30 @@ export class Reader {
 		const state = await source.state(context, database);
 		const stands = state !== undefined && state === entry.state && started - entry.readAt < FULL_MS;
 		if (entry.snapshot === undefined || fresh || !stands) {
-			const listed = await source.list(context);
-			// The same issues keep their version, so no page is sent them again.
 			const had = entry.snapshot;
-			if (had === undefined || JSON.stringify(listed.issues) !== JSON.stringify(had.issues)) {
+			// Now and then everything, whatever changed: what a read on from the last one can't tell.
+			const full = had === undefined || fresh || started - entry.fullAt >= FULL_MS;
+			const listed = await source.list(context, full ? undefined : had);
+			// The same issues keep their version, so no page is sent them again.
+			if (had === undefined || had.recentCut !== listed.recentCut || !same(had.issues, listed.issues)) {
 				const history =
 					had === undefined
 						? []
 						: [...had.history, stepFrom(had.version, had.issues, listed.issues)].slice(-HISTORY_MAX);
 				entry.snapshot = { ...listed, version: uuidv7(), history };
-			}
+			} else entry.snapshot = { ...had, ...listed };
 			entry.state = state;
 			entry.readAt = started;
+			if (full) entry.fullAt = started;
 		}
 		entry.lookedAt = started;
 		// Read above where there was none.
 		return entry.snapshot!;
+	}
+
+	/** What was last read of `database` on `machine`, if anything. */
+	lastOf(machine: string, database: string): Snapshot | undefined {
+		return this.#entries.get(`${machine}\n${database}`)?.snapshot;
 	}
 
 	/** The database of `source`'s folder; "none" is never remembered, as one may be set up at any time. */
@@ -117,6 +128,8 @@ export class Reader {
 		return database;
 	}
 }
+
+const same = (a: readonly unknown[], b: readonly unknown[]) => JSON.stringify(a) === JSON.stringify(b);
 
 /** `map`'s value for `key`, made where there is none, as the one used last; past `REMEMBERED` the first goes. */
 function remember<T>(map: Map<string, T>, key: string, make: () => T): T {

@@ -2,13 +2,15 @@
 import assert from "node:assert/strict";
 import { beforeEach, it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
-import { FULL_MS, Reader, type Source } from "../reader.ts";
+import { FULL_MS, type Listed, Reader, type Source } from "../reader.ts";
 
 let now = 0;
 let commit: string | undefined;
 let title = "";
 let lists = 0;
 let looks = 0;
+/** What each list read was given of the one before. */
+let given: (Listed | undefined)[] = [];
 let reader: Reader;
 beforeEach(() => {
 	now = 1_000;
@@ -16,6 +18,7 @@ beforeEach(() => {
 	title = "One";
 	lists = 0;
 	looks = 0;
+	given = [];
 	reader = new Reader(() => now);
 });
 
@@ -27,8 +30,9 @@ const source = (folder = "/a", database: string | undefined = "/a/db"): Source =
 		looks++;
 		return commit;
 	},
-	list: async () => {
+	list: async (_context, had) => {
 		lists++;
+		given.push(had);
 		return {
 			issues: [
 				{
@@ -52,9 +56,10 @@ const source = (folder = "/a", database: string | undefined = "/a/db"): Source =
 					closed: "",
 					due: "",
 					comments: 0,
+					childCount: 0,
 				},
 			],
-			cut: false,
+			recentCut: false,
 		};
 	},
 });
@@ -107,4 +112,21 @@ it("goes on after a failed look, and finds a database made since", async () => {
 	const none = { ...source("/b"), database: async () => undefined };
 	assert.equal(await read(none), undefined);
 	assert.ok(await read(source("/b", "/b/db")));
+});
+
+it("reads on from the list before, and everything on a wish or after a while, however often it changed", async () => {
+	await read();
+	commit = "c2";
+	title = "Two";
+	await read();
+	await read(source(), true);
+	for (let minute = 0; minute < 6; minute++) {
+		now += 60_000;
+		commit = `m${minute}`;
+		await read();
+	}
+	assert.deepEqual(
+		given.map((had) => had === undefined),
+		[true, false, true, false, false, false, false, true, false],
+	);
 });

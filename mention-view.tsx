@@ -14,8 +14,10 @@ import {
 } from "@earendil-works/pi-roam/v1/web/mentions";
 import { useConversationLocation } from "@earendil-works/pi-roam/v1/web/sessions";
 import { createContext, type DragEvent, useCallback, useContext, useLayoutEffect, useRef } from "react";
-import { Beads, type Issue, type IssuesRead } from "./contract.ts";
+import { Beads, type Issue } from "./contract.ts";
 import { BeadsPaneToken } from "./contract.web.ts";
+import { type Held, readWith } from "./delta.ts";
+import { wordsInTexts } from "./filter.ts";
 import { type BeadsHeld, NOTHING } from "./held.ts";
 import { IssueMention, type IssueSubject, labelOf } from "./mention.ts";
 import { messages } from "./messages.ts";
@@ -77,13 +79,17 @@ function itemOf(issue: Issue, at: Location, query: string): SourceItem<IssueSubj
 const SHOWN = 20;
 
 function Searching({ beads, at, ...props }: Props & { readonly beads: BeadsHeld; readonly at: Location }) {
-	const last = useRef<Extract<IssuesRead, { kind: "issues" }>>(undefined);
+	const last = useRef<Held>(undefined);
 	const search = useCallback(
 		async (query: string, ctx: Parameters<BeadsHeld["list"]>[1]) => {
-			const read = await beads.list({ at, known: last.current?.version }, ctx);
-			if (read.kind === "issues") last.current = read;
-			else if (read.kind !== "same") return [];
-			return (last.current?.issues ?? [])
+			const read = await readWith((known, after) => beads.list({ at, known, after }, ctx), last.current);
+			if (read.kind !== "issues") return [];
+			last.current = read;
+			const listed = new Set(read.issues.map((issue) => issue.id));
+			// History is searched by bd, from three letters.
+			const found =
+				wordsInTexts(query).length === 0 ? [] : (await beads.find({ at, words: query.slice(0, 200) }, ctx)).issues;
+			return [...read.issues, ...found.filter((issue) => !listed.has(issue.id))]
 				.flatMap((issue) => itemOf(issue, at, query))
 				.sort((a, b) => b.score - a.score || a.label.localeCompare(b.label))
 				.slice(0, SHOWN);

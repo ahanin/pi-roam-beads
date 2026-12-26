@@ -7,9 +7,11 @@ export type Node = { readonly issue: Issue; readonly children: readonly Node[] }
 
 /**
  * How far an issue is: of the issues at the ends of the tree under it (those without children), how many are closed. An
- * issue without children counts itself; under a closed issue all count as closed.
+ * issue without children counts itself; a closed child counts as one, whatever was under it, as history isn't read; under
+ * a closed issue all count as closed. `partial`: there may be closed issues not counted, as bd says how many children
+ * only open epics have.
  */
-export type Progress = { readonly closed: number; readonly total: number };
+export type Progress = { readonly closed: number; readonly total: number; readonly partial: boolean };
 
 /** The issues by id, and each one's children. A parent that isn't listed, or that would close a loop, counts as none. */
 export type Index = {
@@ -25,7 +27,7 @@ export type Index = {
 /** Ids by their number parts: `x-1.2` before `x-1.10`. */
 const IDS = new Intl.Collator("en", { numeric: true });
 
-const NOT_STARTED: Progress = { closed: 0, total: 1 };
+const NOT_STARTED: Progress = { closed: 0, total: 1, partial: false };
 
 /** Finished, as bd counts the status. */
 export const isClosed = (issue: Issue): boolean => issue.category === "done";
@@ -69,15 +71,25 @@ export function indexOf(issues: readonly Issue[]): Index {
 		}
 	const progress = new Map<string, Progress>();
 	const measure = (issue: Issue): Progress => {
-		let closed = 0;
-		let total = 0;
-		for (const child of children.get(issue.id) ?? []) {
+		const own = children.get(issue.id) ?? [];
+		// Those bd counts and that aren't here are done.
+		const hidden = Math.max(0, issue.childCount - own.length);
+		let closed = hidden;
+		let total = hidden;
+		let partial = own.length > 0 && (issue.type !== "epic" || isClosed(issue));
+		for (const child of own) {
 			const under = measure(child);
+			if (isClosed(child)) {
+				closed += 1;
+				total += 1;
+				continue;
+			}
 			closed += under.closed;
 			total += under.total;
+			partial ||= under.partial;
 		}
 		total = Math.max(total, 1);
-		const measured = { closed: isClosed(issue) ? total : closed, total };
+		const measured = { closed: isClosed(issue) ? total : closed, total, partial };
 		progress.set(issue.id, measured);
 		return measured;
 	};
@@ -141,3 +153,7 @@ export const startable = (index: Index, issue: Issue): boolean =>
 export function openAtFirst(index: Index, issues: readonly Issue[]): ReadonlySet<string> {
 	return new Set(inProgress(issues).flatMap((issue) => pathOf(index, issue).map((above) => above.id)));
 }
+
+/** Whether issues are or were under `issue`, so how many are closed says something. */
+export const hasChildren = (index: Index, issue: Issue): boolean =>
+	index.children.has(issue.id) || issue.childCount > 0;

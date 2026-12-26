@@ -41,6 +41,7 @@ const issue = (id: string, more: Partial<Issue> = {}) =>
 		priority: 2,
 		ready: true,
 		comments: 0,
+		childCount: 0,
 		...more,
 	}) as Issue;
 

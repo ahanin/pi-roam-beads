@@ -29,6 +29,7 @@ const issue = (id: string, more: Partial<Issue> = {}): Issue => ({
 	closed: "",
 	due: "",
 	comments: 0,
+	childCount: 0,
 	...more,
 });
 
@@ -75,6 +76,24 @@ it("measures progress by the issues at the ends of the tree, all of them under a
 		return `${closed}/${total}`;
 	};
 	assert.deepEqual(["e", "e.1", "e.2", "e.2.2", "e.3"].map(progress), ["3/4", "1/1", "1/2", "0/1", "1/1"]);
+});
+
+it("counts the closed children that aren't loaded, a closed child as one, and says where it can't know", () => {
+	const index = indexOf([
+		issue("e", { type: "epic", childCount: 5 }),
+		issue("e.1", { parent: "e", type: "epic", status: "closed" }),
+		issue("e.1.1", { parent: "e.1", status: "closed" }),
+		issue("e.1.2", { parent: "e.1", status: "closed" }),
+		issue("e.2", { parent: "e" }),
+		issue("f", { type: "epic", childCount: 3 }),
+		issue("t"),
+		issue("t.1", { parent: "t" }),
+	]);
+	const progress = (id: string) => {
+		const { closed, total, partial } = index.progressOf(index.byId.get(id)!);
+		return `${closed}/${total}${partial ? "+" : ""}`;
+	};
+	assert.deepEqual(["e", "f", "t", "t.1"].map(progress), ["4/5", "3/3", "0/1+", "0/1"]);
 });
 
 it("searches ids and titles, keeping the parents of what matches", () => {
@@ -149,8 +168,8 @@ it("reads both shapes of bd's answer, and how bd says each issue stands", () => 
 		links: [{ to: "c", type: "blocks" }],
 	});
 	for (const json of [JSON.stringify([row, gate]), JSON.stringify({ issues: [row, gate], schema_version: 1 })]) {
-		const { issues, cut } = parseList(json, standing);
-		assert.deepEqual([issues[0], cut], [one, false]);
+		const { issues } = parseList(json, standing);
+		assert.deepEqual(issues[0], one);
 		assert.equal(issues[1]?.ready, true);
 		assert.deepEqual(issues[1]?.gate, { type: "timer", target: "", until: Date.parse("2026-01-01T00:01:00Z") });
 	}

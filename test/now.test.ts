@@ -29,6 +29,7 @@ const issue = (id: string, more: Partial<Issue> = {}): Issue => ({
 	closed: "",
 	due: "",
 	comments: 0,
+	childCount: 0,
 	...more,
 });
 const epic = (id: string, more: Partial<Issue> = {}) => issue(id, { type: "epic", ready: true, ...more });

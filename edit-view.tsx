@@ -8,7 +8,9 @@ import { type ReactNode, useId, useRef, useState } from "react";
 import { type Acting, drafts } from "./act-view.tsx";
 import styles from "./beads.module.css";
 import type { EditField, Issue, IssueTexts, Relate } from "./contract.ts";
+import { wordsInTexts } from "./filter.ts";
 import { IssueButton, type Pick, StatusDot } from "./issue-parts.tsx";
+import { usePages } from "./loaded.ts";
 import { messages } from "./messages.ts";
 import type { Change } from "./patches.ts";
 import { candidates, MADE, type Related, type Relation, relateTo, relationsOf } from "./relations.ts";
@@ -146,6 +148,7 @@ function madeOf(id: string, title: string, type: string, priority: number, paren
 		closed: "",
 		due: "",
 		comments: 0,
+		childCount: 0,
 	};
 }
 
@@ -677,6 +680,7 @@ export function Relations({
 			))}
 			{me === undefined || issue.gate !== null ? null : adding ? (
 				<AddRelation
+					acting={acting}
 					index={index}
 					issue={issue}
 					onClose={() => setAdding(false)}
@@ -691,7 +695,6 @@ export function Relations({
 										: t("didRelate");
 						if ((await relate(relateTo(issue, relation, other), words)) !== undefined) setAdding(false);
 					}}
-					pending={pending}
 				/>
 			) : (
 				<button className={styles.offer} data-beads-relate="" onClick={() => setAdding(true)} type="button">
@@ -707,19 +710,22 @@ type Made = (typeof MADE)[number];
 function AddRelation({
 	issue,
 	index,
-	pending,
+	acting: { beads, location, pending },
 	onRelate,
 	onClose,
 }: {
 	readonly issue: Issue;
 	readonly index: Index;
-	readonly pending: boolean;
+	readonly acting: Acting;
 	readonly onRelate: (relation: Made, other: Issue) => Promise<void>;
 	readonly onClose: () => void;
 }) {
 	const { t } = useMessages(messages);
 	const [relation, setRelation] = useState<Made>("blockedBy");
 	const [search, setSearch] = useState("");
+	// History is searched by bd, so a done issue not here yet can be picked too.
+	const words = wordsInTexts(search).join(" ");
+	usePages(words, (cursor, ctx) => beads.find({ at: location, words, cursor }, ctx));
 	const found = candidates(index, issue, search, FOUND);
 	// A closed issue can't be closed again as one of these.
 	const offered = MADE.filter(

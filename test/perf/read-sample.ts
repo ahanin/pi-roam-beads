@@ -47,7 +47,7 @@ export async function measure(fixture: Fixture, folder: string, rep: number) {
 		folder,
 		database: (c) => databaseOf(env, folder, c),
 		state: (c) => commitOf(env, folder, c),
-		list: (c) => listIssues(env, folder, c),
+		list: (c, had) => listIssues(env, folder, c, had),
 	};
 
 	const reader = new Reader();
@@ -71,7 +71,8 @@ export async function measure(fixture: Fixture, folder: string, rep: number) {
 	emit("editBytes", Buffer.byteLength(JSON.stringify(answerOf(changed, cold.version))));
 	const start = performance.now();
 	commands = bytes = enumerated = 0;
-	const ids = await findIssues(env, folder, ["needle"], context);
+	const found = await findIssues(env, folder, ["needle"], context, undefined, changed.statuses);
+	const ids = found.issues.map((issue) => issue.id);
 	emit("searchMs", performance.now() - start);
 	emit("searchRows", enumerated);
 	emit("searchBytes", bytes);

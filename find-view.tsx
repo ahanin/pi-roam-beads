@@ -15,9 +15,10 @@ import styles from "./beads.module.css";
 import type { Filter, Issue, SavedView } from "./contract.ts";
 import { choicesOf, EVERYTHING_OPEN, FIELDS, findIn, narrows, sameFilter, wordsInTexts } from "./filter.ts";
 import type { BeadsHeld } from "./held.ts";
-import { IssueButton, Path, type Pick } from "./issue-parts.tsx";
+import { Count, IssueButton, Path, type Pick } from "./issue-parts.tsx";
+import { type Pages, usePages } from "./loaded.ts";
 import { messages } from "./messages.ts";
-import { type Index, type Node, openAtFirst, pathOf } from "./tree.ts";
+import { hasChildren, type Index, type Node, openAtFirst, pathOf } from "./tree.ts";
 import { useRead } from "./use-issues.ts";
 
 const VIEW_NAMES = {
@@ -44,27 +45,56 @@ const LISTED = 50;
 /** How long the words stand still before bd looks for them in texts: a look keeps the agents out meanwhile. */
 const PAUSE_MS = 600;
 
-/** The ids bd found the words in; none until it answered for just these words. */
-function useInTexts(beads: BeadsHeld, location: Location, words: string) {
+/** The issues bd found the words in, a page at a time; `open`: the closed ones left out. */
+function useInTexts(beads: BeadsHeld, location: Location, words: string, open: boolean) {
 	const wanted = wordsInTexts(words).join(" ");
 	const [asked, setAsked] = useState("");
 	useEffect(() => {
 		const timer = setTimeout(() => setAsked(wanted), PAUSE_MS);
 		return () => clearTimeout(timer);
 	}, [wanted]);
-	const { value, error } = useRead(`${asked}`, async (ctx) => ({
-		words: asked,
-		ids: asked === "" ? [] : await beads.find({ at: location, words: asked }, ctx),
-	}));
-	const answered = value?.words === wanted;
-	const ids = useMemo(() => new Set(answered ? value?.ids : []), [answered, value]);
-	return { ids, looking: wanted !== "" && !answered && error === undefined, error };
+	const pages = usePages(asked === "" ? "" : `${open} ${asked}`, (cursor, ctx) =>
+		beads.find({ at: location, words: asked, open, cursor }, ctx),
+	);
+	const answered = asked === wanted && pages.issues !== undefined;
+	const ids = useMemo(() => new Set(answered ? pages.issues?.map((issue) => issue.id) : []), [answered, pages.issues]);
+	return {
+		ids,
+		looking: wanted !== "" && !answered && pages.error === undefined,
+		further: answered && pages.further,
+		more: pages.more,
+		loading: pages.loading,
+		error: pages.error,
+	};
+}
+
+/**
+ * The history the view shows, a page at a time, narrowed by the filter's fields. Words are not asked of it: they are
+ * searched for (`useInTexts`).
+ */
+function useHistory(beads: BeadsHeld, location: Location, filter: Filter) {
+	const on = (filter.view === "closed" || filter.view === "all") && filter.words.trim() === "";
+	const { type, priority, label, assignee } = filter;
+	return usePages(on ? JSON.stringify([type, priority, label, assignee]) : "", (cursor, ctx) =>
+		beads.history({ at: location, type, priority, label, assignee, cursor }, ctx),
+	);
+}
+
+/**
+ * The issues the closed view lists: only as far back as history is read, so none is missing between two that show.
+ */
+function closedShown(issues: readonly Issue[], history: Pages): readonly Issue[] {
+	const read = history.issues;
+	if (read === undefined) return [];
+	if (!history.further) return issues;
+	const ids = new Set(read.map((issue) => issue.id));
+	const last = read.at(-1)?.closed ?? "";
+	return issues.filter((issue) => ids.has(issue.id) || (last !== "" && issue.closed >= last));
 }
 
 export function FindPage({
 	issues,
 	index,
-	cut,
 	beads,
 	location,
 	focused,
@@ -72,7 +102,6 @@ export function FindPage({
 }: {
 	readonly issues: readonly Issue[];
 	readonly index: Index;
-	readonly cut: boolean;
 	readonly beads: BeadsHeld;
 	readonly location: Location;
 	/** Counts the asks for the search field: each focuses it. */
@@ -89,11 +118,34 @@ export function FindPage({
 	useEffect(() => {
 		if (focused > 0) search.current?.focus();
 	}, [focused]);
-	const inTexts = useInTexts(beads, location, filter.words);
+	const open = filter.view !== "all" && filter.view !== "closed";
+	const inTexts = useInTexts(beads, location, filter.words, open);
+	const history = useHistory(beads, location, filter);
 	const atFirst = useMemo(() => openAtFirst(index, issues), [index, issues]);
 	const choices = useMemo(() => choicesOf(issues), [issues]);
-	const found = useMemo(() => findIn(index, issues, filter, inTexts.ids), [index, issues, filter, inTexts.ids]);
+	const worded = filter.words.trim() !== "";
+	const found = useMemo(
+		() =>
+			findIn(
+				index,
+				filter.view === "closed" && !worded ? closedShown(issues, history) : issues,
+				filter,
+				inTexts.ids,
+			),
+		[index, issues, filter, inTexts.ids, worded, history],
+	);
 	const narrowed = narrows(filter);
+	// How many match in all, where bd says more do than are here, and how many closed ones aren't.
+	const done = useMemo(
+		() => (history.total === undefined ? 0 : findIn(index, issues, { ...filter, view: "closed" }, inTexts.ids).count),
+		[index, issues, filter, inTexts.ids, history.total],
+	);
+	const unloaded = history.total === undefined || !history.further ? 0 : Math.max(0, history.total - done);
+	const count = found.count + (filter.view === "closed" ? unloaded : 0);
+	// Words are searched for in texts from three letters, and a page of matches at a time.
+	const partial =
+		(filter.view === "all" && unloaded > 0) ||
+		(worded && (inTexts.further || (!open && wordsInTexts(filter.words).length === 0)));
 	const change = (part: Partial<Filter>) => {
 		setFilter({ ...filter, ...part });
 		setMost(LISTED);
@@ -205,14 +257,15 @@ export function FindPage({
 				</div>
 			)}
 			<div className={styles.actions}>
-				<output className={styles.line} data-beads-count={found.count}>
-					{t("foundCount", found.count)}
-					{inTexts.looking ? ` ${t("lookingInTexts")}` : null}
+				<output className={styles.line} data-beads-count={count}>
+					{partial ? t("atLeast", t("foundCount", count)) : t("foundCount", count)}
+					{inTexts.looking || history.loading ? ` ${t("lookingInTexts")}` : null}
 				</output>
 				<KeepView filter={filter} kept={kept} narrowed={narrowed} views={views} />
 			</div>
 			<ErrorLine text={inTexts.error} />
-			{found.count === 0 && !inTexts.looking ? (
+			<ErrorLine text={history.error} />
+			{found.count === 0 && !inTexts.looking && !history.loading ? (
 				<Text className={styles.note}>{issues.length === 0 ? t("noIssues") : t("noMatch")}</Text>
 			) : found.kind === "tree" ? (
 				<Tree
@@ -234,14 +287,37 @@ export function FindPage({
 							</li>
 						))}
 					</ul>
-					{found.count <= most ? null : (
-						<button className={styles.offer} onClick={() => setMost(most + LISTED)} type="button">
-							{t("more", found.count - most)}
+					{count <= most ? null : (
+						<button
+							className={styles.offer}
+							data-beads-more-listed=""
+							onClick={() => {
+								setMost(most + LISTED);
+								if (most + LISTED > found.count && history.further) history.more();
+							}}
+							type="button"
+						>
+							{t("more", count - most)}
 						</button>
 					)}
 				</>
 			)}
-			{cut ? <Text className={styles.note}>{t("cut")}</Text> : null}
+			{filter.view === "all" && unloaded > 0 ? (
+				<>
+					<Text className={styles.note}>{t("closedUnloaded", unloaded)}</Text>
+					<button className={styles.offer} data-beads-load-closed="" onClick={history.more} type="button">
+						{t("closedLoad")}
+					</button>
+				</>
+			) : null}
+			{worded && inTexts.further ? (
+				<button className={styles.offer} data-beads-search-more="" onClick={inTexts.more} type="button">
+					{t("searchMore")}
+				</button>
+			) : null}
+			{worded && !open && wordsInTexts(filter.words).length === 0 ? (
+				<Text className={styles.note}>{t("closedSearchShort")}</Text>
+			) : null}
 			<Text className={styles.line}>{t("keys")}</Text>
 		</section>
 	);
@@ -362,7 +438,6 @@ function Tree(props: TreeProps) {
 	return (
 		<ul className={styles.list}>
 			{nodes.map(({ issue, children }) => {
-				const { closed, total } = index.progressOf(issue);
 				const open = children.length > 0 && isOpen(issue.id);
 				return (
 					<li key={issue.id}>
@@ -381,11 +456,7 @@ function Tree(props: TreeProps) {
 								</button>
 							)}
 							<IssueButton index={index} issue={issue} onPick={onPick} />
-							{index.children.has(issue.id) ? (
-								<span aria-label={t("issuesClosed", closed, total)} className={styles.count} role="img">
-									{`${closed}/${total}`}
-								</span>
-							) : null}
+							{hasChildren(index, issue) ? <Count progress={index.progressOf(issue)} /> : null}
 						</div>
 						{open ? <Tree {...props} depth={depth + 1} nodes={children} /> : null}
 					</li>

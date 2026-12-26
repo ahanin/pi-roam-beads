@@ -9,17 +9,18 @@ import type { ConversationKey, Location } from "@earendil-works/pi-roam/v1/harne
 import { ArrowBackIcon, ErrorLine, NotAvailable, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { TimeAgo, useConversationLocation } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { type Acting, Acts, LastAct, useActing } from "./act-view.tsx";
 import styles from "./beads.module.css";
-import { Beads, type Issue, type IssuesRead, type Live, LiveProject } from "./contract.ts";
+import { Beads, type Issue, type Live, LiveProject } from "./contract.ts";
 import { ALL, FIND, NEW, SHARING } from "./contract.web.ts";
-import { applied } from "./delta.ts";
+import { readWith } from "./delta.ts";
 import { AddForm, Editable, Properties, Relations, Remove, Texts } from "./edit-view.tsx";
 import { FindPage } from "./find-view.tsx";
 import { type BeadsHeld, NOTHING } from "./held.ts";
 import { Facts, IssueButton, type Pick, StatusDot, useStatusName } from "./issue-parts.tsx";
 import { askOf, moveIn, pressIn } from "./keys.ts";
+import { LoadedIssues, useKept, usePages } from "./loaded.ts";
 import { InPane, useCopyIssue } from "./mention-view.tsx";
 import { messages } from "./messages.ts";
 import { NowPage } from "./now-view.tsx";
@@ -27,7 +28,7 @@ import { orderBefore } from "./order.ts";
 import { patched, patchedTexts } from "./patches.ts";
 import { SharingView, Unfinished, useRemote, Waiting } from "./sharing-view.tsx";
 import { Missing, StartHere } from "./start-view.tsx";
-import { type Index, indexOf } from "./tree.ts";
+import { hasChildren, type Index, indexOf } from "./tree.ts";
 import { type Looks, useLooks, useNow, useRead, useSignal, useTurnEnd } from "./use-issues.ts";
 
 export function BeadsPane({ session, conversation, route }: SidePartProps<string | undefined>) {
@@ -121,30 +122,34 @@ function Issues({
 }: FolderProps & { readonly beads: BeadsHeld }) {
 	const { t } = useMessages(messages);
 	const pane = useRef<HTMLDivElement>(null);
-	const last = useRef<Exclude<IssuesRead, { kind: "same" | "changes" }>>(undefined);
+	const last = useRef<Awaited<ReturnType<typeof readWith>>>(undefined);
 	const looks = useLooks(pane, async (fresh, ctx) => {
-		const had = last.current;
-		const known = had?.kind === "issues" ? had.version : undefined;
-		const read = await beads.list({ at: location, known, fresh }, ctx);
-		// `same` answers only a version this pane has, so there is a last answer.
-		if (read.kind === "changes") {
-			// Sent only for the version asked with, which is what `had` holds.
-			if (had?.kind === "issues" && had.version === read.base)
-				last.current = { kind: "issues", version: read.version, cut: read.cut, issues: applied(had.issues, read) };
-		} else if (read.kind !== "same") last.current = read;
-		return last.current!;
+		const had = last.current?.kind === "issues" ? last.current : undefined;
+		let refresh = fresh;
+		last.current = await readWith((known, after) => {
+			const read = beads.list({ at: location, known, after, fresh: refresh }, ctx);
+			// Once: the pages and what changed meanwhile are of that read.
+			refresh = false;
+			return read;
+		}, had);
+		return last.current;
 	});
 	const { value, error, look, changed, refresh } = looks;
 	useTurnEnd(session, conversation, look);
-	useSignal(pane, (ctx) => beads.changed({ at: location }, ctx), changed, value?.kind === "issues");
+	const signal = useSignal(pane, (ctx) => beads.changed({ at: location }, ctx), changed, value?.kind === "issues");
 	const { value: me } = useRead("me", (ctx) => beads.me({}, ctx), looks.at ?? 0);
 	const acting = useActing(beads, location, me, look);
 	const { patches } = acting;
 	const readAt = looks.at ?? 0;
-	const issues = useMemo(
-		() => (value?.kind === "issues" ? patched(value.issues, patches, readAt) : undefined),
-		[value, patches, readAt],
-	);
+	const { kept, load } = useKept();
+	const issues = useMemo(() => {
+		if (value?.kind !== "issues") return undefined;
+		// What the list has stands; beside it the done issues read on demand, but those deleted from here.
+		const listed = new Set(value.issues.map((issue) => issue.id));
+		const gone = new Set(patches.flatMap((patch) => (patch.change.kind === "gone" ? [patch.id] : [])));
+		const older = [...kept.values()].filter((issue) => !listed.has(issue.id) && !gone.has(issue.id));
+		return patched([...value.issues, ...older], patches, readAt);
+	}, [value, kept, patches, readAt]);
 	const index = useMemo(() => indexOf(issues ?? []), [issues]);
 	const live = useLive(session, location);
 	useRemote(beads, location, pane, issues !== undefined, picked === SHARING);
@@ -202,83 +207,87 @@ function Issues({
 		if (taken) event.preventDefault();
 	};
 	const here = useMemo(() => ({ workspace: session, at: location }), [session, location]);
+	const stamp = `${value?.kind === "issues" ? value.version : ""} ${signal} ${patches.length}`;
+	const loaded = useMemo(() => ({ load, stamp }), [load, stamp]);
 	// The lists stay mounted under a shown issue, so Back finds the search, the open rows and the scroll as they were.
 	return (
 		<InPane value={here}>
-			{/* biome-ignore lint/a11y/noStaticElementInteractions: its keys are shortcuts to controls inside it. */}
-			<div className={styles.pane} data-beads-pane="" onKeyDown={onKeyDown} ref={pane} tabIndex={-1}>
-				<ErrorLine text={error} />
-				<Age looks={looks} />
-				{value === undefined && error === undefined ? <Text className={styles.note}>{t("loading")}</Text> : null}
-				{value === undefined && error !== undefined ? (
-					<Button className={styles.start} hierarchy="secondary" onClick={refresh}>
-						{t("refresh")}
-					</Button>
-				) : null}
-				{value?.kind === "missing" ? <Missing onRetry={refresh} /> : null}
-				{value?.kind === "none" ? (
-					<StartHere beads={beads} live={live} location={location} onDone={refresh} />
-				) : null}
-				{issues === undefined ? null : (
-					<>
-						<LastAct acting={acting} index={index} onPick={pick} shown={page} />
-						<div className={styles.lists} hidden={page !== undefined}>
-							<NowPage
-								acting={acting}
-								adding={adding}
-								onAdding={setAdding}
-								index={index}
-								issues={issues}
-								onPick={pick}
-								onRefresh={refresh}
-								session={session}
-								waiting={
-									<>
-										<Waiting live={live} onOpen={() => pick(SHARING)} />
-										<Unfinished acting={acting} live={live} />
-									</>
-								}
-							/>
-						</div>
-						<div className={styles.lists} hidden={page !== ALL}>
-							<BackTo onPick={pick} />
-							<FindPage
-								beads={beads}
-								cut={value?.kind === "issues" && value.cut}
-								focused={focused}
-								index={index}
-								issues={issues}
-								location={location}
-								onPick={pick}
-							/>
-						</div>
-						{page === SHARING ? (
-							<SharingView
-								beads={beads}
-								live={live}
-								location={location}
-								mayChange={acting.me !== undefined}
-								onBack={() => pick(undefined)}
-								onChange={look}
-							/>
-						) : null}
-						{page === undefined || page === ALL || page === SHARING ? null : (
-							<Detail
-								acting={acting}
-								beads={beads}
-								fromAll={fromAll}
-								id={page}
-								index={index}
-								key={page}
-								location={location}
-								onPick={pick}
-								retry={looks.at ?? 0}
-								version={value?.kind === "issues" ? value.version : ""}
-							/>
-						)}
-					</>
-				)}
-			</div>
+			<LoadedIssues value={loaded}>
+				{/* biome-ignore lint/a11y/noStaticElementInteractions: its keys are shortcuts to controls inside it. */}
+				<div className={styles.pane} data-beads-pane="" onKeyDown={onKeyDown} ref={pane} tabIndex={-1}>
+					<ErrorLine text={error} />
+					<Age looks={looks} />
+					{value === undefined && error === undefined ? <Text className={styles.note}>{t("loading")}</Text> : null}
+					{value === undefined && error !== undefined ? (
+						<Button className={styles.start} hierarchy="secondary" onClick={refresh}>
+							{t("refresh")}
+						</Button>
+					) : null}
+					{value?.kind === "missing" ? <Missing onRetry={refresh} /> : null}
+					{value?.kind === "none" ? (
+						<StartHere beads={beads} live={live} location={location} onDone={refresh} />
+					) : null}
+					{issues === undefined ? null : (
+						<>
+							<LastAct acting={acting} index={index} onPick={pick} shown={page} />
+							<div className={styles.lists} hidden={page !== undefined}>
+								<NowPage
+									acting={acting}
+									adding={adding}
+									onAdding={setAdding}
+									index={index}
+									issues={issues}
+									onPick={pick}
+									onRefresh={refresh}
+									recentCut={value?.kind === "issues" && value.recentCut}
+									session={session}
+									waiting={
+										<>
+											<Waiting live={live} onOpen={() => pick(SHARING)} />
+											<Unfinished acting={acting} live={live} />
+										</>
+									}
+								/>
+							</div>
+							<div className={styles.lists} hidden={page !== ALL}>
+								<BackTo onPick={pick} />
+								<FindPage
+									beads={beads}
+									focused={focused}
+									index={index}
+									issues={issues}
+									location={location}
+									onPick={pick}
+								/>
+							</div>
+							{page === SHARING ? (
+								<SharingView
+									beads={beads}
+									live={live}
+									location={location}
+									mayChange={acting.me !== undefined}
+									onBack={() => pick(undefined)}
+									onChange={look}
+								/>
+							) : null}
+							{page === undefined || page === ALL || page === SHARING ? null : (
+								<Detail
+									acting={acting}
+									beads={beads}
+									fromAll={fromAll}
+									id={page}
+									index={index}
+									key={page}
+									location={location}
+									onPick={pick}
+									retry={looks.at ?? 0}
+									version={value?.kind === "issues" ? value.version : ""}
+								/>
+							)}
+						</>
+					)}
+				</div>
+			</LoadedIssues>
 		</InPane>
 	);
 }
@@ -326,11 +335,12 @@ function Detail({
 	readonly onPick: Pick;
 }) {
 	const { t } = useMessages(messages);
+	const older = useRelated(beads, location, id);
 	const issue = index.byId.get(id);
 	const { value: read, at, error } = useRead(version, (ctx) => beads.show({ at: location, id }, ctx), retry);
 	const texts = read === undefined ? undefined : patchedTexts(read, id, acting.patches, at ?? 0);
 	const status = useStatusName(issue?.status ?? "");
-	const progress = issue === undefined ? { closed: 0, total: 0 } : index.progressOf(issue);
+	const progress = issue === undefined ? { closed: 0, total: 0, partial: false } : index.progressOf(issue);
 	return (
 		<div className={styles.detail} data-beads-detail={id}>
 			<BackTo all={fromAll} onPick={onPick} />
@@ -355,8 +365,12 @@ function Detail({
 						<StatusDot index={index} issue={issue} />
 						<span>{status}</span>
 						{issue.ready ? <span>{t("ready")}</span> : null}
-						{index.children.has(issue.id) ? (
-							<span>{t("issuesClosed", progress.closed, progress.total)}</span>
+						{hasChildren(index, issue) ? (
+							<span>
+								{progress.partial
+									? t("atLeast", t("issuesClosed", progress.closed, progress.total))
+									: t("issuesClosed", progress.closed, progress.total)}
+							</span>
 						) : null}
 						<Facts issue={issue} />
 						{issue.assignee === "" ? null : <span>{issue.assignee}</span>}
@@ -368,6 +382,7 @@ function Detail({
 				</>
 			)}
 			<ErrorLine text={error} />
+			<ErrorLine text={older.error} />
 			{texts === undefined && error === undefined ? <Text className={styles.note}>{t("loading")}</Text> : null}
 			{issue === undefined || texts === undefined ? null : (
 				<>
@@ -380,6 +395,7 @@ function Detail({
 			{issue === undefined ? null : (
 				<>
 					<Children acting={acting} index={index} issue={issue} onPick={onPick} />
+					{older.partial ? <ClosedChildren beads={beads} id={issue.id} location={location} /> : null}
 					<Relations acting={acting} index={index} issue={issue} onPick={onPick} />
 					<OrderBefore index={index} issue={issue} onPick={onPick} />
 					{texts === undefined ? null : <Properties acting={acting} index={index} issue={issue} texts={texts} />}
@@ -468,6 +484,50 @@ function OrderBefore({
 				</>
 			) : null}
 		</section>
+	);
+}
+
+/**
+ * What issue `id` relates to, what relates to it and its parents, done ones too, kept for the pane; `partial`: more
+ * relates to it than was read.
+ */
+function useRelated(beads: BeadsHeld, location: Location, id: string) {
+	const { load, stamp } = useContext(LoadedIssues);
+	const { value, error } = useRead(stamp, (ctx) => beads.related({ at: location, id }, ctx));
+	useEffect(() => {
+		if (value !== undefined) load(value.issues, [id]);
+	}, [value, id, load]);
+	return { partial: value?.partial === true, error };
+}
+
+/** Where too much relates to an issue to read: its closed children, a page at a time, shown with the others. */
+function ClosedChildren({
+	id,
+	location,
+	beads,
+}: {
+	readonly id: string;
+	readonly location: Location;
+	readonly beads: BeadsHeld;
+}) {
+	const { t } = useMessages(messages);
+	const pages = usePages(id, (cursor, ctx) =>
+		beads.history({ at: location, type: "", priority: "", label: "", assignee: "", parent: id, cursor }, ctx),
+	);
+	return (
+		<>
+			<ErrorLine text={pages.error} />
+			{pages.further ? (
+				<>
+					<Text className={styles.note}>
+						{t("closedUnloaded", Math.max(0, (pages.total ?? 0) - (pages.issues?.length ?? 0)))}
+					</Text>
+					<button className={styles.offer} data-beads-load-closed="" onClick={pages.more} type="button">
+						{t("closedLoad")}
+					</button>
+				</>
+			) : null}
+		</>
 	);
 }
 

@@ -10,7 +10,7 @@ export const messages = beadsPlugin.messages({
 		loading: "Loading…",
 		refresh: "Refresh",
 		nowhere: "This conversation works in no folder, so it has no issues to show.",
-		cut: "The oldest closed issues aren't listed.",
+		recentCut: "Not all issues closed since yesterday are counted.",
 		now: "Now",
 		allIssues: "All issues",
 		/** The tab, while something needs a person. */
@@ -37,7 +37,7 @@ export const messages = beadsPlugin.messages({
 		fewer: "Show fewer",
 		search: "Search issues",
 		noMatch: "No issues match.",
-		noIssues: "No issues yet.",
+		noIssues: "No open issues.",
 		expand: (id: string) => `Expand ${id}`,
 		collapse: (id: string) => `Collapse ${id}`,
 		issuesClosed: (closed: number, total: number) => `${closed} of ${total} issues closed`,
@@ -167,6 +167,13 @@ export const messages = beadsPlugin.messages({
 		filterRemove: (value: string) => `Remove the filter ${value}`,
 		labelLabel: "Label",
 		foundCount: (count: number) => (count === 1 ? "1 issue" : `${count} issues`),
+		/** A count of which more may exist. */
+		atLeast: (words: string) => `at least ${words}`,
+		closedUnloaded: (count: number) =>
+			`${count === 1 ? "1 closed issue isn't" : `${count} closed issues aren't`} loaded.`,
+		closedLoad: "Load closed issues",
+		searchMore: "Search further",
+		closedSearchShort: "Closed issues are searched from 3 letters.",
 		lookingInTexts: "· looking in texts…",
 		dueOn: (day: string) => `Due ${day}`,
 		keys: "Keys here: / find, ↑ ↓ move, N new, C comment, E edit, Esc back.",

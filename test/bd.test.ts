@@ -147,7 +147,8 @@ describe("bd", { skip: !installed }, () => {
 		const title = bd("create", "The heron lands", "--silent");
 		const texts = bd("create", "Plain", "--description", "a heron (grey) \\ here", "--silent");
 		bd("update", texts, "--notes", 'and "quoted');
-		const find = async (...words: string[]) => (await findIssues(env, folder, words, context)).sort();
+		const find = async (...words: string[]) =>
+			(await findIssues(env, folder, words, context)).issues.map((issue) => issue.id).sort();
 		assert.deepEqual(await find("HERON"), [title, texts].sort());
 		assert.deepEqual(await find("heron", '"quoted'), [texts]);
 		assert.deepEqual(await find("(grey)", "\\"), [texts]);

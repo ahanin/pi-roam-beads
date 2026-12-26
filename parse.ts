@@ -7,7 +7,6 @@ import {
 	type EditField,
 	type Field,
 	type Gate,
-	ISSUES_MAX,
 	type Issue,
 	type IssueTexts,
 	TEXT_MAX,
@@ -46,6 +45,13 @@ type Row = {
 		| "built_in_statuses"
 		| "custom_statuses"
 		| "commit"
+		| "epic"
+		| "total_children"
+		| "dependents"
+		| "dependent_count"
+		| "groups"
+		| "group"
+		| "count"
 		| "database_path"
 		| "branch"
 		| "url"
@@ -142,16 +148,49 @@ function issueOf(row: Row, standing: Standing): Issue | undefined {
 		closed: text(row.closed_at, 60),
 		due: text(row.due_at, 10),
 		comments: typeof row.comment_count === "number" ? Math.max(0, Math.floor(row.comment_count)) : 0,
+		childCount: 0,
 	};
 }
 
-/** `bd list --json`'s answer; past `ISSUES_MAX` the closed issues changed longest ago are left out. */
-export function parseList(json: string, standing: Standing): { issues: Issue[]; cut: boolean } {
-	const issues = rowsOf(json).flatMap((row) => issueOf(row, standing) ?? []);
-	if (issues.length <= ISSUES_MAX) return { issues, cut: false };
-	const closed = (issue: Issue) => (issue.category === "done" ? 1 : 0);
-	issues.sort((a, b) => closed(a) - closed(b) || b.updated.localeCompare(a.updated));
-	return { issues: issues.slice(0, ISSUES_MAX), cut: true };
+/** The issues of an answer of bd's that lists them (`list`, `query`). */
+export function parseList(json: string, standing: Standing): { issues: Issue[] } {
+	return { issues: rowsOf(json).flatMap((row) => issueOf(row, standing) ?? []) };
+}
+
+/** `bd epic status --json`'s answer: how many children, closed ones too, each open epic has. */
+export function parseEpics(json: string): Map<string, number> {
+	return new Map(
+		rowsOf(json).flatMap((row): [string, number][] =>
+			isRow(row.epic) && typeof row.total_children === "number"
+				? [[text(row.epic.id, 200), Math.max(0, Math.floor(row.total_children))]]
+				: [],
+		),
+	);
+}
+
+/** `bd count --by-status --json`'s answer: how many issues have each status. */
+export function parseCounts(json: string): Map<string, number> {
+	const value: unknown = JSON.parse(json);
+	if (!isRow(value)) throw new Error("no counts");
+	return new Map(
+		(Array.isArray(value.groups) ? value.groups.filter(isRow) : []).map((row) => [
+			text(row.group, 60),
+			typeof row.count === "number" ? row.count : 0,
+		]),
+	);
+}
+
+/** `bd show <id> --json`'s answer: the ids an issue relates to, and, where asked for, those that relate to it. */
+export function parseRelated(json: string): { readonly ids: string[]; readonly dependents: number } | undefined {
+	const [row] = rowsOf(json);
+	if (row === undefined) return undefined;
+	const ids = [row.dependencies, row.dependents].flatMap((list) =>
+		(Array.isArray(list) ? list.filter(isRow) : []).map((each) => text(each.id, 200)),
+	);
+	return {
+		ids: ids.filter((id) => id !== ""),
+		dependents: typeof row.dependent_count === "number" ? row.dependent_count : 0,
+	};
 }
 
 /** `bd blocked --json`'s answer: what blocks each blocked issue. */

@@ -10,11 +10,11 @@ import styles from "./beads.module.css";
 import type { Issue } from "./contract.ts";
 import { ALL, SHARING } from "./contract.web.ts";
 import { AddForm } from "./edit-view.tsx";
-import { type Pick, StatusDot, useGateWords } from "./issue-parts.tsx";
+import { Count, type Pick, StatusDot, useGateWords } from "./issue-parts.tsx";
 import { useDragIssue } from "./mention-view.tsx";
 import { messages } from "./messages.ts";
 import { type Need, nowOf, quietFor, type Stream } from "./now.ts";
-import { blockersOf, type Index } from "./tree.ts";
+import { blockersOf, hasChildren, type Index } from "./tree.ts";
 import { useNow } from "./use-issues.ts";
 
 /** How many other streams show before "more": fewer beside work under way, which they are the background of. */
@@ -31,6 +31,7 @@ export function NowPage({
 	issues,
 	index,
 	waiting,
+	recentCut,
 	acting,
 	adding,
 	onAdding,
@@ -42,6 +43,8 @@ export function NowPage({
 	readonly index: Index;
 	/** The line about sharing, while something waits. */
 	readonly waiting: ReactNode;
+	/** More was closed since yesterday than is listed. */
+	readonly recentCut: boolean;
 	readonly acting: Acting;
 	/** Whether the form for a new issue is open. */
 	readonly adding: boolean;
@@ -175,11 +178,10 @@ export function NowPage({
 					</ul>
 				</section>
 			)}
-			{issues.length === 0 ? null : (
-				<button className={styles.waiting} onClick={() => onPick(ALL)} type="button">
-					{t("allIssues")}
-				</button>
-			)}
+			{recentCut ? <Text className={styles.note}>{t("recentCut")}</Text> : null}
+			<button className={styles.waiting} onClick={() => onPick(ALL)} type="button">
+				{t("allIssues")}
+			</button>
 		</>
 	);
 }
@@ -240,8 +242,6 @@ function ActiveStream({ stream, ...shown }: Shown & { readonly stream: Stream })
 
 /** An issue as an entry of the page, `children` under its title; one with issues under it says how many are closed. */
 function Entry({ issue, index, onPick, children }: Shown & { readonly issue: Issue; readonly children?: ReactNode }) {
-	const { t } = useMessages(messages);
-	const { closed, total } = index.progressOf(issue);
 	const drag = useDragIssue(issue);
 	return (
 		<button
@@ -255,13 +255,7 @@ function Entry({ issue, index, onPick, children }: Shown & { readonly issue: Iss
 		>
 			<StatusDot index={index} issue={issue} />
 			<span className={styles.entryTitle}>{issue.title}</span>
-			{index.children.has(issue.id) ? (
-				<span aria-label={t("issuesClosed", closed, total)} className={styles.count} role="img">
-					{`${closed}/${total}`}
-				</span>
-			) : (
-				<span />
-			)}
+			{hasChildren(index, issue) ? <Count progress={index.progressOf(issue)} /> : <span />}
 			{children}
 		</button>
 	);

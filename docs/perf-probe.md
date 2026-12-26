@@ -65,6 +65,6 @@ Measured on 200 open and 50,000 closed issues (one run each, seconds): active `l
 - **Concurrent writes:** bd admits one process at a time. A read after a signal waits its turn; a write during the read
   changes the signal and causes another. Writes stay with bd.
 
-**Open conflict with the budgets:** with 5,200 open issues and no offset, a complete active read enumerates all of them in
-each command that lists them, so `coldRows`, `refreshRows`, `coldBytes` and `refreshBytes` cannot meet their absolute
-ceilings on the `active` fixture while search, counts and navigation stay complete.
+**Open against the budgets:** the active set is read with `blocked`, `ready` and `list` without a limit (`readActive` in
+`bd.ts`, the one place to replace). On the `active` fixture (5,200 open) that exceeds `coldRows`, `refreshRows`,
+`coldBytes` and `refreshBytes`. Bounded and partitioned reads were not tried here.

@@ -49,12 +49,18 @@ Behind it:
 - **An issue**, on a click: its texts and comments, its parents and children, and the open issues blocking it.
 
 Each issue's dot shows its status by color and its progress as a filled sector: the share of closed issues under it,
-counting those without children of their own. `bd` keeps no percentage, so an issue without children is empty until it
-is closed, then full.
+counting those without children of their own; a closed child counts as one, whatever was under it. `bd` keeps no
+percentage, so an issue without children is empty until it is closed, then full.
 
 What is blocked and what is ready to start is `bd`'s own answer, so it covers every relation that blocks, a blocked parent and
 other projects' work. Gates show too, saying what they wait for: a person, a time, a pull request, a GitHub run or an issue.
 A project's own statuses are drawn by what `bd` counts them as.
+
+**What is read:** the issues that aren't done, those closed in the last day, and the done parents of these, so reading
+costs with the active work and not with history. Closed issues are read when asked for, a page of 100 at a time: in the
+"Recently closed" and "All, closed too" views, by a search, and around the issue you open. How many children an epic has,
+closed ones too, comes from `bd epic status`; under other parents closed children may not be counted, which a `+` says
+(`1/2+`).
 
 **How current it is:** a pane in sight asks every second whether the database's files changed, which starts no `bd`
 command, so a change by you, an agent or a terminal shows within a few seconds. It also looks every 15 seconds while in sight,
@@ -65,7 +71,9 @@ is never given up for the next. Your own changes show at once. When what you see
 
 ## Finding
 
-- **Search** looks in ids and titles as you type, and a moment later in descriptions and notes. Each word has to match.
+- **Search** looks in ids and titles as you type, and a moment later, from three letters, in descriptions and notes, and
+  in closed issues where the view shows them (there an id is found from its start). Each word has to match. Matches come
+  100 at a time: while there may be more, the count says "at least" and **Search further** reads on.
 - **Views:** open, ready to start, blocked, due (where a project uses due dates), recently closed, and all. **Filters** narrow
   any of them by type, priority, label and assignee; what narrows the list always shows, with one **Clear**.
 - **Keep this view** stores what you are looking at under a name, for you, in this project.
@@ -131,7 +139,11 @@ your agents run in, or `bd` puts your git name on their work.
 
 - One issue at a time: several can't be changed at once.
 - Texts of more than 50,000 characters are shown cut and can't be edited here.
-- At most 5,000 issues are listed; past that, the closed ones changed longest ago are left out.
+- A status of your own that counts as done has no closing time in `bd`: such issues come after the closed ones in
+  history, and don't count as finished since yesterday.
+- A closed issue changed from a terminal in the same moment as an open one may show as before for up to five minutes.
+- At most 200 issues closed since yesterday are counted; the Now page says when there were more.
+- Every open issue is loaded and drawn; very large sets of them make the pane slow.
 
 ## Develop
 
@@ -164,6 +176,7 @@ To run your checkout, `pi-roam plugin install <its folder>`, and **Apply** on th
 | `sharing.ts`, `git.ts`, `address.ts` | setting up, sharing and syncing: the rules, git, addresses |
 | `settings.ts` | the switch that turns changes off |
 | `reader.ts`, `signal.ts`, `delta.ts` | the one reader of each database: when to read again, and what a pane is sent |
+| `loaded.ts` | what a pane reads on demand: pages of history and of a search, and the issues kept from them |
 | `live.ts`, `live-object.ts` | what runs in a project and how it stands with its remote, told to every page |
 | `looker.ts`, `patches.ts` | one look at a time, and your own changes shown before a read has them |
 | `tree.ts`, `now.ts`, `filter.ts`, `order.ts` | the tree, what the Now page shows, finding, and the order of work, with no I/O |

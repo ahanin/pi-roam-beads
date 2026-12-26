@@ -38,8 +38,8 @@ export const SettingsKind = beadsPlugin.thing("settings", {
 	seed: { name: "Beads", input: {} },
 });
 
-/** The most issues one read answers; past it the oldest closed ones are left out (`cut`). */
-export const ISSUES_MAX = 5_000;
+/** The most issues one answer of the list holds; a longer list is sent in pages. */
+export const LIST_PAGE = 1_000;
 
 /** The most characters of one of an issue's texts. */
 export const TEXT_MAX = 50_000;
@@ -74,7 +74,7 @@ export type Link = Static<typeof Link>;
  * among them a blocked parent's, or `external:<project>:<capability>`; `links`: its other relations, open or
  * not; `human`: marked as needing a person; `ready`: bd offers it as work to start; `gate`:
  * what it waits for, `null` for no gate; `created`, `updated`, `started` and `closed`: ISO times, `""` where bd gives none; `due`: a day; `comments`: how many it
- * has, as a comment changes nothing else of it.
+ * has, as a comment changes nothing else of it; `childCount`: how many children an open epic has, done ones too.
  */
 export const Issue = obj({
 	id: IssueId,
@@ -97,6 +97,7 @@ export const Issue = obj({
 	closed: str({ max: 60 }),
 	due: str({ max: 10 }),
 	comments: int({ min: 0 }),
+	childCount: int({ min: 0 }),
 });
 
 /** An issue as the lists show it (see `Issue`). */
@@ -113,25 +114,49 @@ const Version = str({ min: 1, max: 200 });
 
 /**
  * What a folder holds: no beads database, its issues, or (`same`) those of the version the caller has, or (`changes`) what
- * differs from that version, `base`; `missing`: bd isn't installed on the machine.
+ * differs from that version, `base`; `missing`: bd isn't installed on the machine. The issues are the ones not done, those
+ * closed lately (`recentCut`: more were than are here) and their done parents; `next`: there is a further page of them,
+ * after that id. History comes from `history`.
  */
 export const IssuesRead = union([
 	obj({ kind: lit("missing") }),
 	obj({ kind: lit("none") }),
 	obj({ kind: lit("same") }),
-	obj({ kind: lit("issues"), version: Version, issues: arr(Issue, { max: ISSUES_MAX }), cut: bool() }),
+	obj({
+		kind: lit("issues"),
+		version: Version,
+		issues: arr(Issue, { max: LIST_PAGE }),
+		recentCut: bool(),
+		next: opt(IssueId),
+	}),
 	obj({
 		kind: lit("changes"),
 		version: Version,
 		base: Version,
-		changed: arr(Issue, { max: ISSUES_MAX }),
-		removed: arr(IssueId, { max: ISSUES_MAX }),
-		cut: bool(),
+		changed: arr(Issue, { max: LIST_PAGE }),
+		removed: arr(IssueId, { max: LIST_PAGE }),
+		recentCut: bool(),
 	}),
 ]);
 
 /** What a folder holds (see `IssuesRead`). */
 export type IssuesRead = Static<typeof IssuesRead>;
+
+/** The most issues one page of history or of a search holds. */
+export const PAGE = 100;
+
+/** A page of issues: `next` is where the next one begins, none at the end; `total`: how many there are, on the first. */
+export const IssuePage = obj({
+	issues: arr(Issue, { max: PAGE }),
+	next: opt(str({ max: 100_000 })),
+	total: opt(int({ min: 0 })),
+});
+
+/** A page of issues (see `IssuePage`). */
+export type IssuePage = Static<typeof IssuePage>;
+
+/** The most issues `related` answers beside the one asked for. */
+export const RELATED_MAX = 200;
 
 /** One comment; it can't be changed or removed. */
 export const Comment = obj({
@@ -464,10 +489,38 @@ export const Beads = beadsPlugin.remote("issues", {
 	state: {},
 	methods: {
 		/**
-		 * Every issue of the database `at`'s folder belongs to; `none` where it has none. `known`: the version the caller
-		 * has, answered `same` while it stands. `fresh`: read all again, also where bd reports no change.
+		 * The issues of the database `at`'s folder belongs to that aren't history (see `IssuesRead`); `none` where it has
+		 * none. `known`: the version the caller has, answered `same` while it stands. `fresh`: read all again, also where bd
+		 * reports no change. `after`: the next page, after that id.
 		 */
-		list: method(obj({ at: LocationInput, known: opt(Version), fresh: opt(bool()) }), IssuesRead),
+		list: method(
+			obj({ at: LocationInput, known: opt(Version), fresh: opt(bool()), after: opt(IssueId) }),
+			IssuesRead,
+		),
+		/**
+		 * A page of the done issues, the last closed first, narrowed by one value of each field (`""`: any) and by
+		 * `parent`; `cursor`: a page's `next`.
+		 */
+		history: method(
+			obj({
+				at: LocationInput,
+				type: str({ max: 60 }),
+				priority: str({ max: 4 }),
+				label: str({ max: 200 }),
+				assignee: str({ max: 200 }),
+				parent: opt(IssueId),
+				cursor: opt(str({ max: 100_000 })),
+			}),
+			IssuePage,
+		),
+		/**
+		 * Issue `id`, what it relates to, what relates to it and its parents, done ones too, so none of these is missing
+		 * from what a pane holds; `partial`: more relate to it than are answered.
+		 */
+		related: method(
+			obj({ at: LocationInput, id: IssueId }),
+			obj({ issues: arr(Issue, { max: RELATED_MAX + 20 }), partial: bool() }),
+		),
 		/**
 		 * A cheap hint, asked often: another `signal` than before means the database may have changed, so look again. `""`:
 		 * none can be read.
@@ -475,8 +528,19 @@ export const Beads = beadsPlugin.remote("issues", {
 		changed: method(obj({ at: LocationInput }), obj({ signal: str({ max: 64 }) })),
 		/** Issue `id`'s texts, read now. */
 		show: method(obj({ at: LocationInput, id: IssueId }), IssueTexts),
-		/** The ids of the issues that hold every one of `words` in their title, description or notes. */
-		find: method(obj({ at: LocationInput, words: str({ min: 1, max: 200 }) }), arr(IssueId, { max: ISSUES_MAX })),
+		/**
+		 * A page of the issues, done ones too, that hold every one of `words` in their title, description or notes, the last
+		 * made first; `cursor`: a page's `next`; `open`: the closed ones left out.
+		 */
+		find: method(
+			obj({
+				at: LocationInput,
+				words: str({ min: 1, max: 200 }),
+				cursor: opt(str({ max: 100_000 })),
+				open: opt(bool()),
+			}),
+			IssuePage,
+		),
 		/** The calling person's kept views of the database, by name. */
 		views: method(obj({ at: LocationInput }), arr(SavedView, { max: VIEWS_MAX })),
 		/** Keeps a view, in place of one of that name; answers them all. */

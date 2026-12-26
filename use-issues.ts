@@ -154,7 +154,7 @@ export function useLooks<T>(
 
 /**
  * Asks `signal` while `element` is in sight and calls `changed` when the answer differs from the last one, the first
- * included. One question at a time; a failed one changes nothing, as the looks say what is wrong.
+ * included; answers the last. One question at a time; a failed one changes nothing, as the looks say what is wrong.
  */
 export function useSignal(
 	element: RefObject<HTMLElement | null>,
@@ -162,14 +162,16 @@ export function useSignal(
 	changed: () => void,
 	/** Whether there is anything to watch: without a database each question would start bd. */
 	watching: boolean,
-): void {
+): string {
 	const last = useRef("");
+	const [seen, setSeen] = useState("");
 	// Not an action: that renders the pane at the start and end of every call.
 	const ask = useEffectEvent(async (life: AbortSignal) => {
 		if (!watching || document.visibilityState !== "visible" || element.current?.checkVisibility() !== true) return;
 		const answer = await signal(withAbortSignal(life, BACKGROUND_CONTEXT)).catch(() => undefined);
 		if (life.aborted || answer === undefined || answer.signal === last.current) return;
 		last.current = answer.signal;
+		setSeen(answer.signal);
 		changed();
 	});
 	useEffect(() => {
@@ -185,6 +187,7 @@ export function useSignal(
 			controller.abort();
 		};
 	}, []);
+	return seen;
 }
 
 /** Calls `came` when `element` comes into sight: its pane is shown again, or the page itself. */

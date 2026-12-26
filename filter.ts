@@ -95,12 +95,16 @@ export function wordsInTexts(words: string): string[] {
 	return all.length > 0 && all.every((word) => word.length >= WORD_MIN) ? all : [];
 }
 
-/** `words` as a question in bd's query language: each in the title, the description or the notes. */
+/** A word that may begin an id: bd then finds the issue by it too, as it can't inside one. */
+const ID_LIKE = /^[\p{L}\p{N}]+-[\p{L}\p{N}._-]*$/u;
+
+/** `words` as a question in bd's query language: each in the title, the description or the notes, or beginning the id. */
 export function queryOf(words: readonly string[]): string {
 	return words
 		.map((word) => {
 			const value = `"${word.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
-			return `(title=${value} OR description=${value} OR notes=${value})`;
+			const id = ID_LIKE.test(word) ? ` OR id="${word}*"` : "";
+			return `(title=${value} OR description=${value} OR notes=${value}${id})`;
 		})
 		.join(" AND ");
 }

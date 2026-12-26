@@ -22,8 +22,8 @@ import { callerOfPrincipal, type ExecutionEnv, givesTo, placedFolder, Things } f
 import { MachineConnections, type MachineHost, reachMachine } from "@earendil-works/pi-roam/v1/server/environments";
 import { placeReachNow } from "@earendil-works/pi-roam/v1/server/files";
 import { actOn, undoOn } from "./acting.ts";
-import { commitOf, databaseOf, findIssues, installed, listIssues, showIssue } from "./bd.ts";
-import { Beads, ISSUES_MAX, type Running, type Synced } from "./contract.ts";
+import { closedIssues, commitOf, databaseOf, findIssues, installed, listIssues, relatedOf, showIssue } from "./bd.ts";
+import { Beads, type Running, type Synced } from "./contract.ts";
 import { answerOf } from "./delta.ts";
 import { create, doomedBy, editOn, relabelOn, relateOn, removeAll, uncreate } from "./editing.ts";
 import { wordsInTexts } from "./filter.ts";
@@ -180,12 +180,27 @@ export default defineFacet((host) => {
 				const database = await reader.databaseOf(sourceOf(env, at.machine, folder, signals), false, ctx);
 				return { person: principal.person, database: `${at.machine}\n${database ?? folder}` };
 			};
+			/** What the statuses of `at`'s database count as, as its issues were last read. */
+			const statusesAt = async (env: ExecutionEnv, machine: string, folder: string, ctx: Ctx) => {
+				const source = sourceOf(env, machine, folder, signals);
+				const database = await reader.databaseOf(source, false, ctx);
+				if (database === undefined) return undefined;
+				const last = reader.lastOf(machine, database) ?? (await reader.read(source, false, ctx))?.snapshot;
+				return last?.statuses;
+			};
 			return {
-				list: async ({ at, known, fresh }, ctx) => {
+				list: async ({ at, known, fresh, after }, ctx) => {
 					const { env, folder } = await placed(at, ctx);
+					// A further page is of what the look for the first one read: no new look for each.
+					if (after !== undefined) {
+						const database = await reader.databaseOf(sourceOf(env, at.machine, folder, signals), false, ctx);
+						const held = database === undefined ? undefined : reader.lastOf(at.machine, database);
+						if (held !== undefined) return answerOf(held, known, after);
+					}
 					if (known === undefined && !(await installed(env, folder, ctx))) return { kind: "missing" };
 					const looked = await reader.read(sourceOf(env, at.machine, folder, signals), fresh ?? false, ctx);
 					if (looked === undefined) return { kind: "none" };
+					if (after !== undefined) return answerOf(looked.snapshot, known, after);
 					const { snapshot, database, state } = looked;
 					const place = { machine: at.machine, folder };
 					projects.belongs(place, database);
@@ -209,9 +224,19 @@ export default defineFacet((host) => {
 					const { env, folder } = await placed(at, ctx);
 					return showIssue(env, folder, id, ctx);
 				},
-				find: async ({ at, words }, ctx) => {
+				history: async ({ at, cursor, ...narrow }, ctx) => {
 					const { env, folder } = await placed(at, ctx);
-					return (await findIssues(env, folder, wordsInTexts(words), ctx)).slice(0, ISSUES_MAX);
+					const statuses = await statusesAt(env, at.machine, folder, ctx);
+					return closedIssues(env, folder, narrow, cursor, statuses, ctx);
+				},
+				related: async ({ at, id }, ctx) => {
+					const { env, folder } = await placed(at, ctx);
+					return relatedOf(env, folder, id, await statusesAt(env, at.machine, folder, ctx), ctx);
+				},
+				find: async ({ at, words, cursor, open }, ctx) => {
+					const { env, folder } = await placed(at, ctx);
+					const statuses = await statusesAt(env, at.machine, folder, ctx);
+					return findIssues(env, folder, wordsInTexts(words), ctx, cursor, statuses, open);
 				},
 				views: async ({ at }, ctx) => views.list(await mine(at, ctx), ctx),
 				keepView: async ({ at, view }, ctx) => {
@@ -355,7 +380,7 @@ const sourceOf = (env: ExecutionEnv, machine: string, folder: string, signals: S
 		const commit = await commitOf(env, folder, context);
 		return commit === undefined ? undefined : `${commit} ${await signals.of(env, machine, database)}`;
 	},
-	list: (context) => listIssues(env, folder, context),
+	list: (context, had) => listIssues(env, folder, context, had),
 });
 
 function unreachable(why: string) {

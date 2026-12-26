@@ -46,6 +46,21 @@ it("shows what is in progress, the tree, and an issue alone", { skip, timeout: 6
 	bd("update", child, "--status", "in_progress");
 	const held = bd("create", "Ship it", "--silent");
 	bd("gate", "create", "--type=human", "--blocks", held, "--title", "Release approval");
+	// History the list doesn't read: an old closed child of the other epic.
+	const OLD = "2020-01-01T00:00:00Z";
+	const ancient = {
+		id: "t-ancient",
+		title: "Ancient work",
+		description: "about the pelican",
+		status: "closed",
+		priority: 2,
+		issue_type: "task",
+		created_at: OLD,
+		updated_at: OLD,
+		closed_at: OLD,
+		dependencies: [{ issue_id: "t-ancient", depends_on_id: other, type: "parent-child", created_at: OLD }],
+	};
+	execFileSync("bd", ["import", "-"], { cwd: folder, input: `${JSON.stringify(ancient)}\n`, stdio: "pipe" });
 
 	page = await openPage({ plugins: [plugin], as: owner, viewport: DESKTOP }, context);
 	const { browser, server } = page;
@@ -97,6 +112,29 @@ it("shows what is in progress, the tree, and an issue alone", { skip, timeout: 6
 	);
 	await browser.click(`${row(other)} [aria-expanded]`);
 	await browser.settled(row(hidden));
+	// Its closed child isn't read, and still counted.
+	assert.match(await browser.text(row(other)), /1\/2/);
+	assert.equal(await has(row("t-ancient")), false);
+
+	// History on demand: the closed view lists it, a search finds it by its text, and it opens with its parent.
+	const view = (name: string) =>
+		browser.evaluate(
+			`(() => { const select = document.querySelector("[data-beads-view]"); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(select, "${name}"); select.dispatchEvent(new Event("change", { bubbles: true })); })()`,
+		);
+	await view("closed");
+	await browser.settled(row("t-ancient"));
+	await view("all");
+	await browser.type("[data-beads-search]", "pelican");
+	await browser.wait(`document.querySelector("[data-beads-count]")?.dataset.beadsCount === "1"`);
+	await browser.click(`${row("t-ancient")} [data-beads-issue]`);
+	await browser.settled('[data-beads-detail="t-ancient"] [aria-label="Part of"]');
+	assert.match(await browser.text('[data-beads-detail="t-ancient"]'), /Another epic/);
+	await browser.back();
+	// A closed row is faded, so never "settled": only that it is there again.
+	await browser.wait(`document.querySelector('${row("t-ancient")}') !== null`);
+	await browser.click("[data-beads-clear]");
+	await view("open");
+	await browser.wait(`document.querySelector('${row("t-ancient")}') === null`);
 
 	await browser.click(`${row(child)} button`);
 	await browser.settled(`[data-beads-detail="${child}"] em`);

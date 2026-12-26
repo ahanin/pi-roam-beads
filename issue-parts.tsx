@@ -5,7 +5,7 @@ import styles from "./beads.module.css";
 import type { Gate, Issue } from "./contract.ts";
 import { useDragIssue } from "./mention-view.tsx";
 import { messages } from "./messages.ts";
-import { type Index, isClosed } from "./tree.ts";
+import { hasChildren, type Index, isClosed, type Progress } from "./tree.ts";
 
 /** Shows an issue, sharing, all issues, or (`undefined`) the Now page. */
 export type Pick = (id: string | undefined) => void;
@@ -79,7 +79,7 @@ export function StatusDot({ issue, index }: { readonly issue: Issue; readonly in
 	const status = useStatusName(issue.status);
 	const { closed, total } = index.progressOf(issue);
 	const done = (closed / total) * 100;
-	const name = index.children.has(issue.id) && !isClosed(issue) ? t("statusDone", status, Math.floor(done)) : status;
+	const name = hasChildren(index, issue) && !isClosed(issue) ? t("statusDone", status, Math.floor(done)) : status;
 	const fill: CSSProperties & { readonly "--beads-done": string } = { "--beads-done": `${done}%` };
 	return (
 		<span
@@ -126,5 +126,16 @@ export function IssueButton({
 				<Facts issue={issue} />
 			</span>
 		</button>
+	);
+}
+
+/** How many of the issues under one are closed, `+` where there may be more than are counted. */
+export function Count({ progress: { closed, total, partial } }: { readonly progress: Progress }) {
+	const { t } = useMessages(messages);
+	const name = t("issuesClosed", closed, total);
+	return (
+		<span aria-label={partial ? t("atLeast", name) : name} className={styles.count} role="img">
+			{`${closed}/${total}${partial ? "+" : ""}`}
+		</span>
 	);
 }
