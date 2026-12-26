@@ -9,7 +9,7 @@ import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { NodeExecutionEnv } from "@earendil-works/pi-roam/v1/server";
 import { commitOf, databaseOf, findIssues, listIssues, showIssue } from "../bd.ts";
 import type { IssueSubject } from "../mention.ts";
-import { signalOf } from "../signal.ts";
+import { Signals, signalOf } from "../signal.ts";
 import { expandIssue } from "../worker.ts";
 
 const installed = spawnSync("bd", ["version"]).status === 0;
@@ -80,6 +80,30 @@ describe("bd", { skip: !installed }, () => {
 			last = next;
 		}
 		assert.equal(await signalOf(env, join(root, "nowhere"), context), "");
+	});
+
+	it("asks for the commit once while the files stand, and again after a write", async () => {
+		const database = await databaseOf(env, folder, context);
+		assert.ok(database);
+		let asked = 0;
+		const signals = new Signals();
+		const state = () =>
+			signals.state(
+				env,
+				"here",
+				database,
+				() => {
+					asked++;
+					return commitOf(env, folder, context);
+				},
+				context,
+			);
+		const first = await state();
+		assert.equal(await state(), first);
+		assert.equal(asked, 1);
+		bd("create", "Newer", "--silent");
+		assert.notEqual(await state(), first);
+		assert.equal(asked, 2);
 	});
 
 	it("answers none outside a database, and refuses an unknown id or an option as one", async () => {

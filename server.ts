@@ -351,10 +351,7 @@ const sourceOf = (env: ExecutionEnv, machine: string, folder: string, signals: S
 	machine,
 	folder,
 	database: (context) => databaseOf(env, folder, context),
-	state: async (context, database) => {
-		const commit = await commitOf(env, folder, context);
-		return commit === undefined ? undefined : `${commit} ${await signals.of(env, machine, database)}`;
-	},
+	state: (context, database) => signals.state(env, machine, database, () => commitOf(env, folder, context), context),
 	list: (context) => listIssues(env, folder, context),
 });
 
