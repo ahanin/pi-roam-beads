@@ -240,14 +240,12 @@ it("sends one edit in less than its budget, whatever the store holds", async () 
 	assert.deepEqual(over, []);
 });
 
-it("holds an agreed exception to the baseline or to a ceiling of its own, and nothing else to less", () => {
+it("holds an agreed exception to the baseline, and everything else to its budget", () => {
 	const at = (fixture: string, metric: string, value: number) =>
 		complete().map((each) => (each.fixture === fixture && each.metric === metric ? { ...each, value } : each));
 	const errors = (samples: Sample[]) => check(samples, baseline.samples).errors;
 	assert.deepEqual(errors(at("history", "searchMs", 1_650)), [], "as slow as bd itself");
 	assert.match(errors(at("history", "searchMs", 2_500)).join(), /history\.searchMs p50.*regression/);
 	assert.match(errors(at("active", "searchMs", 1_650)).join(), /active\.searchMs p50.*absolute/);
-	assert.deepEqual(errors(at("epics", "refreshCommands", 6)), []);
-	assert.match(errors(at("epics", "refreshCommands", 7)).join(), /epics\.refreshCommands p50/);
-	assert.match(errors(at("wide", "refreshCommands", 6)).join(), /wide\.refreshCommands p50/);
+	assert.match(errors(at("epics", "refreshCommands", 6)).join(), /epics\.refreshCommands p50.*absolute/);
 });

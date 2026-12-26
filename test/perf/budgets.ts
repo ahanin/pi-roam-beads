@@ -88,7 +88,6 @@ export const exceptions: Readonly<Record<string, { readonly ceiling?: Ceiling; r
 	"history.searchMs": {
 		why: "bd's own query over title, description and notes of 50,200 issues takes 1.6 s (prb-7rv)",
 	},
-	"epics.refreshCommands": { ceiling: [6, 6], why: "one command per level of closed parents (prb-eaz)" },
 };
 
 /** The repetitions of a capture. */
