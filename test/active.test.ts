@@ -233,9 +233,11 @@ describe("a large active set", { skip: !installed }, () => {
 		assert.ok(cold.commands <= 8, `${cold.commands} commands cold`);
 		await two.take();
 		const changed = async (...write: string[]) => {
+			// An issue gone without being closed has the statuses asked for too, in case it has a new one.
+			const most = write[0] === "delete" ? 6 : 5;
 			mixed.bd(...write);
 			const first = await one.take();
-			assert.ok(first.commands <= 5, `${first.commands} commands for ${write[0]}`);
+			assert.ok(first.commands <= most, `${first.commands} commands for ${write[0]}`);
 			const second = await two.take();
 			assert.deepEqual([first.answer.kind, second.answer.kind], ["changes", "changes"], write.join(" "));
 			return first.answer as Extract<IssuesRead, { kind: "changes" }>;
@@ -245,11 +247,11 @@ describe("a large active set", { skip: !installed }, () => {
 			[["t-held", 1]],
 		);
 		// Readiness: closing a blocker makes what waited ready, and reopening takes it back.
-		assert.equal(one.get("t-blocked")?.ready, false);
-		await changed("close", "t-held");
-		assert.deepEqual([one.get("t-blocked")?.ready, two.get("t-blocked")?.blockers], [true, []]);
-		await changed("reopen", "t-held");
-		assert.deepEqual([two.get("t-blocked")?.ready, two.get("t-held")?.category], [false, "active"]);
+		assert.equal(one.get("t-held")?.ready, false);
+		await changed("close", "t-blocker");
+		assert.deepEqual([one.get("t-held")?.ready, two.get("t-held")?.blockers], [true, []]);
+		await changed("reopen", "t-blocker");
+		assert.deepEqual([two.get("t-held")?.ready, two.get("t-blocker")?.category], [false, "active"]);
 		await changed("delete", "t-new000", "--force");
 		assert.equal(two.get("t-new000"), undefined);
 		// A closed issue edited from a terminal shows at the next look.

@@ -17,14 +17,12 @@ Capture runs serially, refuses to overwrite results, and records the environment
 - `test/perf/reader.ts`: fresh Reader (not a flushed OS cache), immediate unchanged read, then an independent CLI title edit and a non-forced read that must see it. Times include subprocess launch and instrumentation; the observer counts every top-level array element across commands in each phase before truncation (including repeated issues across `ready`, `blocked` and `list`). This measures CLI enumeration, not internal Dolt scans. Commands and stdout bytes are measured at the execution environment. Edit bytes are the UTF-8 JSON size of the RPC body a pane holding the previous version is sent (`answerOf` in `delta.ts`), not transport framing. The baseline below predates deltas and measured the whole list. Search must find one description-only match, the oldest closed issue on history, in the first page. Each repetition runs in its own process after seeding. Reader RSS is its high-water mark including instrumentation; bd RSS is the largest GNU time peak among read commands in that repetition, not the database server or simultaneous total.
 - `test/perf/browser.ts`: real Chromium and pane with a controlled, already decoded list reply in a disposable plugin. First usable row requires an enabled, hit-testable button. Input is a broad `i` filter through the narrowed marker and a paint opportunity. DOM rows are the larger of initial and filtered counts. The current parser caps the reply; a low row count alone cannot prove complete navigation.
 - `test/perf/fresh.ts`: independent external CLI toggles an issue in and out of progress, racing a revision probe. `contendedWriteMs` includes the entire CLI write. `freshMs` starts at successful exit and ends when both the working row and section count agree in the independent Now pane, sampled every 40 ms. No refresh or local patch. A counting wrapper measures only Pi's idle commands.
-- `test/perf/fixtures.ts`: 32 open controls, 5,200 open, 200 open plus 50,000 closed, a 1,500-node star, a 128-node chain, and 300 tasks with up to ten incoming prerequisites each. All timestamps, IDs and relations are deterministic. Since prb-nvf.3 a look reads no history and, of more than 125
-active issues, one page with its standing, so on `active`, `history`, `wide`, `deep` and `dense` the read rows and bytes
-are a page's; the browser measure still hands the pane every row of a fixture at once.
+- `test/perf/fixtures.ts`: 32 open controls, 5,200 open, 200 open plus 50,000 closed, a 1,500-node star, a 128-node chain, and 300 tasks with up to ten incoming prerequisites each. All timestamps, IDs and relations are deterministic. Since prb-nvf.3 a look reads all that isn't done and no other history;
+the browser measure hands the pane every row of a fixture at once.
 
-Where a fixture is larger than a page, `reader.ts` also reports, with no ceiling: what the read behind the first look and
-behind one edit cost (`coldBackground*`, `editBackground*`: time, the 3 s wait for changes to settle with it, commands,
-rows, bytes), and how long an edit of an issue outside the first page takes to be read (`outsideVisibleMs`: a title, which
-`bd` dates; `outsideLabelVisibleMs`: a label, which it doesn't), the wait for a pane's signal left out.
+`coldRows`, `refreshRows`, `coldBytes` and `refreshBytes` are measured and shown but have no ceiling (owner's decision,
+prb-nvf.3): a look reads the whole active set, and bd's time hardly depends on the rows asked for (5,200 active: a limit of
+125 took 0.36 s, of 1,000 0.39 s, no limit 0.42 s and 1.5 MB). Every other budget stands.
 
 ## Freshness matrix (prb-nvf.7)
 

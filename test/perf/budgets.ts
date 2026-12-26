@@ -10,12 +10,8 @@ export const budgets = {
 	coldCommands: [8, 8],
 	warmCommands: [1, 1],
 	refreshCommands: [5, 5],
-	coldRows: [500, 500],
-	refreshRows: [500, 500],
 	warmRows: [0, 0],
 	searchRows: [100, 100],
-	coldBytes: [524288, 524288],
-	refreshBytes: [524288, 524288],
 	warmBytes: [4096, 4096],
 	searchBytes: [65536, 65536],
 	searchCommands: [1, 1],
@@ -28,44 +24,24 @@ export const budgets = {
 	...freshness,
 } as const;
 /**
- * Measured and shown, with no ceiling: what follows a look of a large store until it has read all, after the first look
- * and after one edit, and how long an edit outside the first page takes to be read (a title, which bd dates, and a label,
- * which it doesn't). None where a fixture fits one page.
+ * Measured and shown, with no ceiling: a look reads the whole active set, and bd's time hardly depends on the rows it is
+ * asked for (5,200 active: 125 rows 0.36 s, 1,000 rows 0.39 s, all of them 0.42 s and 1.5 MB).
  */
-export const reported = [
-	"coldBackgroundMs",
-	"coldBackgroundCommands",
-	"coldBackgroundRows",
-	"coldBackgroundBytes",
-	"editBackgroundMs",
-	"editBackgroundCommands",
-	"editBackgroundRows",
-	"editBackgroundBytes",
-	"outsideVisibleMs",
-	"outsideLabelVisibleMs",
-] as const;
-export type Metric = keyof typeof budgets;
-export type Reported = (typeof reported)[number];
+export const reported = ["coldRows", "refreshRows", "coldBytes", "refreshBytes"] as const;
+export type Metric = keyof typeof budgets | (typeof reported)[number];
+const metrics: readonly Metric[] = [...(Object.keys(budgets) as (keyof typeof budgets)[]), ...reported];
 export type Sample = { fixture: string; metric: string; value: number };
-type Pair = { metric: Metric | Reported; p50: number; p95: number };
+type Pair = { metric: Metric; p50: number; p95: number };
 type Report = Record<string, Pair>;
 export function summarize(samples: Sample[]): Report {
 	const expected = new Map<string, { metric: Metric; values: number[] }>();
 	for (const name of names)
-		for (const metric of Object.keys(budgets) as Metric[]) {
+		for (const metric of metrics) {
 			if (Object.hasOwn(freshness, metric) && name !== "small" && name !== "active") continue;
 			expected.set(`${name}.${metric}`, { metric, values: [] });
 		}
-	const shown = new Map<string, { metric: Reported; values: number[] }>();
 	for (const { fixture, metric, value } of samples) {
 		const key = `${fixture}.${metric}`;
-		const extra = reported.find((each) => each === metric);
-		if (extra !== undefined && names.some((name) => name === fixture) && Number.isFinite(value) && value >= 0) {
-			const had = shown.get(key) ?? { metric: extra, values: [] };
-			had.values.push(value);
-			shown.set(key, had);
-			continue;
-		}
 		const values = expected.get(key)?.values;
 		if (
 			!values ||
@@ -83,10 +59,6 @@ export function summarize(samples: Sample[]): Report {
 		values.sort((a, b) => a - b);
 		result[key] = { metric, p50: values[Math.ceil(size * 0.5) - 1]!, p95: values[size - 1]! };
 	}
-	for (const [key, { metric, values }] of shown) {
-		values.sort((a, b) => a - b);
-		result[key] = { metric, p50: values[Math.ceil(values.length * 0.5) - 1]!, p95: values.at(-1)! };
-	}
 	return result;
 }
 export function check(current: Report, baseline: Report) {
@@ -94,7 +66,7 @@ export function check(current: Report, baseline: Report) {
 	for (const [key, pair] of Object.entries(current)) {
 		const { metric } = pair;
 		if (!(metric in budgets)) continue;
-		const [median, tail] = budgets[metric as Metric];
+		const [median, tail] = budgets[metric as keyof typeof budgets];
 		const factor = metric.endsWith("Ms") ? 1.25 : metric.endsWith("KiB") ? 1.15 : 1;
 		for (const p of ["p50", "p95"] as const) {
 			const absolute = p === "p50" ? median : tail;

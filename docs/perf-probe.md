@@ -53,8 +53,8 @@ Measured on 200 open and 50,000 closed issues (one run each, seconds): active `l
 `--limit 200` 0.43; the 200 last closed (`--status closed --sort closed --limit 200`) 1.6; the next ones with
 `--closed-before` 1.4; `count --by-status` 0.26; `ready --limit 200` 0.57; `search --limit 50` 1.4; `vc status` 0.21.
 
-- **Read model:** one shared reader per database reads the issues that aren't done, those closed in the last day and the
-  parents these name. A set larger than a page (125) is not read whole: see below. History is read on demand.
+- **Read model:** one shared reader per database reads all the issues that aren't done, those closed in the last day and
+  the done ones these name. History is read on demand.
 - **Revision changes:** the sizes of the store's files (not `journal.idx`, which reads rewrite) change on every write tried:
   title, comment, label, relation, uncommitted write, delete. No read changes them. With the last commit they say when to
   read again (`signal.ts`).
@@ -66,12 +66,11 @@ Measured on 200 open and 50,000 closed issues (one run each, seconds): active `l
 ## Bounded active reads (prb-nvf.8)
 
 Probed on stores of 5,200 to 8,174 active issues, with 2,535 of them made in one second, and 300 with ten `blocks` edges
-each (bd 1.4.2, embedded). The row and byte budgets can be met when a look is one page, its standing and totals, not every
-active issue. It is built so for the look people wait for. The whole active set is then read behind it (`completeRead` in
-`active.ts`) with one `list` without a limit, `blocked` and `ready`, as a read of everything does: bd's time hardly
-depends on the rows asked for (5,200 active: limit 125 0.36 s, limit 1,000 0.39 s, unlimited 0.42 s and 1.5 MB). Reading
-it in pages of 250 with their flags took about 40 commands for each change, and was dropped. The pages below are still
-how history and searches are read.
+each (bd 1.4.2, embedded). Bounded looks (one page, its standing and totals) met row and byte ceilings, and were dropped:
+a partial active set lost order, tree and views, and reading the rest behind the pane took many commands. bd's time
+hardly depends on the rows asked for (5,200 active: a limit of 125 0.36 s, of 1,000 0.39 s, none 0.42 s and 1.5 MB), so a
+look reads the whole active set (`active.ts`) and the row and byte ceilings are gone. The pages below are how history and
+searches are read.
 
 What works:
 
@@ -80,13 +79,10 @@ What works:
   `query 'created>"T-1s" AND created<"T+1s" AND NOT (id="a" OR ...)' --sort id`. All 5,200, 8,174 and 300 were reached,
   none twice. The command line bounds the ids named (roughly 7,000, inferred; the pane stops naming at 5,000 and passes
   that second).
-- **Standing:** `blocked --flags` (ids on its input) agreed with `blocked` on all 8,174. A blocker's name is in the issue's
-  own `blocks`, `conditional-blocks` or `waits-for` relation; a child of a blocked parent is flagged and `blocked` names the
-  parent. Ready agreed with `ready` as: open (or a status that counts as active), not flagged, not put off past now, and no
-  gate, molecule, message, merge request or convoy.
+- **Standing:** ready agreed with `ready` as: open (or a status that counts as active), not named by `blocked`, no gate,
+  molecule, message, merge request or convoy, and neither it nor its parent put off past now (a grandchild of one put off is
+  ready). So a look asks for no second list.
 - **Totals:** `count --by-status` agreed with the list. It takes the filters history is narrowed by.
-- **Bytes:** a row can hold any number of relations, so no row limit bounds bytes: a page past 384 KiB is ended and asked
-  for with half as many.
 
 What does not:
 
