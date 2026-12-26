@@ -86,6 +86,7 @@ export async function actOn(site: Site, id: string, seen: Seen, act: Act, contex
 			await close("Dismissed");
 			break;
 		case "claim":
+			if (others) throw refused("assigned elsewhere", messages.message("changedMeanwhile"));
 			await write(site, ["update", id, "--claim"], context);
 			break;
 		case "release":

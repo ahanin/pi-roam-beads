@@ -332,6 +332,7 @@ function Detail({
 				<>
 					<Editable
 						acting={acting}
+						index={index}
 						field="title"
 						issue={issue}
 						kind="line"
@@ -368,7 +369,7 @@ function Detail({
 					{acting.me === undefined && NO_TEXTS.every((each) => texts[each] === "") ? (
 						<Text className={styles.note}>{t("noText")}</Text>
 					) : null}
-					<Texts acting={acting} issue={issue} texts={texts} />
+					<Texts index={index} acting={acting} issue={issue} texts={texts} />
 				</>
 			)}
 			{issue === undefined ? null : (

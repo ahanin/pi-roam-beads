@@ -126,6 +126,17 @@ describe("acting", { skip: spawnSync("bd", ["version"]).status !== 0 }, () => {
 		assert.equal(held(id).priority, 0);
 	});
 
+	it("starts an issue assigned to me but never takes one assigned to another", async () => {
+		const theirs = make("Reserved", "--assignee=agent");
+		await assert.rejects(act(theirs, { kind: "claim" }), refusal(/assigned elsewhere/));
+		assert.equal(held(theirs).assignee, "agent");
+		const mine = make("For me", "--assignee=Ann Lee");
+		const undo = await undoOf(mine, { kind: "claim" });
+		assert.equal(held(mine).status, "in_progress");
+		await undoOn(ann, undo, context);
+		assert.deepEqual([held(mine).status, held(mine).assignee], ["open", "Ann Lee"]);
+	});
+
 	it("lets one of many at once win, and tells the others", async () => {
 		const id = make("Wanted");
 		const seen = held(id);

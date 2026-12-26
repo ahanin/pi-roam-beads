@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **Start** saves a new issue or an edit and starts work on it. It also replaces **Claim** on existing issues.
+
 ## [0.2.0]
 
 ### Added
