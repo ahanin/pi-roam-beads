@@ -113,14 +113,22 @@ export type Named = Static<typeof Named>;
 const Version = str({ min: 1, max: 200 });
 
 /**
- * What a folder holds: no beads database, its issues, or (`same`) those of the version the caller has; `missing`: bd isn't
- * installed on the machine.
+ * What a folder holds: no beads database, its issues, or (`same`) those of the version the caller has, or (`changes`) what
+ * differs from that version, `base`; `missing`: bd isn't installed on the machine.
  */
 export const IssuesRead = union([
 	obj({ kind: lit("missing") }),
 	obj({ kind: lit("none") }),
 	obj({ kind: lit("same") }),
 	obj({ kind: lit("issues"), version: Version, issues: arr(Issue, { max: ISSUES_MAX }), cut: bool() }),
+	obj({
+		kind: lit("changes"),
+		version: Version,
+		base: Version,
+		changed: arr(Issue, { max: ISSUES_MAX }),
+		removed: arr(IssueId, { max: ISSUES_MAX }),
+		cut: bool(),
+	}),
 ]);
 
 /** What a folder holds (see `IssuesRead`). */

@@ -4,6 +4,7 @@
 // that waited takes what the look before it found.
 import { type Context, uuidv7 } from "@earendil-works/pi-roam/v1";
 import type { Issue } from "./contract.ts";
+import { HISTORY_MAX, type Step, stepFrom } from "./delta.ts";
 
 /** How long a list stands without a change bd reports. */
 export const FULL_MS = 5 * 60_000;
@@ -25,7 +26,11 @@ export type Source = {
 type Listed = { readonly issues: Issue[]; readonly cut: boolean };
 
 /** The issues in one state; `version` names it, another one after any change. */
-export type Snapshot = Listed & { readonly version: string };
+export type Snapshot = Listed & {
+	readonly version: string;
+	/** How the states before led to this one, the oldest first. */
+	readonly history: readonly Step[];
+};
 
 /** A look's answer: the snapshot, and the database's last commit then, which changes with every write, a comment's too. */
 export type Look = { readonly snapshot: Snapshot; readonly database: string; readonly commit: string | undefined };
@@ -85,13 +90,20 @@ export class Reader {
 		if (entry.snapshot === undefined || fresh || !stands) {
 			const listed = await source.list(context);
 			// The same issues keep their version, so no page is sent them again.
-			if (entry.snapshot === undefined || JSON.stringify(listed.issues) !== JSON.stringify(entry.snapshot.issues))
-				entry.snapshot = { ...listed, version: uuidv7() };
+			const had = entry.snapshot;
+			if (had === undefined || JSON.stringify(listed.issues) !== JSON.stringify(had.issues)) {
+				const history =
+					had === undefined
+						? []
+						: [...had.history, stepFrom(had.version, had.issues, listed.issues)].slice(-HISTORY_MAX);
+				entry.snapshot = { ...listed, version: uuidv7(), history };
+			}
 			entry.commit = commit;
 			entry.readAt = started;
 		}
 		entry.lookedAt = started;
-		return entry.snapshot;
+		// Read above where there was none.
+		return entry.snapshot!;
 	}
 
 	/** The database of `source`'s folder; "none" is never remembered, as one may be set up at any time. */

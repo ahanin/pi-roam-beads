@@ -14,6 +14,7 @@ import { type Acting, Acts, LastAct, useActing } from "./act-view.tsx";
 import styles from "./beads.module.css";
 import { Beads, type Issue, type IssuesRead, type Live, LiveProject } from "./contract.ts";
 import { ALL, FIND, NEW, SHARING } from "./contract.web.ts";
+import { applied } from "./delta.ts";
 import { AddForm, Editable, Properties, Relations, Remove, Texts } from "./edit-view.tsx";
 import { FindPage } from "./find-view.tsx";
 import { type BeadsHeld, NOTHING } from "./held.ts";
@@ -120,13 +121,17 @@ function Issues({
 }: FolderProps & { readonly beads: BeadsHeld }) {
 	const { t } = useMessages(messages);
 	const pane = useRef<HTMLDivElement>(null);
-	const last = useRef<Exclude<IssuesRead, { kind: "same" }>>(undefined);
+	const last = useRef<Exclude<IssuesRead, { kind: "same" | "changes" }>>(undefined);
 	const looks = useLooks(pane, async (fresh, ctx) => {
 		const had = last.current;
 		const known = had?.kind === "issues" ? had.version : undefined;
 		const read = await beads.list({ at: location, known, fresh }, ctx);
 		// `same` answers only a version this pane has, so there is a last answer.
-		if (read.kind !== "same") last.current = read;
+		if (read.kind === "changes") {
+			// Sent only for the version asked with, which is what `had` holds.
+			if (had?.kind === "issues" && had.version === read.base)
+				last.current = { kind: "issues", version: read.version, cut: read.cut, issues: applied(had.issues, read) };
+		} else if (read.kind !== "same") last.current = read;
 		return last.current!;
 	});
 	const { value, error, look, refresh } = looks;

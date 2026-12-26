@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { NodeExecutionEnv } from "@earendil-works/pi-roam/v1/server";
 import { commitOf, databaseOf, findIssues, listIssues } from "../../bd.ts";
+import { answerOf } from "../../delta.ts";
 import { Reader, type Source } from "../../reader.ts";
 import type { Metric } from "./budgets.ts";
 import { type Fixture, needle } from "./fixtures.ts";
@@ -67,7 +68,7 @@ export async function measure(fixture: Fixture, folder: string, rep: number) {
 	execFileSync("bd", ["update", "perf-00001", "--title", title], { cwd: folder, stdio: "pipe" });
 	const changed = await look("refresh");
 	assert.equal(changed.issues.find((i) => i.id === "perf-00001")?.title, title);
-	emit("editBytes", Buffer.byteLength(JSON.stringify({ kind: "issues", ...changed })));
+	emit("editBytes", Buffer.byteLength(JSON.stringify(answerOf(changed, cold.version))));
 	const start = performance.now();
 	commands = bytes = enumerated = 0;
 	const ids = await findIssues(env, folder, ["needle"], context);

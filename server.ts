@@ -24,6 +24,7 @@ import { placeReachNow } from "@earendil-works/pi-roam/v1/server/files";
 import { actOn, undoOn } from "./acting.ts";
 import { commitOf, databaseOf, findIssues, installed, listIssues, showIssue } from "./bd.ts";
 import { Beads, ISSUES_MAX, type Running, type Synced } from "./contract.ts";
+import { answerOf } from "./delta.ts";
 import { create, doomedBy, editOn, relabelOn, relateOn, removeAll, uncreate } from "./editing.ts";
 import { wordsInTexts } from "./filter.ts";
 import { commitSettings, unfinishedIn } from "./git.ts";
@@ -197,8 +198,7 @@ export default defineFacet((host) => {
 						await countWaiting(place, env, ctx);
 					}
 					projects.update(place, { version: snapshot.version });
-					if (snapshot.version === known) return { kind: "same" };
-					return { kind: "issues", ...snapshot };
+					return answerOf(snapshot, known);
 				},
 				changed: async ({ at }, ctx) => {
 					const { env, folder } = await placed(at, ctx);

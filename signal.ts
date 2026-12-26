@@ -5,6 +5,12 @@ import type { ExecutionEnv } from "@earendil-works/pi-roam/v1/server";
 import { SIGNAL_MAX } from "./signal-size.ts";
 
 /**
+ * The names of the files that hold data: the journal and tables. The others (the index, temporary manifests) come and go
+ * while bd only reads.
+ */
+const DATA = /^[0-9a-v]{32}(\.darc)?$/;
+
+/**
  * The sizes of the store's files in `database`; `""` where there are none to read (a database a server keeps), so only
  * the regular looks see changes there.
  */
@@ -17,12 +23,9 @@ export async function signalOf(env: ExecutionEnv, database: string, context: Con
 			.map(async (store) => {
 				const files = await env.listDir(`${store.path}/.dolt/noms`, context);
 				if (!files.ok) return [];
-				return (
-					files.value
-						// The index is derived from the journal, and reading rewrites it.
-						.filter((file) => file.kind === "file" && file.name !== "journal.idx")
-						.map((file) => `${store.name}/${file.name}:${file.size}`)
-				);
+				return files.value
+					.filter((file) => file.kind === "file" && DATA.test(file.name))
+					.map((file) => `${store.name}/${file.name}:${file.size}`);
 			}),
 	);
 	return sizes.flat().sort().join(" ").slice(0, SIGNAL_MAX);

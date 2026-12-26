@@ -1,0 +1,45 @@
+// What a pane is sent of a snapshot, and what it makes of it: the whole list, or only what differs from the version it has.
+import type { Issue, IssuesRead } from "./contract.ts";
+import type { Snapshot } from "./reader.ts";
+
+/** The most states back a pane is sent changes from; further behind it gets the whole list. */
+export const HISTORY_MAX = 20;
+
+/** How one state differs from the one before, `from`. */
+export type Step = { readonly from: string; readonly changed: readonly string[]; readonly removed: readonly string[] };
+
+export type Changes = { readonly changed: readonly Issue[]; readonly removed: readonly string[] };
+
+/** The step from the state `from`, which held `before`, to `after`. */
+export function stepFrom(from: string, before: readonly Issue[], after: readonly Issue[]): Step {
+	const had = new Map(before.map((issue) => [issue.id, JSON.stringify(issue)]));
+	const changed = after.filter((issue) => had.get(issue.id) !== JSON.stringify(issue)).map((issue) => issue.id);
+	const stays = new Set(after.map((issue) => issue.id));
+	return { from, changed, removed: before.filter((issue) => !stays.has(issue.id)).map((issue) => issue.id) };
+}
+
+/** What a pane that has the version `known` is sent of `snapshot`. */
+export function answerOf(snapshot: Snapshot, known: string | undefined): IssuesRead {
+	const { version, issues, cut, history } = snapshot;
+	if (version === known) return { kind: "same" };
+	const first = history.findIndex((step) => step.from === known);
+	if (known !== undefined && first >= 0) {
+		const since = history.slice(first);
+		// What an issue did last counts: one removed and made again is a change.
+		const touched = new Set(since.flatMap((step) => [...step.changed, ...step.removed]));
+		const changed = issues.filter((issue) => touched.has(issue.id));
+		for (const issue of changed) touched.delete(issue.id);
+		// Past half of the list the list itself is as short.
+		if (changed.length + touched.size <= issues.length / 2)
+			return { kind: "changes", version, base: known, changed, removed: [...touched], cut };
+	}
+	return { kind: "issues", version, issues, cut };
+}
+
+/** `issues` with `changes`; what is new comes last. */
+export function applied(issues: readonly Issue[], { changed, removed }: Changes): Issue[] {
+	const byId = new Map(issues.map((issue) => [issue.id, issue]));
+	for (const id of removed) byId.delete(id);
+	for (const issue of changed) byId.set(issue.id, issue);
+	return [...byId.values()];
+}
