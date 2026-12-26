@@ -19,7 +19,8 @@ async function git(
 	if (ran.kind === "ran") return ran;
 	if (ran.kind === "missing")
 		throw invalid("args", "beads: git is not installed", { message: messages.message("noGit") });
-	return { exitCode: 124, stdout: "", stderr: `timed out: ${ran.why}` };
+	// `large` only where a most is asked for.
+	return { exitCode: 124, stdout: "", stderr: `timed out: ${ran.kind === "failed" ? ran.why : "too large"}` };
 }
 
 /** The repository `folder` is in: its top, and whether that is a worktree beside the main checkout; none outside one. */

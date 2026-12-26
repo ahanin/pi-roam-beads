@@ -149,6 +149,7 @@ function madeOf(id: string, title: string, type: string, priority: number, paren
 		due: "",
 		comments: 0,
 		childCount: 0,
+		childDone: 0,
 	};
 }
 

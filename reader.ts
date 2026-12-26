@@ -3,7 +3,7 @@
 // later than it writes, and time alone makes a deferred issue ready. Looks at one database wait for each other, and one
 // that waited takes what the look before it found.
 import { type Context, uuidv7 } from "@earendil-works/pi-roam/v1";
-import type { Listed } from "./bd.ts";
+import type { Listed } from "./active.ts";
 import { HISTORY_MAX, type Step, stepFrom } from "./delta.ts";
 
 /** How long a list stands without a change bd reports. */
@@ -96,7 +96,7 @@ export class Reader {
 			const full = had === undefined || fresh || started - entry.fullAt >= FULL_MS;
 			const listed = await source.list(context, full ? undefined : had);
 			// The same issues keep their version, so no page is sent them again.
-			if (had === undefined || had.recentCut !== listed.recentCut || !same(had.issues, listed.issues)) {
+			if (had === undefined || !same(shown(had), shown(listed))) {
 				const history =
 					had === undefined
 						? []
@@ -129,7 +129,16 @@ export class Reader {
 	}
 }
 
-const same = (a: readonly unknown[], b: readonly unknown[]) => JSON.stringify(a) === JSON.stringify(b);
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** What of a read a pane is sent. */
+const shown = ({ issues, total, next, recentCut, attentionCut }: Listed) => [
+	issues,
+	total,
+	next,
+	recentCut,
+	attentionCut,
+];
 
 /** `map`'s value for `key`, made where there is none, as the one used last; past `REMEMBERED` the first goes. */
 function remember<T>(map: Map<string, T>, key: string, make: () => T): T {

@@ -30,6 +30,7 @@ const issue = (id: string, more: Partial<Issue> = {}): Issue => ({
 	due: "",
 	comments: 0,
 	childCount: 0,
+	childDone: 0,
 	...more,
 });
 
@@ -80,12 +81,12 @@ it("measures progress by the issues at the ends of the tree, all of them under a
 
 it("counts the closed children that aren't loaded, a closed child as one, and says where it can't know", () => {
 	const index = indexOf([
-		issue("e", { type: "epic", childCount: 5 }),
+		issue("e", { type: "epic", childCount: 5, childDone: 4 }),
 		issue("e.1", { parent: "e", type: "epic", status: "closed" }),
 		issue("e.1.1", { parent: "e.1", status: "closed" }),
 		issue("e.1.2", { parent: "e.1", status: "closed" }),
 		issue("e.2", { parent: "e" }),
-		issue("f", { type: "epic", childCount: 3 }),
+		issue("f", { type: "epic", childCount: 3, childDone: 3 }),
 		issue("t"),
 		issue("t.1", { parent: "t" }),
 	]);

@@ -14,7 +14,7 @@ import { type Acting, Acts, LastAct, useActing } from "./act-view.tsx";
 import styles from "./beads.module.css";
 import { Beads, type Issue, type Live, LiveProject } from "./contract.ts";
 import { ALL, FIND, NEW, SHARING } from "./contract.web.ts";
-import { readWith } from "./delta.ts";
+import { heldAfter } from "./delta.ts";
 import { AddForm, Editable, Properties, Relations, Remove, Texts } from "./edit-view.tsx";
 import { FindPage } from "./find-view.tsx";
 import { type BeadsHeld, NOTHING } from "./held.ts";
@@ -122,16 +122,10 @@ function Issues({
 }: FolderProps & { readonly beads: BeadsHeld }) {
 	const { t } = useMessages(messages);
 	const pane = useRef<HTMLDivElement>(null);
-	const last = useRef<Awaited<ReturnType<typeof readWith>>>(undefined);
+	const last = useRef<ReturnType<typeof heldAfter>>(undefined);
 	const looks = useLooks(pane, async (fresh, ctx) => {
 		const had = last.current?.kind === "issues" ? last.current : undefined;
-		let refresh = fresh;
-		last.current = await readWith((known, after) => {
-			const read = beads.list({ at: location, known, after, fresh: refresh }, ctx);
-			// Once: the pages and what changed meanwhile are of that read.
-			refresh = false;
-			return read;
-		}, had);
+		last.current = heldAfter(had, await beads.list({ at: location, known: had?.version, fresh }, ctx));
 		return last.current;
 	});
 	const { value, error, look, changed, refresh } = looks;
@@ -142,15 +136,20 @@ function Issues({
 	const { patches } = acting;
 	const readAt = looks.at ?? 0;
 	const { kept, load } = useKept();
-	const issues = useMemo(() => {
-		if (value?.kind !== "issues") return undefined;
-		// What the list has stands; beside it the done issues read on demand, but those deleted from here.
+	// The list stands; beside it what was read on demand, but what was deleted from here.
+	const [issues, current] = useMemo(() => {
+		if (value?.kind !== "issues") return [undefined, undefined];
 		const listed = new Set(value.issues.map((issue) => issue.id));
 		const gone = new Set(patches.flatMap((patch) => (patch.change.kind === "gone" ? [patch.id] : [])));
 		const older = [...kept.values()].filter((issue) => !listed.has(issue.id) && !gone.has(issue.id));
-		return patched([...value.issues, ...older], patches, readAt);
+		const all = patched([...value.issues, ...older], patches, readAt);
+		// The Now page is of the list alone: an open issue read beside it may have changed since.
+		const stale = new Set(older.flatMap((issue) => (issue.category === "done" ? [] : [issue.id])));
+		return [all, stale.size === 0 ? all : all.filter((issue) => !stale.has(issue.id))];
 	}, [value, kept, patches, readAt]);
 	const index = useMemo(() => indexOf(issues ?? []), [issues]);
+	const nowIndex = useMemo(() => (current === issues ? index : indexOf(current ?? [])), [current, issues, index]);
+	const list = value?.kind === "issues" ? value : undefined;
 	const live = useLive(session, location);
 	useRemote(beads, location, pane, issues !== undefined, picked === SHARING);
 	// Another page saw a change, or a setup or a sync ended: this one looks too.
@@ -235,11 +234,13 @@ function Issues({
 									acting={acting}
 									adding={adding}
 									onAdding={setAdding}
-									index={index}
-									issues={issues}
+									index={nowIndex}
+									issues={current ?? []}
 									onPick={pick}
 									onRefresh={refresh}
-									recentCut={value?.kind === "issues" && value.recentCut}
+									attentionCut={list?.attentionCut === true}
+									recentCut={list?.recentCut === true}
+									total={list?.total ?? 0}
 									session={session}
 									waiting={
 										<>
@@ -257,7 +258,10 @@ function Issues({
 									index={index}
 									issues={issues}
 									location={location}
+									next={list?.next}
 									onPick={pick}
+									shown={page === ALL}
+									total={list?.total ?? 0}
 								/>
 							</div>
 							{page === SHARING ? (

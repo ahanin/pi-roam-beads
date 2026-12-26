@@ -8,8 +8,10 @@ import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { NodeExecutionEnv } from "@earendil-works/pi-roam/v1/server";
-import { closedIssues, findIssues, listIssues, relatedOf } from "../bd.ts";
+import { listIssues } from "../active.ts";
+
 import type { Issue } from "../contract.ts";
+import { closedIssues, findIssues, relatedOf } from "../pages.ts";
 
 const installed = spawnSync("bd", ["version"]).status === 0;
 

@@ -47,6 +47,8 @@ type Row = {
 		| "commit"
 		| "epic"
 		| "total_children"
+		| "closed_children"
+		| "is_blocked"
 		| "dependents"
 		| "dependent_count"
 		| "groups"
@@ -149,22 +151,39 @@ function issueOf(row: Row, standing: Standing): Issue | undefined {
 		due: text(row.due_at, 10),
 		comments: typeof row.comment_count === "number" ? Math.max(0, Math.floor(row.comment_count)) : 0,
 		childCount: 0,
+		childDone: 0,
 	};
 }
 
-/** The issues of an answer of bd's that lists them (`list`, `query`). */
-export function parseList(json: string, standing: Standing): { issues: Issue[] } {
-	return { issues: rowsOf(json).flatMap((row) => issueOf(row, standing) ?? []) };
+/** The issues of an answer of bd's that lists them (`list`, `query`); `deferred`: those put off past `now`. */
+export function parseList(
+	json: string,
+	standing: Standing,
+	now = Date.now(),
+): { issues: Issue[]; deferred: Set<string> } {
+	const rows = rowsOf(json);
+	const deferred = rows.filter((row) => Date.parse(text(row.defer_until, 60)) > now).map((row) => text(row.id, 200));
+	return { issues: rows.flatMap((row) => issueOf(row, standing) ?? []), deferred: new Set(deferred) };
 }
 
-/** `bd epic status --json`'s answer: how many children, closed ones too, each open epic has. */
-export function parseEpics(json: string): Map<string, number> {
+/** `bd epic status --json`'s answer: how many children each open epic has, closed ones too, and how many are closed. */
+export function parseEpics(json: string): Map<string, { readonly children: number; readonly closed: number }> {
+	const count = (value: unknown) => (typeof value === "number" ? Math.max(0, Math.floor(value)) : 0);
 	return new Map(
-		rowsOf(json).flatMap((row): [string, number][] =>
-			isRow(row.epic) && typeof row.total_children === "number"
-				? [[text(row.epic.id, 200), Math.max(0, Math.floor(row.total_children))]]
+		rowsOf(json).flatMap((row): [string, { children: number; closed: number }][] =>
+			isRow(row.epic)
+				? [[text(row.epic.id, 200), { children: count(row.total_children), closed: count(row.closed_children) }]]
 				: [],
 		),
+	);
+}
+
+/** `bd blocked --flags --json`'s answer: the ids bd counts as blocked. */
+export function parseFlags(json: string): Set<string> {
+	return new Set(
+		rowsOf(json)
+			.filter((row) => row.is_blocked === true)
+			.map((row) => text(row.id, 200)),
 	);
 }
 

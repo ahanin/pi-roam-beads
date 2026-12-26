@@ -7,8 +7,10 @@ import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { NodeExecutionEnv } from "@earendil-works/pi-roam/v1/server";
-import { commitOf, databaseOf, findIssues, listIssues, showIssue } from "../bd.ts";
+import { listIssues } from "../active.ts";
+import { commitOf, databaseOf, showIssue } from "../bd.ts";
 import type { IssueSubject } from "../mention.ts";
+import { findIssues } from "../pages.ts";
 import { signalOf } from "../signal.ts";
 import { expandIssue } from "../worker.ts";
 

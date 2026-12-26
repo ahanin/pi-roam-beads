@@ -57,9 +57,12 @@ const source = (folder = "/a", database: string | undefined = "/a/db"): Source =
 					due: "",
 					comments: 0,
 					childCount: 0,
+					childDone: 0,
 				},
 			],
+			total: 1,
 			recentCut: false,
+			attentionCut: false,
 		};
 	},
 });

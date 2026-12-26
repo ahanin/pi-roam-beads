@@ -284,3 +284,50 @@ it("shows what is in progress, the tree, and an issue alone", { skip, timeout: 6
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
 });
+
+it("loads the rest of a large active set when asked", { skip, timeout: 600_000 }, async () => {
+	const large = mkdtempSync(join(tmpdir(), "pi-beads-large-"));
+	try {
+		const bd = (args: string[], input?: string) =>
+			execFileSync("bd", args, { cwd: large, encoding: "utf8", stdio: "pipe", input });
+		execFileSync("git", ["init", "-q"], { cwd: large });
+		bd(["init", "--prefix", "t", "--non-interactive"]);
+		const rows = Array.from({ length: 180 }, (_, at) => {
+			const created_at = new Date(Date.UTC(2024, 0, 1, 0, 0, at)).toISOString();
+			return { id: `t-${String(at).padStart(3, "0")}`, title: `Issue ${at}`, status: "open", created_at };
+		});
+		bd(["import", "-"], `${rows.map((each) => JSON.stringify(each)).join("\n")}\n`);
+		const { browser, server } = page!;
+		const by = { kind: "person", person: page!.as.person } as const;
+		const path = await server.host.root(async (ctx) => {
+			const things = await ctx.get(Things, {});
+			const pi = await things.pi({}, ctx);
+			const home = await makeWorkspace(
+				things,
+				Project,
+				{ workspace: pi, name: "Large", input: { folder: ids.folder(large) }, by },
+				ctx,
+			);
+			const session = await makeWorkspace(
+				things,
+				SessionWorkspace,
+				{ workspace: home.workspace, name: "Much", input: {}, by },
+				ctx,
+			);
+			return `/w/${pi}/${home.workspace}/${session.workspace}/-/~side/ahanin.beads.issues/all?app=pi.coding.app`;
+		}, context);
+		await page!.open(path);
+		const count = `document.querySelector("[data-beads-count]")?.dataset.beadsCount`;
+		const oldest = `document.querySelector('[data-beads-row="t-000"]') !== null`;
+		await browser.wait(`${count} === "125"`);
+		assert.match(await browser.text("[data-beads-all]"), /at least 125 issues.*125 of 180 open issues are loaded/s);
+		assert.equal(await browser.evaluate(oldest), false);
+		await browser.click("[data-beads-load-open]");
+		await browser.wait(`${count} === "180"`);
+		assert.equal(await browser.evaluate(oldest), true);
+		assert.doesNotMatch(await browser.text("[data-beads-all]"), /at least|are loaded/);
+		assert.deepEqual(browser.errors, []);
+	} finally {
+		rmSync(large, { recursive: true, force: true });
+	}
+});
