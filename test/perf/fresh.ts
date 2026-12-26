@@ -8,10 +8,10 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { DESKTOP, openPage, owner } from "@earendil-works/pi-roam/v1/testing";
-import { type Fixture, seed } from "./fixtures.ts";
+import { type Fixture, repetitions, seed } from "./fixtures.ts";
 import { copyPlugin, projectPath } from "./pane.ts";
 
-const reps = Number(process.env.REPS ?? 5);
+const reps = repetitions();
 const bd = execFileSync("which", ["bd"], { encoding: "utf8" }).trim();
 const run = promisify(execFile);
 async function measure(fixture: Fixture) {

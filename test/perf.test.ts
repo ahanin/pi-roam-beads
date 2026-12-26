@@ -24,7 +24,11 @@ it("rejects missing, invalid and regressed samples even within absolute limits",
 				fixture !== "active"
 			)
 				return [];
-			return Array.from({ length: metric === "idleCommands20s" ? 1 : 5 }, () => ({ fixture, metric, value: 1 }));
+			return Array.from({ length: metric === "idleCommands20s" ? 1 : 5 }, () => ({
+				fixture,
+				metric,
+				value: metric === "warmRows" ? 0 : 1,
+			}));
 		}),
 	);
 	const baseline = summarize(samples);
@@ -37,12 +41,32 @@ it("rejects missing, invalid and regressed samples even within absolute limits",
 		const before = join(dir, "before.json"),
 			after = join(dir, "after.json");
 		const save = (path: string) =>
-			writeFileSync(path, JSON.stringify({ environment: { cpu: "test", bd: "test", chrome: "test" }, samples }));
+			writeFileSync(
+				path,
+				JSON.stringify({
+					revision: "a".repeat(40),
+					environment: {
+						cpu: "test",
+						bd: "test",
+						chrome: "test",
+						cores: 8,
+						memory: 1024,
+						node: "test",
+						kernel: "test",
+					},
+					samples,
+				}),
+			);
 		const compare = () =>
 			spawnSync(process.execPath, ["test/perf/run.ts", "compare", before, after], { encoding: "utf8" });
 		save(before);
 		save(after);
 		assert.equal(compare().status, 0);
+		const incomplete = JSON.stringify({ environment: { cpu: "test", bd: "test", chrome: "test" }, samples });
+		writeFileSync(before, incomplete);
+		writeFileSync(after, incomplete);
+		assert.notEqual(compare().status, 0);
+		save(before);
 		target.value = 2;
 		save(after);
 		const failed = compare();

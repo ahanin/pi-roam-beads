@@ -6,7 +6,13 @@ import { cpus, release, totalmem } from "node:os";
 import { check, type Sample, summarize } from "./budgets.ts";
 import { names } from "./fixtures.ts";
 
+function cleanRevision() {
+	const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8" }).trim();
+	assert.equal(git("status", "--porcelain"), "", "Capture requires a clean checkout");
+	return git("rev-parse", "HEAD");
+}
 function capture(path: string) {
+	const revision = cleanRevision();
 	const chrome = process.env.CHROMIUM_BIN;
 	assert.ok(chrome, "Set CHROMIUM_BIN");
 	const version = (bin: string, arg: string) => execFileSync(bin, [arg], { encoding: "utf8" }).trim();
@@ -38,17 +44,22 @@ function capture(path: string) {
 	run("browser");
 	run("fresh");
 	const report = summarize(samples);
-	const revision = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+	assert.equal(cleanRevision(), revision, "Revision changed during capture");
 	writeFileSync(path, JSON.stringify({ environment, revision, samples, report }, null, 2), { flag: "wx" });
 }
 function compare(before: string, after: string) {
-	const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
+	const read = (path: string) => {
+		const result = JSON.parse(readFileSync(path, "utf8"));
+		assert.match(result.revision, /^[a-f0-9]{40}$/);
+		const { environment } = result;
+		for (const key of ["cpu", "kernel", "node", "bd", "chrome"])
+			assert.ok(typeof environment[key] === "string" && environment[key].trim(), `Missing ${key}`);
+		for (const key of ["cores", "memory"])
+			assert.ok(Number.isSafeInteger(environment[key]) && environment[key] > 0, `Invalid ${key}`);
+		return result;
+	};
 	const baseline = read(before),
 		candidate = read(after);
-	assert.ok(
-		baseline.environment?.cpu && baseline.environment.bd && baseline.environment.chrome,
-		"Missing host details",
-	);
 	assert.deepEqual(candidate.environment, baseline.environment, "Incomparable environments");
 	const errors = check(summarize(candidate.samples), summarize(baseline.samples));
 	if (errors.length) throw Error(errors.join("\n"));

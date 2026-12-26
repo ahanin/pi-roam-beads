@@ -4,6 +4,7 @@ export const names = ["small", "active", "history", "wide", "deep", "dense"] as 
 export type Fixture = (typeof names)[number];
 const sizes = { small: 32, active: 5200, history: 50200, wide: 1500, deep: 128, dense: 300 };
 const id = (n: number) => `perf-${String(n).padStart(5, "0")}`;
+export const needle = (fixture: Fixture) => id(sizes[fixture]);
 export function rows(name: Fixture) {
 	return Array.from({ length: sizes[name] }, (_, i) => {
 		const n = i + 1;
@@ -47,4 +48,10 @@ export function seed(name: Fixture, folder: string) {
 			.join("\n")}\n`,
 	);
 	if (Number(bd(["count"]).trim()) !== sizes[name]) throw Error(`Incomplete ${name} fixture`);
+}
+
+export function repetitions() {
+	const n = Number(process.env.REPS ?? 5);
+	if (!Number.isSafeInteger(n) || n < 1) throw Error("Invalid REPS");
+	return n;
 }

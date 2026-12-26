@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { DESKTOP, openPage, owner } from "@earendil-works/pi-roam/v1/testing";
 import { parseList } from "../../parse.ts";
-import { type Fixture, names, rows } from "./fixtures.ts";
+import { type Fixture, names, repetitions, rows } from "./fixtures.ts";
 import { copyPlugin, projectPath } from "./pane.ts";
 
 // Replace the held client only in the disposable plugin. Each navigation gets a fresh, pending list reply.
@@ -76,9 +76,9 @@ async function measure(answer: unknown) {
 	return { firstRowMs, inputMs, domRows: Math.max(initial, count()) };
 }
 
-const reps = Number(process.env.REPS ?? 5);
+const reps = repetitions();
 const fixtures = names.filter((name) => !process.env.FIXTURE || process.env.FIXTURE === name);
-if (!Number.isSafeInteger(reps) || reps < 1 || !fixtures.length) throw Error("Invalid REPS or FIXTURE");
+if (!fixtures.length) throw Error("Invalid FIXTURE");
 const plugin = mkdtempSync(join(tmpdir(), "perf-plugin-"));
 const folder = mkdtempSync(join(tmpdir(), "perf-project-"));
 try {
