@@ -10,6 +10,8 @@ import { hasChildren, type Index, isClosed, type Progress } from "./tree.ts";
 /** Shows an issue, sharing, all issues, or (`undefined`) the Now page. */
 export type Pick = (id: string | undefined) => void;
 
+export const issueKey = (issue: Issue): string => issue.id;
+
 /** An issue's id, type (for a gate, what it waits for) and priority, and whether bd counts it as blocked. */
 export function Facts({ issue }: { readonly issue: Issue }) {
 	const { t } = useMessages(messages);

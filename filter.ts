@@ -36,8 +36,8 @@ export function findIn(index: Index, issues: readonly Issue[], filter: Filter, i
 	const { view } = filter;
 	if (view === "open" || view === "all") {
 		const all = view === "all";
-		const passes = (issue: Issue) => (all || !isClosed(issue)) && matches(issue);
-		return { kind: "tree", nodes: treeOf(index, passes), count: issues.filter(passes).length };
+		const passing = new Set(issues.filter((issue) => (all || !isClosed(issue)) && matches(issue)));
+		return { kind: "tree", nodes: treeOf(index, (issue) => passing.has(issue)), count: passing.size };
 	}
 	const list = issues.filter((issue) => inView(index, issue, view) && matches(issue));
 	const by = {

@@ -9,7 +9,16 @@ import type { ConversationKey, Location } from "@earendil-works/pi-roam/v1/harne
 import { ArrowBackIcon, ErrorLine, NotAvailable, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { TimeAgo, useConversationLocation } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type KeyboardEvent, useContext, useEffect, useMemo, useRef, useState } from "react";
+import {
+	type KeyboardEvent,
+	type RefObject,
+	type SyntheticEvent,
+	useContext,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { type Acting, Acts, LastAct, useActing } from "./act-view.tsx";
 import styles from "./beads.module.css";
 import { Beads, type Issue, type Live, LiveProject } from "./contract.ts";
@@ -172,6 +181,7 @@ function Issues({
 		if (page === undefined || page === ALL) setFromAll(page === ALL);
 		onPick(id);
 	};
+	const back = useFocusBack(pane, page);
 	const [adding, setAdding] = useState(false);
 	const [focused, setFocused] = useState(0);
 	useEffect(() => {
@@ -234,7 +244,7 @@ function Issues({
 					{issues === undefined ? null : (
 						<>
 							<LastAct acting={acting} index={index} onPick={pick} shown={page} />
-							<div className={styles.lists} hidden={page !== undefined}>
+							<div className={styles.lists} data-beads-scroll="" hidden={page !== undefined} {...back}>
 								<NowPage
 									acting={acting}
 									adding={adding}
@@ -255,7 +265,7 @@ function Issues({
 									}
 								/>
 							</div>
-							<div className={styles.lists} hidden={page !== ALL}>
+							<div className={styles.lists} data-beads-scroll="" hidden={page !== ALL} {...back}>
 								<BackTo onPick={pick} />
 								<FindPage
 									beads={beads}
@@ -297,6 +307,27 @@ function Issues({
 			</LoadedIssues>
 		</InPane>
 	);
+}
+
+/**
+ * Coming back to a list, the focus returns to the control last used there, unless it is somewhere already (in the chat,
+ * or in the search asked for). What the lists take, to know which that was.
+ */
+function useFocusBack(pane: RefObject<HTMLElement | null>, page: string | undefined) {
+	const used = useRef(new Map<string | undefined, HTMLElement>());
+	useEffect(() => {
+		const now = document.activeElement;
+		// The page, its main area or the pane itself has the focus where nothing in them does.
+		if (now !== null && !now.contains(pane.current) && now.checkVisibility()) return;
+		used.current.get(page)?.focus({ preventScroll: true });
+	}, [page, pane]);
+	const use = ({ target }: SyntheticEvent) => {
+		const control =
+			target instanceof Element ? target.closest<HTMLElement>("button, input, select, [tabindex]") : null;
+		if (control !== null) used.current.set(page, control);
+	};
+	// A press as well: not every browser focuses a pressed button.
+	return { onFocus: use, onClick: use };
 }
 
 /** The way back to the page an issue, or the tree, was opened from. */
@@ -349,7 +380,7 @@ function Detail({
 	const status = useStatusName(issue?.status ?? "");
 	const progress = issue === undefined ? { closed: 0, total: 0, partial: false } : index.progressOf(issue);
 	return (
-		<div className={styles.detail} data-beads-detail={id}>
+		<div className={styles.detail} data-beads-detail={id} data-beads-scroll="">
 			<BackTo all={fromAll} onPick={onPick} />
 			{issue === undefined ? null : (
 				<>

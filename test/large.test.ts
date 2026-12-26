@@ -1,0 +1,208 @@
+// The pane over more issues than a page can hold, in a real browser with controlled answers: what is in the page stays
+// bounded, and everything is still reached. Runs with PI_ROAM_BROWSER_TESTS=1 and CHROMIUM_BIN; needs no bd.
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, it } from "node:test";
+import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
+import { BROWSER_SKIP, DESKTOP, type OpenedPage, openPage, owner } from "@earendil-works/pi-roam/v1/testing";
+import { parseList } from "../parse.ts";
+import { copyPlugin, projectPath } from "./perf/pane.ts";
+
+const options = { skip: BROWSER_SKIP, timeout: 120_000 };
+/** The most rows the page may hold (`domRows` in `test/perf/budgets.ts`). */
+const MOST = 200;
+
+/** Each list read waits in `window.asked` for the test's answer; a new `window.signal` makes the pane read again. */
+const CONTROLLED = `
+const controlled = {
+	list: () => new Promise((resolve, reject) => { window.asked = { resolve, reject }; }),
+	me: async () => undefined,
+	changed: async () => ({ signal: window.signal ?? "" }),
+	askRemote: async () => {},
+	views: async () => [],
+	find: async () => ({ issues: [] }),
+	history: async () => ({ issues: [] }),
+	related: async () => ({ issues: [], partial: false }),
+	show: async () => ({ description: "Its words", acceptance: "", design: "", notes: "", closeReason: "", comments: [] }),
+};
+`;
+
+let plugin: string;
+let folder: string;
+let page: OpenedPage;
+let path: string;
+before(async () => {
+	if (BROWSER_SKIP) return;
+	plugin = mkdtempSync(join(tmpdir(), "pi-beads-plugin-"));
+	folder = mkdtempSync(join(tmpdir(), "pi-beads-large-"));
+	copyPlugin(plugin);
+	const pane = join(plugin, "beads-pane.tsx");
+	const source = readFileSync(pane, "utf8");
+	const seam = "beads={hold.held.plain}";
+	assert.ok(source.includes(seam), "the pane's RPC seam");
+	writeFileSync(pane, `${source.replace(seam, "beads={controlled}")}${CONTROLLED}`);
+	page = await openPage({ plugins: [plugin], as: owner, viewport: DESKTOP }, context);
+	path = await projectPath(page, folder, "");
+});
+after(async () => {
+	if (BROWSER_SKIP) return;
+	await page?.close(context);
+	rmSync(plugin, { recursive: true, force: true });
+	rmSync(folder, { recursive: true, force: true });
+});
+
+type Row = { readonly id: string; readonly parent?: string; readonly [field: string]: unknown };
+const TIME = "2024-01-01T00:00:00Z";
+const idOf = (at: number) => `t-${String(at).padStart(4, "0")}`;
+/** `count` issues from `t-0001` on, each with what `more` says of it. */
+const issues = (count: number, more: (at: number) => object = () => ({})): Row[] =>
+	Array.from({ length: count }, (_, at) => ({ id: idOf(at + 1), title: `Issue ${at + 1}`, ...more(at + 1) }));
+/** One parent, `t-0000`, over `count` issues. */
+const wide = (count: number): Row[] => [
+	{ id: idOf(0), title: "The parent" },
+	...issues(count, () => ({ parent: idOf(0) })),
+];
+
+function answerOf(rows: readonly Row[], version: string, ready = false) {
+	const data = rows.map(({ parent, ...row }) => ({
+		status: "open",
+		priority: 2,
+		issue_type: "task",
+		created_at: TIME,
+		updated_at: TIME,
+		dependencies:
+			parent === undefined
+				? []
+				: [{ issue_id: row.id, depends_on_id: parent, type: "parent-child", created_at: TIME }],
+		...row,
+	}));
+	const list = parseList(JSON.stringify(data), {
+		categories: new Map([["closed", "done"]]),
+		ready: new Set(ready ? rows.map((row) => row.id) : []),
+		blockers: new Map(),
+	});
+	return JSON.stringify({ kind: "issues", version, ...list });
+}
+
+const js = <T>(code: string) => page.browser.evaluate<T>(code);
+/** Waits for `code` in the page; past the deadline it says what `seen` was. */
+async function until(code: string, seen = `document.querySelector("[data-beads-pane]")?.innerText.slice(0, 600)`) {
+	const end = Date.now() + 10_000;
+	while (!(await js<boolean>(`Boolean(${code})`))) {
+		if (Date.now() > end) assert.fail(`Not within 10 s: ${code}\nSaw: ${JSON.stringify(await js(seen))}`);
+		await new Promise((resolve) => setTimeout(resolve, 30));
+	}
+}
+const answer = async (body: string) => {
+	await until("window.asked");
+	await js(`(() => { const { resolve } = window.asked; window.asked = undefined; resolve(${body}); })()`);
+};
+/** Opens a page of the pane and answers its first read. */
+async function open(view: "" | "/all", body: string) {
+	await page.open(path.replace("?", `${view}?`));
+	await answer(body);
+	await until(`document.querySelector("[data-beads-issue]")`);
+	// The chat takes the focus once, as it comes.
+	await until(
+		`document.activeElement?.matches("[contenteditable]")`,
+		`document.activeElement?.outerHTML.slice(0, 200)`,
+	);
+}
+
+const row = (id: string) => `[data-beads-row="${id}"]`;
+const shown = (selector: string) => `(() => {
+	const each = document.querySelector(${JSON.stringify(selector)});
+	if (each === null) return false;
+	const { x, y, width, height } = each.getBoundingClientRect();
+	return each.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+})()`;
+const ROWS = `document.querySelectorAll("[data-beads-pane] [data-beads-issue]").length`;
+const bounded = async (when: string) => {
+	const count = await js<number>(ROWS);
+	assert.ok(count > 5 && count <= MOST, `${count} issues in the page ${when}`);
+};
+/** What the pane scrolls: the list or the issue that shows. */
+const SCROLLER = `[...document.querySelectorAll("[data-beads-scroll]")].find((each) => each.checkVisibility())`;
+const scroll = (to: string) => js(`(() => { const each = ${SCROLLER}; each.scrollTop = ${to}; })()`);
+const press = (key: string, times = 1) =>
+	js(`(async () => { for (let i = 0; i < ${times}; i++) {
+		await undefined; // As between two real presses, however fast.
+		const at = document.activeElement?.closest("[data-beads-pane]") ? document.activeElement : document.querySelector("[data-beads-pane]");
+		at.dispatchEvent(new KeyboardEvent("keydown", { key: ${JSON.stringify(key)}, bubbles: true, cancelable: true }));
+	} })()`);
+const FOCUSED = `document.activeElement?.closest("[data-beads-issue]")?.dataset.beadsIssue`;
+
+it(
+	"scrolls through a wide tree past 5,000 with few rows in the page, each saying where it stands",
+	options,
+	async () => {
+		await open("/all", answerOf(wide(5_500), "1"));
+		assert.equal(await js(`document.querySelectorAll("[data-beads-row]").length`), 1, "closed at first");
+		await page.browser.click(`${row(idOf(0))} [aria-expanded]`);
+		await until(shown(row(idOf(1))));
+		await bounded("at the top");
+		await scroll("each.scrollHeight / 2");
+		await until(`(() => { const all = [...document.querySelectorAll("[data-beads-row]")]; return all.some((each) => {
+		const at = Number(each.ariaPosInSet); return at > 2_000 && at < 3_500 && each.checkVisibility(); }); })()`);
+		await bounded("in the middle");
+		await scroll("each.scrollHeight");
+		await until(shown(row(idOf(5_500))));
+		await bounded("at the end");
+		const said =
+			await js(`(() => { const each = document.querySelector('${row(idOf(5_500))}').closest("[role=treeitem]");
+		return [each.ariaLevel, each.ariaPosInSet, each.ariaSetSize, each.closest("[role=tree]") !== null]; })()`);
+		assert.deepEqual(said, ["2", "5500", "5500", true]);
+		await scroll("0");
+		await until(shown(row(idOf(0))));
+		await page.browser.click(`${row(idOf(0))} [aria-expanded=true]`);
+		await until(`document.querySelectorAll("[data-beads-row]").length === 1`);
+		assert.deepEqual(page.browser.errors, []);
+	},
+);
+
+it("moves by keys to every row, and Back returns to the row, the focus and the search", options, async () => {
+	await open("/all", answerOf(issues(5_200), "1"));
+	// Faster than the page paints: all in one go, far past the rows it holds.
+	await press("j", 150);
+	await until(`${FOCUSED} === "${idOf(150)}"`, FOCUSED);
+	await until(shown(row(idOf(150))));
+	await bounded("after 150 steps");
+	// Scrolled away from, the row used last is still the one the next key starts at.
+	await scroll("each.scrollHeight / 2");
+	await until(`document.querySelectorAll("[data-beads-row]").length > 5 && !${shown(row(idOf(150)))}`);
+	await press("j");
+	await until(`${FOCUSED} === "${idOf(151)}"`, FOCUSED);
+	await until(shown(row(idOf(151))));
+	// From nowhere, backwards: the last one.
+	await js(`document.querySelector("[data-beads-pane]").focus()`);
+	await press("k");
+	await until(`${FOCUSED} === "${idOf(5_200)}"`, FOCUSED);
+	await until(shown(row(idOf(5_200))));
+	await press("k", 60);
+	await until(shown(row(idOf(5_140))));
+
+	const at = await js<number>(`${SCROLLER}.scrollTop`);
+	await page.browser.click(`${row(idOf(5_140))} [data-beads-issue]`);
+	await until(`document.querySelector('[data-beads-detail="${idOf(5_140)}"]')`);
+	await page.browser.back();
+	await until(shown(row(idOf(5_140))));
+	assert.equal(await js(`${SCROLLER}.scrollTop`), at);
+	await until(`${FOCUSED} === "${idOf(5_140)}"`, FOCUSED);
+
+	// A search is there after Back as well, and Escape is Back. 201 of the numbers have a 51 in them.
+	await page.browser.type("[data-beads-search]", "issue 51");
+	await until(`document.querySelector("[data-beads-count]").dataset.beadsCount === "201"`);
+	await bounded("in a broad search");
+	await js(`document.querySelector("[data-beads-pane]").focus()`);
+	await press("j", 60);
+	const id = await js<string>(FOCUSED);
+	await page.browser.click(`${row(id)} [data-beads-issue]`);
+	await until(`document.querySelector('[data-beads-detail="${id}"]')`);
+	await press("Escape");
+	await until(shown(row(id)));
+	await until(`${FOCUSED} === "${id}"`, FOCUSED);
+	assert.equal(await js(`document.querySelector("[data-beads-search]").value`), "issue 51");
+	assert.deepEqual(page.browser.errors, []);
+});

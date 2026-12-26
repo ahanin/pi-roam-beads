@@ -10,13 +10,14 @@ import {
 	useAction,
 	useMessages,
 } from "@earendil-works/pi-roam/v1/web";
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import styles from "./beads.module.css";
 import type { Filter, Issue, SavedView } from "./contract.ts";
 import { choicesOf, EVERYTHING_OPEN, FIELDS, findIn, narrows, sameFilter, wordsInTexts } from "./filter.ts";
 import type { BeadsHeld } from "./held.ts";
-import { Count, IssueButton, Path, type Pick } from "./issue-parts.tsx";
+import { Count, IssueButton, issueKey, Path, type Pick } from "./issue-parts.tsx";
 import { type Pages, usePages } from "./loaded.ts";
+import { LongList } from "./long-list.tsx";
 import { messages } from "./messages.ts";
 import { hasChildren, type Index, type Node, openAtFirst, pathOf } from "./tree.ts";
 import { useRead } from "./use-issues.ts";
@@ -117,6 +118,7 @@ export function FindPage({
 	const [most, setMost] = useState(LISTED);
 	// The rows the reader opened or closed; the rest follow `atFirst`, or are open while something narrows the tree.
 	const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(new Map());
+	const onOpen = useCallback((id: string, open: boolean) => setChosen((now) => new Map(now).set(id, open)), []);
 	const search = useRef<HTMLInputElement>(null);
 	useEffect(() => {
 		if (focused > 0) search.current?.focus();
@@ -141,11 +143,16 @@ export function FindPage({
 		[index, issues, filter, inTexts.ids, worded, history],
 	);
 	const narrowed = narrows(filter);
+	const rows = useMemo(
+		() => (found.kind === "tree" ? rowsOf(found.nodes, (id) => narrowed || (chosen.get(id) ?? atFirst.has(id))) : []),
+		[found, narrowed, chosen, atFirst],
+	);
 	// How many match in all, where bd says more do than are here, and how many closed ones aren't.
 	const done = useMemo(
 		() => (history.total === undefined ? 0 : findIn(index, issues, { ...filter, view: "closed" }, inTexts.ids).count),
 		[index, issues, filter, inTexts.ids, history.total],
 	);
+	const listed = found.kind === "list" ? found.issues.slice(0, most) : [];
 	const unloaded = history.total === undefined || !history.further ? 0 : Math.max(0, history.total - done);
 	const count = found.count + (filter.view === "closed" ? unloaded : 0);
 	// Words are searched for in texts from three letters, and a page of matches at a time.
@@ -275,25 +282,28 @@ export function FindPage({
 			{found.count === 0 && !inTexts.looking && !history.loading ? (
 				<Text className={styles.note}>{issues.length === 0 ? t("noIssues") : t("noMatch")}</Text>
 			) : found.kind === "tree" ? (
-				<Tree
-					depth={0}
-					index={index}
-					isOpen={(id) => (narrowed ? true : (chosen.get(id) ?? atFirst.has(id)))}
-					nodes={found.nodes}
-					onOpen={(id, open) => setChosen((now) => new Map(now).set(id, open))}
-					onPick={onPick}
-				/>
+				<Tree index={index} onOpen={onOpen} onPick={onPick} rows={rows} />
 			) : (
 				<>
-					<ul className={styles.streams} data-beads-list="" data-short="">
-						{found.issues.slice(0, most).map((issue) => (
-							<li className={styles.stream} data-beads-row={issue.id} key={issue.id}>
+					<LongList
+						className={styles.streams}
+						data-beads-list=""
+						data-short=""
+						items={listed}
+						keyOf={issueKey}
+						row={(issue, at) => (
+							<li
+								aria-posinset={at + 1}
+								aria-setsize={listed.length}
+								className={styles.stream}
+								data-beads-row={issue.id}
+							>
 								<Path issues={pathOf(index, issue)} />
 								<IssueButton index={index} issue={issue} onPick={onPick} />
 								{filter.view === "due" ? <span className={styles.line}>{t("dueOn", issue.due)}</span> : null}
 							</li>
-						))}
-					</ul>
+						)}
+					/>
 					{count <= most ? null : (
 						<button
 							className={styles.offer}
@@ -429,47 +439,88 @@ function KeepView({
 	);
 }
 
-type TreeProps = {
-	readonly nodes: readonly Node[];
+/** A row of the tree: how deep it stands, which it is of how many beside it, and whether it is open, where it can be. */
+type TreeRow = {
+	readonly issue: Issue;
 	readonly depth: number;
+	readonly at: number;
+	readonly of: number;
+	readonly open: boolean | undefined;
+};
+
+/** The rows `nodes` show, the children of an open one after it. */
+function rowsOf(nodes: readonly Node[], isOpen: (id: string) => boolean): TreeRow[] {
+	const rows: TreeRow[] = [];
+	const add = (siblings: readonly Node[], depth: number) => {
+		for (const [at, { issue, children }] of siblings.entries()) {
+			const open = children.length === 0 ? undefined : isOpen(issue.id);
+			rows.push({ issue, depth, at: at + 1, of: siblings.length, open });
+			if (open) add(children, depth + 1);
+		}
+	};
+	add(nodes, 0);
+	return rows;
+}
+
+const rowKey = ({ issue }: TreeRow) => issue.id;
+
+type TreeActs = {
 	readonly index: Index;
-	readonly isOpen: (id: string) => boolean;
 	readonly onOpen: (id: string, open: boolean) => void;
 	readonly onPick: Pick;
 };
 
-/** Nodes as rows, each open one's children inside it. */
-function Tree(props: TreeProps) {
+/** The tree as one list of rows, so only those near what shows need be in the page. */
+function Tree({ rows, ...acts }: TreeActs & { readonly rows: readonly TreeRow[] }) {
 	const { t } = useMessages(messages);
-	const { nodes, depth, index, isOpen, onOpen, onPick } = props;
-	const indent: CSSProperties & { readonly "--beads-depth": number } = { "--beads-depth": depth };
 	return (
-		<ul className={styles.list}>
-			{nodes.map(({ issue, children }) => {
-				const open = children.length > 0 && isOpen(issue.id);
-				return (
-					<li key={issue.id}>
-						<div className={styles.row} data-beads-row={issue.id} data-category={issue.category} style={indent}>
-							{children.length === 0 ? (
-								<span className={styles.chevron} />
-							) : (
-								<button
-									aria-expanded={open}
-									aria-label={open ? t("collapse", issue.id) : t("expand", issue.id)}
-									className={styles.chevron}
-									onClick={() => onOpen(issue.id, !open)}
-									type="button"
-								>
-									{open ? <ExpandMoreIcon /> : <ChevronRightIcon />}
-								</button>
-							)}
-							<IssueButton index={index} issue={issue} onPick={onPick} />
-							{hasChildren(index, issue) ? <Count progress={index.progressOf(issue)} /> : null}
-						</div>
-						{open ? <Tree {...props} depth={depth + 1} nodes={children} /> : null}
-					</li>
-				);
-			})}
-		</ul>
+		<LongList
+			aria-label={t("allIssues")}
+			className={styles.list}
+			items={rows}
+			keyOf={rowKey}
+			role="tree"
+			row={(row) => <TreeItem {...acts} {...row} />}
+		/>
 	);
 }
+
+/** One row; drawn again only when it changed, as every scroll and typed letter asks for all of them. */
+const TreeItem = memo(function TreeItem({ issue, depth, at, of, open, index, onOpen, onPick }: TreeActs & TreeRow) {
+	const { t } = useMessages(messages);
+	const indent: CSSProperties & { readonly "--beads-depth": number } = { "--beads-depth": depth };
+	return (
+		<li
+			aria-expanded={open}
+			aria-level={depth + 1}
+			aria-posinset={at}
+			aria-setsize={of}
+			className={styles.row}
+			data-beads-row={issue.id}
+			data-category={issue.category}
+			onKeyDown={({ key }) => {
+				if ((key === "ArrowLeft" && open === true) || (key === "ArrowRight" && open === false))
+					onOpen(issue.id, !open);
+			}}
+			role="treeitem"
+			style={indent}
+			tabIndex={-1}
+		>
+			{open === undefined ? (
+				<span className={styles.chevron} />
+			) : (
+				<button
+					aria-expanded={open}
+					aria-label={open ? t("collapse", issue.id) : t("expand", issue.id)}
+					className={styles.chevron}
+					onClick={() => onOpen(issue.id, !open)}
+					type="button"
+				>
+					{open ? <ExpandMoreIcon /> : <ChevronRightIcon />}
+				</button>
+			)}
+			<IssueButton index={index} issue={issue} onPick={onPick} />
+			{hasChildren(index, issue) ? <Count progress={index.progressOf(issue)} /> : null}
+		</li>
+	);
+});
