@@ -310,7 +310,13 @@ echo "$*" >> "${log}"
 				const start = performance.now();
 				await press();
 				const all = await until(start, want, observer);
-				sample(name, Date.now() - Number(readFileSync(written, "utf8")));
+				const seen = Date.now();
+				// bd may still be ending, its write already visible: then it took no time after the write's success.
+				for (let waited = 0; !existsSync(written) || statSync(written).size === 0; waited += 10) {
+					if (waited > GIVES_UP_MS) throw Error(`${name}: the write didn't succeed`);
+					await sleep(10);
+				}
+				sample(name, Math.max(0, seen - Number(readFileSync(written, "utf8"))));
 				sample("paneFromPress", all);
 			};
 			const press = async (name: string, act: string, want: State) => {

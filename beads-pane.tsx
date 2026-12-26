@@ -343,8 +343,8 @@ function Detail({
 	readonly onPick: Pick;
 }) {
 	const { t } = useMessages(messages);
-	const older = useRelated(beads, location, id);
 	const issue = index.byId.get(id);
+	const older = useRelated(beads, location, id, issue);
 	const { value: read, at, error } = useRead(version, (ctx) => beads.show({ at: location, id }, ctx), retry);
 	const texts = read === undefined ? undefined : patchedTexts(read, id, acting.patches, at ?? 0);
 	const status = useStatusName(issue?.status ?? "");
@@ -499,9 +499,12 @@ function OrderBefore({
  * What issue `id` relates to, what relates to it and its parents, done ones too, kept for the pane; `partial`: more
  * relates to it than was read.
  */
-function useRelated(beads: BeadsHeld, location: Location, id: string) {
+function useRelated(beads: BeadsHeld, location: Location, id: string, issue: Issue | undefined) {
 	const { load, stamp } = useContext(LoadedIssues);
-	const { value, error } = useRead(stamp, (ctx) => beads.related({ at: location, id }, ctx));
+	// Read again when the issue's own row changes, not at every change in the project: it takes bd a few commands. A done
+	// or unlisted issue has no row that follows changes, so for one of those every change counts.
+	const key = issue === undefined || issue.category === "done" ? stamp : JSON.stringify(issue);
+	const { value, error } = useRead(key, (ctx) => beads.related({ at: location, id }, ctx));
 	useEffect(() => {
 		if (value !== undefined) load(value.issues, [id]);
 	}, [value, id, load]);

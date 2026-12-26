@@ -14,6 +14,9 @@ export const FULL_MS = 5 * 60_000;
 /** The rest between two steps behind the looks, at least: writers get their turn. */
 const REST_MS = 100;
 
+/** What follows a read begins this long after it: a change is often followed by another, and by looks people wait for. */
+const SETTLE_MS = 1_500;
+
 /** What follows a look is given up this long after the last one: nobody shows it. */
 const UNWATCHED_MS = 3 * 60_000;
 
@@ -181,6 +184,7 @@ export class Reader {
 			for (const source of entry.sources.values()) source.published?.(entry.snapshot!.version);
 		};
 		do {
+			await this.#rest(SETTLE_MS);
 			entry.again = false;
 			entry.touched.clear();
 			const steps = complete(() => entry.snapshot!, entry.touched, BACKGROUND_CONTEXT);
