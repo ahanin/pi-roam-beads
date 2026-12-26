@@ -558,3 +558,8 @@ button.chevron {
 	clip-path: inset(50%);
 	white-space: nowrap;
 }
+
+/* While editing, only the form's Start saves the draft before claiming. */
+.detail:has([data-beads-editing]) [data-beads-act="claim"] {
+	display: none;
+}

@@ -24,6 +24,7 @@ type Last = {
 	readonly back: Back | undefined;
 	/** The change made the issue, so taking it back leaves none to open. */
 	readonly made: boolean;
+	readonly warning?: string | undefined;
 };
 
 /** What a change is about. */
@@ -45,6 +46,8 @@ export type Acting = {
 	readonly held: { readonly id: string; readonly by: string; readonly act: Act } | undefined;
 	/** Does `act`; whether it was done. */
 	readonly run: (issue: Issue, act: Act) => Promise<boolean>;
+	/** Claim after a successful save. Keep that save visible even if claiming fails. */
+	readonly startSaved: (issue: Issue) => Promise<boolean>;
 	/**
 	 * Makes a change `call` and says so in `words`; what it answered, none where it failed. `then`: what that answer shows
 	 * at once, what takes the change back, and the issue's id where only the answer names it.
@@ -82,11 +85,16 @@ export function useActing(
 	const call = async <T,>(
 		id: string,
 		ask: (ctx: Context) => Promise<T>,
+		afterSave = false,
 	): Promise<{ readonly value: T } | undefined> => {
 		const result = await action.run(ask);
 		if (result.kind === "failed") {
-			clear();
-			setFailure({ id, words: result.error });
+			if (afterSave) {
+				setLast((saved) => (saved?.id === id ? { ...saved, warning: t("notStarted", result.error) } : saved));
+			} else {
+				clear();
+				setFailure({ id, words: result.error });
+			}
 			onChange();
 		}
 		if (result.kind !== "done") return undefined;
@@ -107,10 +115,12 @@ export function useActing(
 		onChange();
 		return done;
 	};
-	const run: Acting["run"] = async (issue, act) => {
+	const run = async (issue: Issue, act: Act, afterSave = false) => {
 		const { id, title, status, assignee, priority } = issue;
-		const done = await call(id, (ctx) =>
-			beads.act({ at: location, id, seen: { status, assignee, priority }, act }, ctx),
+		const done = await call(
+			id,
+			(ctx) => beads.act({ at: location, id, seen: { status, assignee, priority }, act }, ctx),
+			afterSave,
 		);
 		if (done === undefined) return false;
 		if (done.value.kind === "held") {
@@ -136,7 +146,7 @@ export function useActing(
 		const done = await call(last.id, last.back.call);
 		if (done === undefined) return;
 		show(last.id, last.back.shows);
-		setLast({ ...last, id: last.made ? "" : last.id, words: t("undone"), back: undefined });
+		setLast({ ...last, id: last.made ? "" : last.id, words: t("undone"), back: undefined, warning: undefined });
 		onChange();
 	};
 	return {
@@ -149,6 +159,7 @@ export function useActing(
 		failure,
 		held,
 		run,
+		startSaved: (issue) => run(issue, { kind: "claim" }, true),
 		change,
 		undo: () => void undo(),
 		clear,
@@ -189,6 +200,7 @@ export function LastAct({
 	const { last, pending, undo, clear } = acting;
 	return (
 		<output className={styles.lastSlot}>
+			<ErrorLine text={last?.warning} />
 			{last === undefined ? null : (
 				<span className={styles.last} data-beads-last={last.id}>
 					<span className={styles.lastWords}>
@@ -204,7 +216,13 @@ export function LastAct({
 							{t("undo")}
 						</Button>
 					)}
-					<IconButton aria-label={t("dismissLine")} hierarchy="tertiary" onClick={clear} title={t("dismissLine")}>
+					<IconButton
+						disabled={pending}
+						aria-label={t("dismissLine")}
+						hierarchy="tertiary"
+						onClick={clear}
+						title={t("dismissLine")}
+					>
 						<CloseSmallIcon />
 					</IconButton>
 				</span>

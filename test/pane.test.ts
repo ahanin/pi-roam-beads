@@ -286,6 +286,30 @@ it("shows what is in progress, the tree, and an issue alone", { skip, timeout: 6
 	// A change from elsewhere shows by itself.
 	bd("update", hidden, "--status", "in_progress");
 	await browser.wait(`document.querySelector('[data-beads-working="${hidden}"]') !== null`);
+	// Start saves first. Undo releases the claim without losing the new issue or the edited field.
+	await browser.click("[data-beads-new]");
+	const start = "[data-beads-start-work]";
+	await browser.type("[data-beads-add-form] input", "Pack parcels");
+	await browser.click(start);
+	const started = () =>
+		browser.wait(`/Started: Pack parcels/.test(document.querySelector("[data-beads-last]")?.textContent ?? "")`);
+	await started();
+	const made = (await browser.evaluate(`document.querySelector("[data-beads-last]").dataset.beadsLast`)) as string;
+	assert.deepEqual([stands(made).status, stands(made).assignee], ["in_progress", page.as.name]);
+	await browser.click("[data-beads-undo]");
+	await browser.wait(`/Taken back/.test(document.querySelector("[data-beads-last]")?.textContent ?? "")`);
+	await browser.click("[data-beads-open-last]");
+	const parcel = `[data-beads-detail="${made}"]`;
+	await browser.click(`${parcel} [data-beads-add-field="description"]`);
+	await browser.type(`${parcel} [data-beads-editing="description"]`, "Wrap in paper");
+	await browser.click(`${parcel} ${start}`);
+	await started();
+	assert.match(bd("show", made), /Wrap in paper/);
+	assert.equal(stands(made).assignee, page.as.name);
+	await browser.click("[data-beads-undo]");
+	await browser.wait(`/Taken back/.test(document.querySelector("[data-beads-last]")?.textContent ?? "")`);
+	assert.equal(stands(made).status, "open");
+	assert.match(bd("show", made), /Wrap in paper/);
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
 });

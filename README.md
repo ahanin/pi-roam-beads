@@ -87,7 +87,7 @@ chat** (under More) and paste. The agent gets how the issue stands, its texts an
 
 ## Acting on issues
 
-An issue offers what fits it: answer a question, approve a gate, claim, comment, close, reopen, bring back. **More** holds the
+An issue offers what fits it: answer a question, approve a gate, start work, comment, close, reopen, bring back. **More** holds the
 rest: close with a reason, release, put off, assign, priority, dismiss. Questions and gates can be answered on the Now page.
 
 - **Undo** stands on top of the pane until your next action. It restores status, assignee, priority and date. A comment can't
@@ -101,6 +101,8 @@ rest: close with a reason, release, put off, assign, priority, dismiss. Question
 
 - **New issue** (the plus): a title and Enter; the form stays open for the next one. **Add an issue here** puts it in the
   issue you look at. Type and priority are there if you want them.
+- **Start** in the new issue form or a field editor saves first, then assigns the issue to you and marks it in progress.
+  **Undo** reverses the start and keeps the saved issue. If someone else starts first, your save still stands.
 - **Edit** the title, the texts, the type, labels, due date, estimate, specification and external reference where they stand.
   What you write is kept until you save it. If somebody changes the same text meanwhile, you see theirs beside yours and
   decide.

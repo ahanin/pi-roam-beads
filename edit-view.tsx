@@ -6,6 +6,7 @@ import { Button, IconButton, Input, Text, TextArea } from "@earendil-works/elano
 import { CloseSmallIcon, EditIcon, ErrorLine, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { type Acting, drafts } from "./act-view.tsx";
+import { offerOf } from "./acts.ts";
 import styles from "./beads.module.css";
 import type { EditField, Issue, IssueTexts, Relate } from "./contract.ts";
 import { wordsInTexts } from "./filter.ts";
@@ -55,7 +56,7 @@ export function AddForm({
 		setTitle(text);
 		drafts.set(key, text);
 	};
-	const submit = async () => {
+	const submit = async (start = false) => {
 		const wanted = title.trim();
 		if (wanted === "" || pending) return;
 		const made = await change(
@@ -73,6 +74,7 @@ export function AddForm({
 		);
 		if (made === undefined) return;
 		write("");
+		if (start) await acting.startSaved(madeOf(made.value.id, wanted, type, priority, parent));
 		input.current?.focus();
 	};
 	return (
@@ -95,6 +97,7 @@ export function AddForm({
 					autoFocus
 					id={id}
 					maxLength={500}
+					readOnly={pending}
 					onChange={(event) => write(event.currentTarget.value)}
 					ref={input}
 					value={title}
@@ -115,6 +118,15 @@ export function AddForm({
 			<div className={styles.actions}>
 				<Button data-beads-add="" disabled={title.trim() === ""} pending={pending} type="submit">
 					{t("addButton")}
+				</Button>
+				<Button
+					data-beads-start-work=""
+					disabled={pending || !title.trim()}
+					hierarchy="secondary"
+					type="button"
+					onClick={() => void submit(true)}
+				>
+					{t("doClaim")}
 				</Button>
 				<Button hierarchy="tertiary" onClick={onClose}>
 					{t("addDone")}
@@ -201,6 +213,7 @@ type FieldKind = "line" | "text" | "date" | "hours";
  * somebody else wrote meanwhile isn't written over: it shows beside the draft, and the person decides.
  */
 export function Editable({
+	index,
 	issue,
 	field,
 	name,
@@ -211,6 +224,7 @@ export function Editable({
 	children,
 }: {
 	readonly issue: Issue;
+	readonly index: Index;
 	readonly field: EditField;
 	/** The field's name, as the person reads it. */
 	readonly name: string;
@@ -256,9 +270,13 @@ export function Editable({
 	};
 	const to = kind === "hours" ? minutesOf(draft) : kind === "text" ? draft.replace(/\s+$/, "") : draft.trim();
 	const overtaken = value !== from;
-	const save = async () => {
-		if (to === undefined || pending) return;
-		if (to === from) return close();
+	const canStart = me !== undefined && offerOf(issue, index, me).first.includes("claim");
+	const save = async (start = false) => {
+		if (to === undefined || pending || overtaken || me === undefined) return;
+		if (to === from) {
+			if (!start || (await acting.run(issue, { kind: "claim" }))) close();
+			return;
+		}
 		const edit = { id: issue.id, field, from, to };
 		const saved = await change(
 			issue,
@@ -272,11 +290,14 @@ export function Editable({
 				},
 			}),
 		);
-		if (saved !== undefined) close();
+		if (saved === undefined) return;
+		close();
+		if (start) await acting.startSaved(field === "title" ? { ...issue, title: to } : issue);
 	};
 	const control = {
 		autoFocus: true,
 		"data-beads-editing": field,
+		readOnly: pending,
 		id,
 		onChange: (event: { currentTarget: { value: string } }) => write(event.currentTarget.value),
 		value: draft,
@@ -319,6 +340,17 @@ export function Editable({
 						{t("save")}
 					</Button>
 				)}
+				{canStart && !overtaken ? (
+					<Button
+						type="button"
+						data-beads-start-work=""
+						hierarchy="secondary"
+						disabled={pending || to === undefined || (field === "title" && !to)}
+						onClick={() => void save(true)}
+					>
+						{t("doClaim")}
+					</Button>
+				) : null}
 				<Button disabled={pending} hierarchy="tertiary" onClick={close}>
 					{t("cancel")}
 				</Button>
@@ -342,12 +374,14 @@ const TEXTS = ["description", "acceptance", "design", "notes"] as const;
 
 /** An issue's texts, each edited in place; those it hasn't are offered in one line. */
 export function Texts({
+	index,
 	issue,
 	texts,
 	acting,
 }: {
 	readonly issue: Issue;
 	readonly texts: IssueTexts;
+	readonly index: Index;
 	readonly acting: Acting;
 }) {
 	const { t } = useMessages(messages);
@@ -360,6 +394,7 @@ export function Texts({
 			{TEXTS.filter((field) => !missing.includes(field)).map((field) => (
 				<section aria-label={t(field)} key={field}>
 					<Editable
+						index={index}
 						acting={texts.whole ? acting : readOnly}
 						adding={adding === field ? () => setAdding(undefined) : undefined}
 						field={field}
@@ -487,6 +522,7 @@ export function Properties({
 			{fields.map(([field, name, kind, shown]) =>
 				shown === "" && adding !== field ? null : (
 					<Editable
+						index={index}
 						acting={acting}
 						adding={adding === field ? () => setAdding(undefined) : undefined}
 						field={field}

@@ -40,6 +40,8 @@ const child = (status: string) => issue({ id: "a.1", parent: "a", status });
 
 it("offers what fits the issue as it stands", () => {
 	assert.equal(first({}), "claim comment");
+	assert.equal(first({ assignee: "Ann" }), "claim comment");
+	assert.equal(first({ assignee: "agent" }), "comment");
 	assert.equal(first({ blockers: ["b"], ready: false }), "comment");
 	assert.equal(first({ status: "in_progress", assignee: "Ann" }), "close comment");
 	assert.equal(first({ status: "in_progress", assignee: "agent" }), "comment close");

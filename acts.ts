@@ -32,6 +32,7 @@ export function offerOf(issue: Issue, index: Index, me: string): Offer {
 		return children.every(isClosed)
 			? { first: ["close", "comment"], more: without("close") }
 			: { first: ["comment"], more: without("close") };
+	if (issue.assignee !== "" && issue.assignee !== me) return { first: ["comment"], more: rest };
 	if (issue.blockers.length > 0) return { first: ["comment"], more: ["claim", ...rest] };
 	return issue.category === "active"
 		? { first: ["claim", "comment"], more: rest }
