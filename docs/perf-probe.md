@@ -43,3 +43,28 @@ The current `reader.ts` / `bd.ts` cold path uses the first six commands sequenti
 2. Cold: bounded active brief list first, with gates, no `--all`; present a provisional subset, not a claim about global ordering or totals. Build active order, reverse edges and derived counts privately; page the published generation. Read closed history/text only on demand. Avoid persisting full bodies by default. A backing index costs O(rows + edges + indexed text) space and at least linear input for a full rebuild. Evict inactive generations; measure rebuild, peak memory and disk separately. A bounded result does not bound bd's own work.
 3. **Open feasibility gate:** test partitioned active reads with capped creation windows, overlapping boundaries and deduplication, splitting overflowing windows. For equal timestamps, investigate disjoint quoted ID-prefix partitions plus exact IDs (prove alphabet, completeness, query scope and byte limits first). Such splitting may repeatedly scan the store; do not ship it based on this probe. Neither unlimited JSON then slicing nor growing `--limit` is bounded paging. If exhaustive partitioning or bounded derived standing cannot be verified, report partial coverage and require a supported upstream iterator or separately evaluated streaming rebuild before claiming complete navigation. Never enumerate all history on ordinary active reads.
 4. Invalidate on local writes, external hints and branch/HEAD changes; coalesce bursts, prioritize writers, and share probes across panes. Journal/diff may narrow work, not certify completeness. Compare signals before and after a build, discard/retry on drift with bounded retries, and publish rows and counts atomically under a new local revision. A missing commit is **unknown**, not equality. Keep last good data marked stale on failure. Revalidate visible IDs and counts on resume and a bounded schedule even without a signal; reconcile membership, edges, removals and deferred readiness in rotating partitions. Only infer removal from a successful complete check of the relevant scope. Never claim transactional isolation across CLI calls. Measure missed-signal latency separately; idle polling alone at two calls per 20 seconds cannot guarantee five-second detection.
+
+## Decision (prb-nvf.2)
+
+Only bd 1.4.2, the installed and latest version tried, with a local embedded store, was tested. Older versions, a server or
+proxied database and a remote machine were not.
+
+Measured on 200 open and 50,000 closed issues (one run each, seconds): active `list` without `--all` 0.45; active with
+`--limit 200` 0.43; the 200 last closed (`--status closed --sort closed --limit 200`) 1.6; the next ones with
+`--closed-before` 1.4; `count --by-status` 0.26; `ready --limit 200` 0.57; `search --limit 50` 1.4; `vc status` 0.21.
+
+- **Read model:** one shared reader per database reads the issues that aren't closed, which costs with the active work and
+  not with history. Closed issues are read on demand, newest first, continuing by `--closed-before` (ties at one instant need
+  the ids already held). Totals come from `count`. Missing parents and links come by `--id` in batches.
+- **Paging:** bd has none for embedded stores, so the server pages its own copy of the active set to the browser.
+- **Revision changes:** the sizes of the store's files (not `journal.idx`, which reads rewrite) change on every write tried:
+  title, comment, label, relation, uncommitted write, delete. No read changes them. With the last commit they say when to
+  read again (`signal.ts`).
+- **Unavailable commits or files:** without a commit the list is read again; without files (a server's database) the regular
+  looks remain.
+- **Concurrent writes:** bd admits one process at a time. A read after a signal waits its turn; a write during the read
+  changes the signal and causes another. Writes stay with bd.
+
+**Open conflict with the budgets:** with 5,200 open issues and no offset, a complete active read enumerates all of them in
+each command that lists them, so `coldRows`, `refreshRows`, `coldBytes` and `refreshBytes` cannot meet their absolute
+ceilings on the `active` fixture while search, counts and navigation stay complete.

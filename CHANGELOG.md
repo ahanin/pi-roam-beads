@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- Changes made anywhere show within a few seconds, not at the next look. On a local database, watching for them starts no
+  `bd` command.
+
 ## [0.2.0]
 
 ### Added

@@ -17,7 +17,8 @@ export type Source = {
 	readonly machine: string;
 	readonly folder: string;
 	readonly database: (context: Context) => Promise<string | undefined>;
-	readonly commit: (context: Context) => Promise<string | undefined>;
+	/** Names the state of `database`; none where it can't be told, so the list is read again. */
+	readonly commit: (context: Context, database: string) => Promise<string | undefined>;
 	readonly list: (context: Context) => Promise<Listed>;
 };
 
@@ -60,19 +61,26 @@ export class Reader {
 			line: Promise.resolve(),
 		}));
 		// The look before may have failed, or its caller left: the next one looks for itself.
-		const look = entry.line.catch(() => {}).then(() => this.#look(entry, source, fresh, asked, context));
+		const look = entry.line.catch(() => {}).then(() => this.#look(entry, source, database, fresh, asked, context));
 		entry.line = look;
 		const snapshot = await look;
 		return { snapshot, database, commit: entry.commit };
 	}
 
-	async #look(entry: Entry, source: Source, fresh: boolean, asked: number, context: Context): Promise<Snapshot> {
+	async #look(
+		entry: Entry,
+		source: Source,
+		database: string,
+		fresh: boolean,
+		asked: number,
+		context: Context,
+	): Promise<Snapshot> {
 		context.abortSignal?.throwIfAborted();
 		// Another caller's look began after this one was asked for.
 		if (entry.snapshot !== undefined && (fresh ? entry.readAt : entry.lookedAt) > asked) return entry.snapshot;
 		const started = this.#now();
 		// Before the list: a write while the list is read then shows as a change at the next look.
-		const commit = await source.commit(context);
+		const commit = await source.commit(context, database);
 		const stands = commit !== undefined && commit === entry.commit && started - entry.readAt < FULL_MS;
 		if (entry.snapshot === undefined || fresh || !stands) {
 			const listed = await source.list(context);

@@ -25,6 +25,7 @@ import { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { LocationInput } from "@earendil-works/pi-roam/v1/harness";
 import { messages } from "./messages.ts";
 import { beadsPlugin } from "./plugin.ts";
+import { SIGNAL_MAX } from "./signal-size.ts";
 
 /** Whether people may change issues, setup and sharing from the pane: one switch in Pi, on at first. */
 export const SettingsKind = beadsPlugin.thing("settings", {
@@ -460,6 +461,11 @@ export const Beads = beadsPlugin.remote("issues", {
 		 * has, answered `same` while it stands. `fresh`: read all again, also where bd reports no change.
 		 */
 		list: method(obj({ at: LocationInput, known: opt(Version), fresh: opt(bool()) }), IssuesRead),
+		/**
+		 * A cheap hint, asked often: another `signal` than before means the database may have changed, so look again. `""`:
+		 * none can be read.
+		 */
+		changed: method(obj({ at: LocationInput }), obj({ signal: str({ max: SIGNAL_MAX }) })),
 		/** Issue `id`'s texts, read now. */
 		show: method(obj({ at: LocationInput, id: IssueId }), IssueTexts),
 		/** The ids of the issues that hold every one of `words` in their title, description or notes. */

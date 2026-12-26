@@ -9,6 +9,7 @@ import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { NodeExecutionEnv } from "@earendil-works/pi-roam/v1/server";
 import { commitOf, databaseOf, findIssues, listIssues, showIssue } from "../bd.ts";
 import type { IssueSubject } from "../mention.ts";
+import { signalOf } from "../signal.ts";
 import { expandIssue } from "../worker.ts";
 
 const installed = spawnSync("bd", ["version"]).status === 0;
@@ -41,6 +42,44 @@ describe("bd", { skip: !installed }, () => {
 		assert.equal(byId.get(done)?.status, "closed");
 		assert.equal((await showIssue(env, folder, child, context)).description, "Some *words*");
 		assert.equal((await showIssue(env, folder, done, context)).closeReason, "Finished");
+	});
+
+	it("signals every kind of write without bd saying so, and no read", async () => {
+		const database = await databaseOf(env, folder, context);
+		assert.ok(database);
+		const signal = () => signalOf(env, database, context);
+		const id = bd("create", "Signalled", "--silent");
+		const other = bd("create", "Other", "--silent");
+		let last = await signal();
+		assert.notEqual(last, "");
+		await listIssues(env, folder, context);
+		await showIssue(env, folder, id, context);
+		assert.equal(await signal(), last, "reading signals nothing");
+		// bd rewrites its index while it reads.
+		const seen = new Set<string>();
+		for (let read = 0; read < 3; read++) {
+			let done = false;
+			const reading = listIssues(env, folder, context).finally(() => {
+				done = true;
+			});
+			while (!done) seen.add(await signal());
+			await reading;
+		}
+		assert.deepEqual([...seen], [last], "nor while reading");
+		for (const write of [
+			["update", id, "--title", "Renamed"],
+			["comment", id, "Said"],
+			["label", "add", id, "tagged"],
+			["dep", "add", id, other],
+			["--dolt-auto-commit", "off", "update", id, "--title", "Uncommitted"],
+			["delete", id, "--force"],
+		]) {
+			bd(...write);
+			const next = await signal();
+			assert.notEqual(next, last, write.join(" "));
+			last = next;
+		}
+		assert.equal(await signalOf(env, join(root, "nowhere"), context), "");
 	});
 
 	it("answers none outside a database, and refuses an unknown id or an option as one", async () => {

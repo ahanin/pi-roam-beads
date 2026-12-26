@@ -1,0 +1,56 @@
+// A hint that a database changed, read from its files without starting bd: every write grows bd's embedded store, and no
+// read does. It catches what the last commit can't say, a write bd commits later.
+import type { Context } from "@earendil-works/pi-roam/v1";
+import type { ExecutionEnv } from "@earendil-works/pi-roam/v1/server";
+import { SIGNAL_MAX } from "./signal-size.ts";
+
+/**
+ * The sizes of the store's files in `database`; `""` where there are none to read (a database a server keeps), so only
+ * the regular looks see changes there.
+ */
+export async function signalOf(env: ExecutionEnv, database: string, context: Context): Promise<string> {
+	const stores = await env.listDir(database, context);
+	if (!stores.ok) return "";
+	const sizes = await Promise.all(
+		stores.value
+			.filter((store) => store.kind === "directory")
+			.map(async (store) => {
+				const files = await env.listDir(`${store.path}/.dolt/noms`, context);
+				if (!files.ok) return [];
+				return (
+					files.value
+						// The index is derived from the journal, and reading rewrites it.
+						.filter((file) => file.kind === "file" && file.name !== "journal.idx")
+						.map((file) => `${store.name}/${file.name}:${file.size}`)
+				);
+			}),
+	);
+	return sizes.flat().sort().join(" ").slice(0, SIGNAL_MAX);
+}
+
+/** How long a signal stands for every pane that asks. */
+const STANDS_MS = 500;
+
+/** The databases whose signal is remembered. */
+const REMEMBERED = 50;
+
+/** The signals, read once for all who ask at about the same time. */
+export class Signals {
+	readonly #asked = new Map<string, { readonly at: number; readonly signal: Promise<string> }>();
+
+	of(env: ExecutionEnv, machine: string, database: string, context: Context): Promise<string> {
+		const key = `${machine}\n${database}`;
+		const known = this.#asked.get(key);
+		if (known !== undefined && Date.now() - known.at < STANDS_MS) return known.signal;
+		// A failed read, or one whose caller left, says nothing and is not kept.
+		const signal = signalOf(env, database, context).catch(() => {
+			this.#asked.delete(key);
+			return "";
+		});
+		this.#asked.delete(key);
+		this.#asked.set(key, { at: Date.now(), signal });
+		const [oldest] = this.#asked.keys();
+		if (this.#asked.size > REMEMBERED && oldest !== undefined) this.#asked.delete(oldest);
+		return signal;
+	}
+}

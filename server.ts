@@ -44,11 +44,13 @@ import {
 	sync,
 	waitingIn,
 } from "./sharing.ts";
+import { Signals } from "./signal.ts";
 import { serveViews, ViewsStore } from "./views.ts";
 
 export default defineFacet((host) => {
 	// Shared by every session: who may read is checked at each call, before it.
 	const reader = new Reader();
+	const signals = new Signals();
 	/** What runs in each project and how it stands, for every page. */
 	const projects = new Projects();
 	/** The remotes being asked now, by place: who asks meanwhile shares the answer. */
@@ -174,14 +176,14 @@ export default defineFacet((host) => {
 			const mine = async (at: LocationInput, ctx: Ctx) => {
 				if (principal.kind !== "person") throw forbidden("beads: only people keep views");
 				const { env, folder } = await placed(at, ctx);
-				const database = await reader.databaseOf(sourceOf(env, at.machine, folder), false, ctx);
+				const database = await reader.databaseOf(sourceOf(env, at.machine, folder, signals), false, ctx);
 				return { person: principal.person, database: `${at.machine}\n${database ?? folder}` };
 			};
 			return {
 				list: async ({ at, known, fresh }, ctx) => {
 					const { env, folder } = await placed(at, ctx);
 					if (known === undefined && !(await installed(env, folder, ctx))) return { kind: "missing" };
-					const looked = await reader.read(sourceOf(env, at.machine, folder), fresh ?? false, ctx);
+					const looked = await reader.read(sourceOf(env, at.machine, folder, signals), fresh ?? false, ctx);
 					if (looked === undefined) return { kind: "none" };
 					const { snapshot, database, commit } = looked;
 					const place = { machine: at.machine, folder };
@@ -197,6 +199,11 @@ export default defineFacet((host) => {
 					projects.update(place, { version: snapshot.version });
 					if (snapshot.version === known) return { kind: "same" };
 					return { kind: "issues", ...snapshot };
+				},
+				changed: async ({ at }, ctx) => {
+					const { env, folder } = await placed(at, ctx);
+					const database = await reader.databaseOf(sourceOf(env, at.machine, folder, signals), false, ctx);
+					return { signal: database === undefined ? "" : await signals.of(env, at.machine, database, ctx) };
 				},
 				show: async ({ at, id }, ctx) => {
 					const { env, folder } = await placed(at, ctx);
@@ -336,12 +343,18 @@ const itself = (synced: Synced) => synced;
 /** The folder that holds `path`, on any system. */
 const parentOf = (path: string) => path.replace(/[/\\][^/\\]*$/, "");
 
-/** What the reader reads the issues of `folder` with. */
-const sourceOf = (env: ExecutionEnv, machine: string, folder: string): Source => ({
+/**
+ * What the reader reads the issues of `folder` with. What it compares holds the files' signal beside bd's last commit, so a
+ * write bd commits later is read too.
+ */
+const sourceOf = (env: ExecutionEnv, machine: string, folder: string, signals: Signals): Source => ({
 	machine,
 	folder,
 	database: (context) => databaseOf(env, folder, context),
-	commit: (context) => commitOf(env, folder, context),
+	commit: async (context, database) => {
+		const commit = await commitOf(env, folder, context);
+		return commit === undefined ? undefined : `${commit} ${await signals.of(env, machine, database, context)}`;
+	},
 	list: (context) => listIssues(env, folder, context),
 });
 

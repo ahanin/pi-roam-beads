@@ -56,10 +56,12 @@ What is blocked and what is ready to start is `bd`'s own answer, so it covers ev
 other projects' work. Gates show too, saying what they wait for: a person, a time, a pull request, a GitHub run or an issue.
 A project's own statuses are drawn by what `bd` counts them as.
 
-**How current it is:** the pane looks for changes every 15 seconds while in sight, each minute while it isn't (for the count on
-its tab), as it comes back into sight, and at the end of each agent turn. A look is one small `bd` command; the issues are read
-again only after a change, on Refresh, and every five minutes. Panes on one database share these reads, and a slow one is never
-given up for the next. Your own changes show at once. When what you see is older than a minute, the pane says so.
+**How current it is:** a pane in sight asks every second whether the database's files changed, which starts no `bd`
+command, so a change by you, an agent or a terminal shows within a few seconds. It also looks every 15 seconds while in sight,
+each minute while it isn't (for the count on its tab), as it comes back into sight, and at the end of each agent turn: a
+database kept by a server has no files to watch and is current that way only. A look is one small `bd` command; the issues are
+read again only after a change, on Refresh, and every five minutes. Panes on one database share these reads, and a slow one
+is never given up for the next. Your own changes show at once. When what you see is older than a minute, the pane says so.
 
 ## Finding
 

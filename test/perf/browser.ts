@@ -20,6 +20,7 @@ const response = Promise.withResolvers();
 const controlled = {
 	list: () => { window.reply = response.resolve; return response.promise; },
 	me: async () => undefined,
+	changed: async () => ({ signal: "" }),
 	askRemote: async () => {},
 	views: async () => [],
 };

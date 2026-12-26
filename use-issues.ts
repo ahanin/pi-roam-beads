@@ -1,13 +1,15 @@
 // What the pane reads and when. The issues: as the pane opens, at each end of the agent's turn, on Refresh, after a change,
 // as the pane comes into sight, and every `SEEN_MS` while it is there, or `UNSEEN_MS` while it isn't, for the count on its
 // tab. A failed read keeps the last answer beside its error, and what is shown says how old it is once that matters.
-import { type Context, type SessionId, withAbortSignal } from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT, type Context, type SessionId, withAbortSignal } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { useAction } from "@earendil-works/pi-roam/v1/web";
 import { useSessionAgent } from "@earendil-works/pi-roam/v1/web/sessions";
 import { type RefObject, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Looker } from "./looker.ts";
 
+/** How often a pane in sight asks whether anything changed. */
+const SIGNAL_MS = 1_000;
 const SEEN_MS = 15_000;
 const UNSEEN_MS = 60_000;
 
@@ -120,6 +122,39 @@ export function useLooks<T>(
 		() => ({ ...read, since, look: () => looker.ask(), refresh: () => looker.ask(true) }),
 		[read, since, looker],
 	);
+}
+
+/**
+ * Asks `signal` while `element` is in sight and calls `changed` when the answer differs from the last one, the first
+ * included. One question at a time; a failed one changes nothing, as the looks say what is wrong.
+ */
+export function useSignal(
+	element: RefObject<HTMLElement | null>,
+	signal: (ctx: Context) => Promise<{ readonly signal: string }>,
+	changed: () => void,
+): void {
+	const last = useRef("");
+	// Not an action: that renders the pane at the start and end of every call.
+	const ask = useEffectEvent(async (life: AbortSignal) => {
+		if (document.visibilityState !== "visible" || element.current?.checkVisibility() !== true) return;
+		const answer = await signal(withAbortSignal(life, BACKGROUND_CONTEXT)).catch(() => undefined);
+		if (life.aborted || answer === undefined || answer.signal === last.current) return;
+		last.current = answer.signal;
+		changed();
+	});
+	useEffect(() => {
+		const controller = new AbortController();
+		let timer: ReturnType<typeof setTimeout>;
+		// The next question only after this one's answer: a slow machine is asked less.
+		const next = () => {
+			timer = setTimeout(() => void ask(controller.signal).finally(next), SIGNAL_MS);
+		};
+		next();
+		return () => {
+			clearTimeout(timer);
+			controller.abort();
+		};
+	}, []);
 }
 
 /** Calls `came` when `element` comes into sight: its pane is shown again, or the page itself. */

@@ -27,7 +27,7 @@ import { patched, patchedTexts } from "./patches.ts";
 import { SharingView, Unfinished, useRemote, Waiting } from "./sharing-view.tsx";
 import { Missing, StartHere } from "./start-view.tsx";
 import { type Index, indexOf } from "./tree.ts";
-import { type Looks, useLooks, useNow, useRead, useTurnEnd } from "./use-issues.ts";
+import { type Looks, useLooks, useNow, useRead, useSignal, useTurnEnd } from "./use-issues.ts";
 
 export function BeadsPane({ session, conversation, route }: SidePartProps<string | undefined>) {
 	const { t } = useMessages(messages);
@@ -131,6 +131,7 @@ function Issues({
 	});
 	const { value, error, look, refresh } = looks;
 	useTurnEnd(session, conversation, look);
+	useSignal(pane, (ctx) => beads.changed({ at: location }, ctx), look);
 	const { value: me } = useRead("me", (ctx) => beads.me({}, ctx), looks.at ?? 0);
 	const acting = useActing(beads, location, me, look);
 	const { patches } = acting;
